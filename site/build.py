@@ -27,12 +27,13 @@ import ill
 import scenes_blocking
 import scenes_core
 import scenes_ext
+import scenes_levels
 import scenes_modes
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 RELEASE = "v0.8.1"
-SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES}
+SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES + scenes_levels.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
          '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;650;700;800'
