@@ -54,6 +54,12 @@ An entry is an extension's name, one of its functions
 serves every build of your app. Nothing changes at build time or in the
 Docker image.
 
+An extension counts the same whether it is built into PHP or loaded from a
+`.so` file. With PHP 8.3 and 8.4, Cairo loads such a file without
+`RTLD_DEEPBIND`, as PHP 8.5 does by itself: a library loaded with it looks
+for `poll` and `read` in the C library first, and its waits would go past
+Cairo.
+
 A PDO driver is listed from its first call on: `new PDO('dblib:...')` and
 `PDO::connect()` wait on the fiber while they connect, as the queries do
 afterwards. PDO MySQL and PDO PostgreSQL need no entry: Cairo has
