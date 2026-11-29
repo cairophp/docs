@@ -40,9 +40,14 @@ $app->nonBlocking(['memcached', 'sockets']);
 
 An entry is an extension's name, one of its functions
 (`'sockets:socket_read'`, `'redis:Redis::get'`), or a PDO driver
-(`'pdo:sqlite'`). An extension that is not loaded is ignored, so one list
+(`'pdo:dblib'`). An extension that is not loaded is ignored, so one list
 serves every build of your app. Nothing changes at build time or in the
 Docker image.
+
+A PDO driver is listed from its first call on: `new PDO('dblib:...')` and
+`PDO::connect()` wait on the fiber while they connect, as the queries do
+afterwards. PDO MySQL and PDO PostgreSQL need no entry: Cairo has
+[hooks](runtime-hooks.md) of its own for them.
 
 ### Taking turns, the default
 
@@ -118,8 +123,9 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
 
 ## Limits
 
-- `new PDO(...)` connects before PDO knows its driver, so the connect of a
-  listed `pdo:` driver blocks. Its queries do not.
+- A PDO connection whose DSN names a file or an alias of `php.ini`
+  (`uri:file:///...`, `pdo.dsn.name`) blocks while it connects: Cairo reads
+  the driver from the DSN's own prefix. Its queries do not block.
 - A deadline keeps running while a fiber waits for its turn.
 - In the static (musl) binary, a library that waits in an epoll of its own
   still blocks.
