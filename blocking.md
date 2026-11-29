@@ -2,6 +2,7 @@
 
 Fibers share their PHP thread, so a request that runs a long CPU loop or a
 blocking C call Cairo does not hook stalls every other request on that thread.
+[Blocking, in pictures](blocking-in-pictures.md) shows each case.
 In development, turn on the detector:
 
 ```php

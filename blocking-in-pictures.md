@@ -1,0 +1,122 @@
+# Blocking, in pictures
+
+PHP developers rarely had to think about blocking: under PHP-FPM every
+request has a worker to itself. Cairo runs many requests on one PHP thread,
+so it matters what a request does while it waits. This page goes through
+every case, one picture at a time. Press play on a picture, or step through
+it: the code is on the left, and what happens to the thread is on the right.
+
+In each picture a request is a coloured token. A dashed token **waits and
+leaves its thread free**. A token with a red outline and a lock **blocks: it
+holds its thread**, and the thread's lane turns red.
+
+## 1. What "blocking" means
+
+A blocking call is one that does not return until something outside your
+code has happened: the database answered, the file lock is free, the child
+process ended. Until then the thread that made the call sleeps.
+
+<!-- illustration: blocking-fpm -->
+
+## 2. Why it matters on a shared thread
+
+Cairo's default mode gives every request a fiber, and the fibers of many
+requests share a PHP thread. A wait that suspends only its fiber costs
+nothing. A wait that blocks takes the thread from all of them.
+
+<!-- illustration: blocking-shared -->
+
+This is about the default mode, fibers. In [isolated mode](isolated-mode.md)
+and [classic mode](classic.md) a thread runs one request at a time, so a
+blocking call stalls only its own request, as under PHP-FPM.
+[Concurrency in each mode](modes.md) has a picture for each.
+
+## 3. Three things can hold a thread
+
+<!-- illustration: blocking-kinds -->
+
+| What the request does | Examples | On its own | What you do |
+|---|---|---|---|
+| Waits in a function Cairo hooks | `sleep()`, streams, curl, PDO MySQL and PostgreSQL, DNS | The fiber waits, the thread is free | Nothing |
+| Waits in a function on Cairo's own list | `shell_exec()`, `proc_open()` pipes, `stream_select()`, `flock()`, `fsync()` | The fiber waits, the thread is free | Nothing |
+| Waits inside a C extension | memcached, amqp, the MongoDB driver, ext-sockets, a PDO driver such as dblib | Blocks the thread | Name it in [`nonBlocking()`](nonblocking.md) |
+| Computes | a long loop, `password_hash()`, image work | Holds the thread | Send it to [`offload()`](concurrency.md) |
+
+## 4. Waits that Cairo hooks
+
+Cairo replaces the waits of PHP's own functions with waits of the fiber.
+This is on from the start and covers most of what a web request waits for.
+[Runtime hooks](runtime-hooks.md) has the list.
+
+<!-- illustration: hooks -->
+
+## 5. Waits inside a C extension
+
+An extension such as memcached brings a C library that opens its own
+sockets and waits on them by calling the operating system's C library.
+Cairo cannot hook every such library, so it defines those waiting calls
+itself and decides, call by call, whether the fiber can wait in the
+thread's place. One line names the extension:
+
+```php
+$app->nonBlocking(['memcached']);
+```
+
+<!-- illustration: nonblocking-how -->
+
+### Taking turns, the default
+
+A C library was written for a world where its calls block, so on one thread
+it never saw a second call begin before the first had returned. Taking turns
+keeps that true.
+
+<!-- illustration: nonblocking-turns -->
+
+### Concurrent, when you know the extension
+
+<!-- illustration: nonblocking-concurrent -->
+
+## 6. Waits that need no line: processes and locks
+
+PHP's own functions for child processes, `stream_select()` and file locks
+are on Cairo's list from the start.
+
+<!-- illustration: nonblocking-child -->
+
+A lock or a sync has no socket that could tell the thread when to go on.
+For those, Go makes the call while the fiber waits.
+
+<!-- illustration: nonblocking-lock -->
+
+## 7. When a deadline ends a wait
+
+A wait on the fiber is under the request's [context](context.md), so a
+deadline or a cancellation ends it. Cairo then makes sure that the answer
+to the abandoned question is never read as the answer to the next one.
+
+<!-- illustration: nonblocking-deadline -->
+
+## 8. Work that does not wait
+
+Nothing can suspend a fiber that is computing. Move such work to the
+offload pool, which has threads of its own.
+
+<!-- illustration: offload -->
+
+## 9. Finding what blocks
+
+Turn the detector on in development. It reports a request that held its
+thread, and for a C extension it names the function to list.
+[Finding blocking code](blocking.md) has the details.
+
+<!-- illustration: nonblocking-find -->
+
+## The short version
+
+- A request that waits in PHP's own functions never blocks its thread.
+- A C extension with its own sockets blocks until you name it in
+  `nonBlocking()`. Named, it takes turns, which is safe for any extension.
+- `concurrent: true` is faster and is a promise about the extension: no
+  lock across a wait, and a connection for each fiber.
+- CPU work goes to `offload()`.
+- `detectBlocking()` tells you what is left.

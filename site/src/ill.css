@@ -23,6 +23,7 @@
 .ill-legend li::before { content: ""; display: grid; place-items: center; width: 1.25rem; height: 0.85rem; border-radius: 5px; background: var(--ill-gold); border: 1.5px solid var(--ill-gold); color: #141A47; font-size: 0.5rem; line-height: 1; }
 .ill-legend .lg-run::before { content: "▶"; box-shadow: 0 0 0 1.5px #fff; }
 .ill-legend .lg-wait::before { background: rgba(255, 192, 67, 0.15); border-style: dashed; }
+.ill-legend .lg-block::before { content: ""; background: rgba(255, 122, 122, 0.2); border-color: var(--ill-red); box-shadow: inset 0 0 0 1.5px rgba(255, 122, 122, 0.25); }
 .ill-legend .lg-queued::before { content: "●"; opacity: 0.6; font-size: 0.4rem; }
 .ill-legend .lg-done::before { content: "✓"; background: rgba(255, 192, 67, 0.55); font-size: 0.6rem; font-weight: 700; }
 
@@ -38,6 +39,8 @@
 .lane.k-off .lbl { fill: var(--ill-sun); }
 .lane.k-queue rect { fill: rgba(200, 208, 255, 0.03); stroke: rgba(200, 208, 255, 0.24); stroke-dasharray: 2 4; }
 .lane.k-queue .lbl { fill: var(--ill-muted); }
+.lane.held rect { stroke: var(--ill-red); stroke-width: 1.8; stroke-dasharray: none; fill: rgba(255, 122, 122, 0.09); }
+.lane.held .lbl { fill: var(--ill-red); }
 .lane.lit rect { stroke: #fff; stroke-width: 1.6; fill: rgba(255, 255, 255, 0.08); }
 .tok { transition: transform 0.75s cubic-bezier(0.45, 0.05, 0.2, 1), opacity 0.45s; }
 .tok .body { fill: var(--h); stroke: var(--h); stroke-width: 1.5; transition: fill-opacity 0.35s, stroke 0.35s, stroke-width 0.35s; }
@@ -46,12 +49,16 @@
 .tok.small text { font-size: 10.5px; }
 .tok .ic { display: none; fill: none; stroke: #141A47; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tok .i-run path, .tok .i-queued circle { fill: #141A47; stroke: none; }
-.tok.s-run .i-run, .tok.s-wait .i-wait, .tok.s-done .i-done, .tok.s-fail .i-fail, .tok.s-queued .i-queued { display: inline; }
+.tok .i-block rect { fill: var(--ill-red); stroke: none; }
+.tok.s-run .i-run, .tok.s-wait .i-wait, .tok.s-done .i-done, .tok.s-fail .i-fail, .tok.s-queued .i-queued, .tok.s-block .i-block { display: inline; }
 .tok.s-run .body { stroke: #fff; stroke-width: 2.2; }
 .tok.s-run .halo { animation: ill-halo 1.6s ease-out infinite; }
 .tok.s-wait .body { fill-opacity: 0.13; stroke-dasharray: 4 3; }
 .tok.s-wait text { fill: var(--h); }
 .tok.s-wait .ic { stroke: var(--h); }
+.tok.s-block .body { fill-opacity: 0.16; stroke: var(--ill-red); stroke-width: 2.2; }
+.tok.s-block text { fill: var(--h); }
+.tok.s-block .ic { stroke: var(--ill-red); }
 .tok.s-queued { opacity: 0.62; }
 .tok.s-done .body { fill-opacity: 0.55; }
 .tok.s-fail .body { fill: var(--ill-red); stroke: #fff; stroke-dasharray: 3 2; }

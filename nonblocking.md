@@ -13,6 +13,11 @@ every build: the native images and the static binaries. When one of them would b
 running. If that function is on the list, the fiber waits and the thread
 runs its other requests. If it is not, the call blocks as it always did.
 
+<!-- illustration: nonblocking-how -->
+
+[Blocking, in pictures](blocking-in-pictures.md) walks through every case
+on this page and the ones around it.
+
 ## What needs no line in your app
 
 These functions of PHP's own are on Cairo's list from the start:
@@ -32,6 +37,10 @@ fiber waits. A lock that is free is taken at once, with no detour.
 
 With one PHP thread, 50 requests that each sit in `stream_select()` for a
 second finish in about a second.
+
+<!-- illustration: nonblocking-child -->
+
+<!-- illustration: nonblocking-lock -->
 
 ## Listing an extension
 
@@ -69,6 +78,8 @@ The cost is that calls into that one extension do not overlap on a thread.
 Five requests that each wait 0.3 s in it take 1.5 s between them, while a
 request that does not use the extension is answered at once.
 
+<!-- illustration: nonblocking-turns -->
+
 ### Concurrent
 
 ```php
@@ -85,6 +96,8 @@ responsibility:
 - **The extension must not hold a lock, or state of the thread, across a
   wait.** One that does freezes the thread when a second fiber enters it.
   If you do not know, leave it taking turns.
+
+<!-- illustration: nonblocking-concurrent -->
 
 ## The calls stay what they were
 
@@ -109,6 +122,8 @@ The request's deadline ends a wait too. The call fails, the exception of the
 that a late answer is never read as the answer to the next call. Sockets
 that PHP code reads itself (ext-sockets, streams) are left open.
 
+<!-- illustration: nonblocking-deadline -->
+
 ## Finding what still blocks
 
 With [`detectBlocking()`](blocking.md) on, a call that held the thread is
@@ -119,6 +134,8 @@ level=WARN msg="a blocking call held the PHP thread" function=socket_read extens
 ```
 
 That name is what goes in `nonBlocking()`.
+
+<!-- illustration: nonblocking-find -->
 
 ## Turning it off
 

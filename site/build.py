@@ -24,6 +24,7 @@ from pygments.util import ClassNotFound
 import art
 import hero
 import ill
+import scenes_blocking
 import scenes_core
 import scenes_ext
 import scenes_modes
@@ -31,7 +32,7 @@ import scenes_modes
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 RELEASE = "v0.8.1"
-SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES}
+SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
          '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;650;700;800'
@@ -313,7 +314,8 @@ def build_landing(logo: str) -> str:
         "CODE_OCTANE": panel(CODE_OCTANE, "sh"),
         "BENCH_HEAD": head, "BENCH_ROWS": rows, "BARS": bars,
     }
-    for sid in ("journey", "mode-fibers", "mode-isolated", "mode-classic", "mode-plain", "mode-cli"):
+    for sid in ("journey", "mode-fibers", "mode-isolated", "mode-classic", "mode-plain", "mode-cli",
+                "blocking-fpm", "blocking-shared", "nonblocking-how", "nonblocking-turns", "nonblocking-lock"):
         parts["ILL_" + sid.upper().replace("-", "_")] = ill.render(SCENES[sid])
     for k, v in parts.items():
         out = out.replace("{{%s}}" % k, v)
