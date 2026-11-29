@@ -45,6 +45,8 @@ an issue in cairophp/cairo.
   between requests ([Isolated mode](isolated-mode.md), [Fiber-local
   state](request-local.md)).
 - A C extension that opens its own sockets blocks the thread in fiber mode:
-  `$app->detectBlocking()` finds it ([Blocking detector](blocking.md)).
+  `$app->detectBlocking()` names it ([Blocking detector](blocking.md)), and
+  `$app->nonBlocking()` makes its waits suspend only the fiber
+  ([Extensions and other waits without a hook](nonblocking.md)).
 - Run its console with the same binary: `cairo php bin/console` or
   `cairo php artisan` ([PHP command line](cli.md)).

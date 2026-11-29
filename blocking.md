@@ -17,6 +17,17 @@ cairo: blocking: request 5 kept its PHP thread busy for 109ms; other requests on
   /app/routes/report.php:30 in {closure}()
 ```
 
+When what held the thread was a blocking call of a C extension, a second
+line names the function and the extension:
+
+```
+level=WARN msg="a blocking call held the PHP thread" function=socket_read extension=sockets call=recv ms=302
+```
+
+Listing that extension with [`nonBlocking()`](nonblocking.md) makes its
+waits suspend only the fiber. The line is logged once a minute for each
+function.
+
 Calls Cairo hooks (`sleep()`, `usleep()`, curl, sockets, PDO pgsql and so on)
 yield, so they are never reported. Neither are fibers that become ready at
 the same moment and each run for a short time, such as ten tasks whose sleeps
