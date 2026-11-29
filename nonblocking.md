@@ -7,8 +7,9 @@ amqp, the MongoDB driver, ext-sockets).
 
 Cairo handles those with one mechanism instead of a hook for each. It
 defines the C library's waiting calls itself (`poll`, `select`, `recv`,
-`send`, `read`, `write`, `connect`, `accept`, `waitpid`, the sleeps, `flock`,
-`fsync`). When one of them would block, Cairo looks at which PHP function is
+`send`, `read`, `write`, `connect`, `accept`, `epoll_wait`, `waitpid`, the
+sleeps, `flock`, `fsync`, and the waiting locks of `fcntl` and `lockf`), in
+every build: the native images and the static binaries. When one of them would block, Cairo looks at which PHP function is
 running. If that function is on the list, the fiber waits and the thread
 runs its other requests. If it is not, the call blocks as it always did.
 
@@ -40,9 +41,24 @@ $app->nonBlocking(['memcached', 'sockets']);
 
 An entry is an extension's name, one of its functions
 (`'sockets:socket_read'`, `'redis:Redis::get'`), or a PDO driver
-(`'pdo:sqlite'`). An extension that is not loaded is ignored, so one list
+(`'pdo:dblib'`). An extension that is not loaded is ignored, so one list
 serves every build of your app. Nothing changes at build time or in the
 Docker image.
+
+An extension counts the same whether it is built into PHP or loaded from a
+`.so` file. With PHP 8.3 and 8.4, Cairo loads such a file without
+`RTLD_DEEPBIND`, as PHP 8.5 does by itself: a library loaded with it looks
+for `poll` and `read` in the C library first, and its waits would go past
+Cairo.
+
+A PDO driver is listed from its first call on: `new PDO('dblib:...')` and
+`PDO::connect()` wait on the fiber while they connect, as the queries do
+afterwards. PDO MySQL and PDO PostgreSQL need no entry: Cairo has
+[hooks](runtime-hooks.md) of its own for them.
+
+A class of yours that extends a class of a listed extension
+(`class Cache extends Memcached`) is listed with it: the methods it inherits
+wait on the fiber too.
 
 ### Taking turns, the default
 
@@ -87,6 +103,13 @@ returns:
 - `MSG_WAITALL` fills the buffer.
 - A descriptor that is non-blocking already is left alone.
 
+A record lock (`fcntl()` with `F_SETLKW`, `lockf()`) that another process
+holds is the one call that waits differently. The kernel cannot wait for it
+in the background, so the fiber asks again every few milliseconds until the
+lock is free. The lock is taken up to 16 ms after it was released, and two
+processes that wait for each other's locks are ended by the request's
+deadline, not by the kernel's deadlock error.
+
 The request's deadline ends a wait too. The call fails, the exception of the
 [context](context.md) is thrown, and the library's socket is shut down, so
 that a late answer is never read as the answer to the next call. Sockets
@@ -111,17 +134,13 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
 
 ## Limits
 
-- `new PDO(...)` connects before PDO knows its driver, so the connect of a
-  listed `pdo:` driver blocks. Its queries do not.
+- A PDO connection whose DSN names a file or an alias of `php.ini`
+  (`uri:file:///...`, `pdo.dsn.name`) blocks while it connects: Cairo reads
+  the driver from the DSN's own prefix. Its queries do not block.
 - A deadline keeps running while a fiber waits for its turn.
-- In the static (musl) binary, a library that waits in an epoll of its own
-  still blocks.
-- `fcntl()` record locks are not covered, only `flock()`.
-- A class of yours that extends a class of a listed extension
-  (`class Cache extends Memcached`) can keep the blocking calls for the
-  methods it inherits, when PHP linked the class before the list was
-  applied. `detectBlocking()` shows it; wrap the extension's object instead
-  of extending its class.
+- With `opcache.protect_memory` on (a debugging setting), a class of yours
+  that extends a class of a listed extension keeps the blocking calls for
+  the methods it inherits.
 - A function belongs to the first entry that names it: `'ext:function'` and
   `'ext'` in one list are not combined.
 - Linux before 6.4 has no non-waiting write for pipes, so there a large
