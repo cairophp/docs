@@ -49,6 +49,10 @@ A PDO driver is listed from its first call on: `new PDO('dblib:...')` and
 afterwards. PDO MySQL and PDO PostgreSQL need no entry: Cairo has
 [hooks](runtime-hooks.md) of its own for them.
 
+A class of yours that extends a class of a listed extension
+(`class Cache extends Memcached`) is listed with it: the methods it inherits
+wait on the fiber too.
+
 ### Taking turns, the default
 
 The fibers of a thread take turns in a listed extension. While one waits
@@ -129,11 +133,9 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
 - A deadline keeps running while a fiber waits for its turn.
 - In the static (musl) binary, a library that waits in an epoll of its own
   still blocks.
-- A class of yours that extends a class of a listed extension
-  (`class Cache extends Memcached`) can keep the blocking calls for the
-  methods it inherits, when PHP linked the class before the list was
-  applied. `detectBlocking()` shows it; wrap the extension's object instead
-  of extending its class.
+- With `opcache.protect_memory` on (a debugging setting), a class of yours
+  that extends a class of a listed extension keeps the blocking calls for
+  the methods it inherits.
 - A function belongs to the first entry that names it: `'ext:function'` and
   `'ext'` in one list are not combined.
 - Linux before 6.4 has no non-waiting write for pipes, so there a large
