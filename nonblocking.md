@@ -7,8 +7,9 @@ amqp, the MongoDB driver, ext-sockets).
 
 Cairo handles those with one mechanism instead of a hook for each. It
 defines the C library's waiting calls itself (`poll`, `select`, `recv`,
-`send`, `read`, `write`, `connect`, `accept`, `waitpid`, the sleeps, `flock`,
-`fsync`, and the waiting locks of `fcntl` and `lockf`). When one of them would block, Cairo looks at which PHP function is
+`send`, `read`, `write`, `connect`, `accept`, `epoll_wait`, `waitpid`, the
+sleeps, `flock`, `fsync`, and the waiting locks of `fcntl` and `lockf`), in
+every build: the native images and the static binaries. When one of them would block, Cairo looks at which PHP function is
 running. If that function is on the list, the fiber waits and the thread
 runs its other requests. If it is not, the call blocks as it always did.
 
