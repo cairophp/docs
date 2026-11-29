@@ -18,7 +18,7 @@
 .ill-stage { position: relative; min-width: 0; background: var(--ill-stage); padding: 0.6rem 0.6rem 0.4rem; }
 .ill-svg { display: block; width: 100%; height: auto; font-family: "Figtree", "Inter", system-ui, sans-serif; }
 .ill-clock { position: absolute; right: 0.9rem; bottom: 0.55rem; font: 600 0.72rem "JetBrains Mono", ui-monospace, monospace; color: var(--ill-gold); background: rgba(255, 192, 67, 0.1); border: 1px solid rgba(255, 192, 67, 0.35); border-radius: 999px; padding: 0.1rem 0.55rem; }
-.ill .ill-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.35rem 0 0.1rem; padding: 0 0.4rem 0 0.3rem; font-size: 0.7rem; color: var(--ill-muted); }
+.ill .ill-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.35rem 0 0.1rem; padding: 0 5.6rem 0 0.3rem; font-size: 0.7rem; color: var(--ill-muted); }
 .ill .ill-legend li { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; }
 .ill-legend li::before { content: ""; display: grid; place-items: center; width: 1.25rem; height: 0.85rem; border-radius: 5px; background: var(--ill-gold); border: 1.5px solid var(--ill-gold); color: #141A47; font-size: 0.5rem; line-height: 1; }
 .ill-legend .lg-run::before { content: "▶"; box-shadow: 0 0 0 1.5px #fff; }
