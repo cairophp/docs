@@ -8,7 +8,7 @@ amqp, the MongoDB driver, ext-sockets).
 Cairo handles those with one mechanism instead of a hook for each. It
 defines the C library's waiting calls itself (`poll`, `select`, `recv`,
 `send`, `read`, `write`, `connect`, `accept`, `waitpid`, the sleeps, `flock`,
-`fsync`). When one of them would block, Cairo looks at which PHP function is
+`fsync`, and the waiting locks of `fcntl` and `lockf`). When one of them would block, Cairo looks at which PHP function is
 running. If that function is on the list, the fiber waits and the thread
 runs its other requests. If it is not, the call blocks as it always did.
 
@@ -87,6 +87,13 @@ returns:
 - `MSG_WAITALL` fills the buffer.
 - A descriptor that is non-blocking already is left alone.
 
+A record lock (`fcntl()` with `F_SETLKW`, `lockf()`) that another process
+holds is the one call that waits differently. The kernel cannot wait for it
+in the background, so the fiber asks again every few milliseconds until the
+lock is free. The lock is taken up to 16 ms after it was released, and two
+processes that wait for each other's locks are ended by the request's
+deadline, not by the kernel's deadlock error.
+
 The request's deadline ends a wait too. The call fails, the exception of the
 [context](context.md) is thrown, and the library's socket is shut down, so
 that a late answer is never read as the answer to the next call. Sockets
@@ -116,7 +123,6 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
 - A deadline keeps running while a fiber waits for its turn.
 - In the static (musl) binary, a library that waits in an epoll of its own
   still blocks.
-- `fcntl()` record locks are not covered, only `flock()`.
 - A class of yours that extends a class of a listed extension
   (`class Cache extends Memcached`) can keep the blocking calls for the
   methods it inherits, when PHP linked the class before the list was
