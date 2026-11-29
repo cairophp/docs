@@ -18,9 +18,9 @@ own. Pick a static binary of your own when it must be one file with no libc.
 
 Whichever you use, an extension must build for the PHP version (a PECL
 release says which it supports) and be thread-safe: Cairo runs PHP in
-threads. An extension that opens its own sockets (phpredis, the MongoDB
-driver) blocks the PHP thread while it waits, in fiber mode
-([blocking extensions](install.md#known-limitations)).
+threads. An extension that opens its own sockets (memcached, the MongoDB
+driver) blocks the PHP thread while it waits, in fiber mode, until the app
+lists it with [`nonBlocking()`](nonblocking.md).
 
 ## The native image
 

@@ -1,0 +1,130 @@
+# Extensions and other waits without a hook
+
+[Runtime hooks](runtime-hooks.md) cover PHP's streams, curl, MySQL and
+PostgreSQL. Other things wait too: `stream_select()`, a child process, a
+file lock, and every C extension that opens its own sockets (memcached,
+amqp, the MongoDB driver, ext-sockets).
+
+Cairo handles those with one mechanism instead of a hook for each. It
+defines the C library's waiting calls itself (`poll`, `select`, `recv`,
+`send`, `read`, `write`, `connect`, `accept`, `waitpid`, the sleeps, `flock`,
+`fsync`). When one of them would block, Cairo looks at which PHP function is
+running. If that function is on the list, the fiber waits and the thread
+runs its other requests. If it is not, the call blocks as it always did.
+
+## What needs no line in your app
+
+These functions of PHP's own are on Cairo's list from the start:
+
+| Function | What waits on the fiber |
+|---|---|
+| `stream_select()` | the wait for any of its streams |
+| `shell_exec()`, `exec()`, `system()`, `passthru()` | the command's output and its exit |
+| `proc_open()` pipes: `fread()`, `fgets()`, `fwrite()`, `stream_get_contents()`, `file_put_contents()` | a pipe that is empty, or full |
+| `proc_close()` | the child's exit |
+| `stream_socket_accept()` | the next connection |
+| `flock()` | a lock that someone else holds |
+| `fsync()`, `fdatasync()` | the sync |
+
+A lock or a sync has no socket to watch, so Go makes that call while the
+fiber waits. A lock that is free is taken at once, with no detour.
+
+With one PHP thread, 50 requests that each sit in `stream_select()` for a
+second finish in about a second.
+
+## Listing an extension
+
+```php
+$app->nonBlocking(['memcached', 'sockets']);
+```
+
+An entry is an extension's name, one of its functions
+(`'sockets:socket_read'`, `'redis:Redis::get'`), or a PDO driver
+(`'pdo:sqlite'`). An extension that is not loaded is ignored, so one list
+serves every build of your app. Nothing changes at build time or in the
+Docker image.
+
+### Taking turns, the default
+
+The fibers of a thread take turns in a listed extension. While one waits
+inside it, another fiber that calls the extension waits for the first to
+come out. Every other request on the thread keeps running.
+
+This is safe for any extension, with no knowledge of how it works. The
+library sees one call at a time on a thread, exactly as it does when its
+waits block. A connection that several requests share (a persistent
+handle, a singleton client) keeps working: each call gets its own answer.
+
+The cost is that calls into that one extension do not overlap on a thread.
+Five requests that each wait 0.3 s in it take 1.5 s between them, while a
+request that does not use the extension is answered at once.
+
+### Concurrent
+
+```php
+$app->nonBlocking(['sockets'], concurrent: true);
+```
+
+The fibers are inside the extension at the same time, so 50 requests that
+each wait a second finish in about a second. Two things become your
+responsibility:
+
+- **Each fiber needs a connection of its own.** Take them from a
+  [pool](pools.md) or open one per request. Two fibers that wait on the same
+  socket fail with `socket is already in use by another fiber`.
+- **The extension must not hold a lock, or state of the thread, across a
+  wait.** One that does freezes the thread when a second fiber enters it.
+  If you do not know, leave it taking turns.
+
+## The calls stay what they were
+
+A listed call only moves its wait. What it returns is what the blocking call
+returns:
+
+- A socket's own timeout (`SO_RCVTIMEO`, `SO_SNDTIMEO`) ends the wait with
+  the same error.
+- A send returns once all of it is sent.
+- `MSG_WAITALL` fills the buffer.
+- A descriptor that is non-blocking already is left alone.
+
+The request's deadline ends a wait too. The call fails, the exception of the
+[context](context.md) is thrown, and the library's socket is shut down, so
+that a late answer is never read as the answer to the next call. Sockets
+that PHP code reads itself (ext-sockets, streams) are left open.
+
+## Finding what still blocks
+
+With [`detectBlocking()`](blocking.md) on, a call that held the thread is
+logged with the function and the extension that made it:
+
+```
+level=WARN msg="a blocking call held the PHP thread" function=socket_read extension=sockets call=recv ms=302
+```
+
+That name is what goes in `nonBlocking()`.
+
+## Turning it off
+
+```php
+$app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
+```
+
+## Limits
+
+- `new PDO(...)` connects before PDO knows its driver, so the connect of a
+  listed `pdo:` driver blocks. Its queries do not.
+- A deadline keeps running while a fiber waits for its turn.
+- In the static (musl) binary, a library that waits in an epoll of its own
+  still blocks.
+- `fcntl()` record locks are not covered, only `flock()`.
+- A class of yours that extends a class of a listed extension
+  (`class Cache extends Memcached`) can keep the blocking calls for the
+  methods it inherits, when PHP linked the class before the list was
+  applied. `detectBlocking()` shows it; wrap the extension's object instead
+  of extending its class.
+- A function belongs to the first entry that names it: `'ext:function'` and
+  `'ext'` in one list are not combined.
+- Linux before 6.4 has no non-waiting write for pipes, so there a large
+  write to a pipe goes 4 KiB at a time.
+
+`examples/nonblocking` has a route for each case.
