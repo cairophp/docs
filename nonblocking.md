@@ -131,8 +131,6 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
   (`uri:file:///...`, `pdo.dsn.name`) blocks while it connects: Cairo reads
   the driver from the DSN's own prefix. Its queries do not block.
 - A deadline keeps running while a fiber waits for its turn.
-- In the static (musl) binary, a library that waits in an epoll of its own
-  still blocks.
 - With `opcache.protect_memory` on (a debugging setting), a class of yours
   that extends a class of a listed extension keeps the blocking calls for
   the methods it inherits.
