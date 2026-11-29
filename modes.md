@@ -19,6 +19,9 @@ PostgreSQL, curl, streams, the `Cairo\` clients) suspends only the fiber
 that waits. Fiber mode uses that between requests; every mode uses it
 between the tasks of one request.
 
+What a wait does to a thread, and what happens when one blocks instead, is
+shown step by step in [Blocking, in pictures](blocking-in-pictures.md).
+
 ## Fiber mode
 
 One thread holds many requests. Each starts in a fiber of its own, and

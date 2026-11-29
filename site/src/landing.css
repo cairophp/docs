@@ -111,6 +111,7 @@ pre { background: transparent; color: var(--code-ink); padding: 1.1rem 1.3rem; o
 .mode-line { color: var(--muted); margin: 1.3rem 0 0; max-width: 46rem; }
 .mode-line b { color: var(--ink); }
 .modes .ill { margin: 1.2rem 0 1.8rem; box-shadow: 8px 8px 0 var(--nile); }
+.blocking .ill { margin: 1.2rem 0 1.8rem; box-shadow: 8px 8px 0 var(--gold); }
 
 /* code showcase */
 .code-show { background: var(--violet-tint); border-block: 2px solid var(--ink); }
@@ -217,7 +218,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .tabpanel pre { padding-top: 2.7rem; }
   .foot nav { margin-left: 0; }
   .final-card::before { left: -4rem; } .final-card::after { right: -2rem; }
-  .install, .editor, .term-card, .bars, .table-scroll, .how .ill, .modes .ill { box-shadow: 4px 4px 0 var(--ink); }
+  .install, .editor, .term-card, .bars, .table-scroll, .how .ill, .modes .ill, .blocking .ill { box-shadow: 4px 4px 0 var(--ink); }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .mode-tabs .tabs { border-radius: 18px; }
   .final-card { box-shadow: 5px 5px 0 var(--ink); }

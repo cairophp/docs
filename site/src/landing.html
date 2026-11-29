@@ -95,6 +95,29 @@
     </div>
   </section>
 
+  <section id="blocking" class="blocking">
+    <div class="wrap">
+      <p class="eyebrow">Blocking, in pictures</p>
+      <h2>A request that waits <em>leaves the thread free</em>.</h2>
+      <p class="sub">Under PHP-FPM a waiting request keeps a whole worker. On Cairo it keeps one fiber: PHP's own functions from the start, and any C extension once you name it.</p>
+      <div class="mode-tabs">
+        <div class="tabs" role="tablist" aria-label="Blocking">
+          <button type="button" role="tab" id="t-b-fpm" aria-selected="true" aria-controls="p-b-fpm">The PHP you know</button>
+          <button type="button" role="tab" id="t-b-shared" aria-selected="false" aria-controls="p-b-shared">A shared thread</button>
+          <button type="button" role="tab" id="t-b-how" aria-selected="false" aria-controls="p-b-how">Any extension</button>
+          <button type="button" role="tab" id="t-b-turns" aria-selected="false" aria-controls="p-b-turns">Taking turns</button>
+          <button type="button" role="tab" id="t-b-lock" aria-selected="false" aria-controls="p-b-lock">Locks</button>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-b-fpm" aria-labelledby="t-b-fpm"><p class="mode-line"><b>What blocking is.</b> A call that does not return until the database, the lock or the child process is done. Until then its worker sleeps.</p>{{ILL_BLOCKING_FPM}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-shared" aria-labelledby="t-b-shared" hidden><p class="mode-line"><b>Why it matters here.</b> Fibers share their thread, so one call that blocks would stall every request on it.</p>{{ILL_BLOCKING_SHARED}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-how" aria-labelledby="t-b-how" hidden><p class="mode-line"><b>One line for any C extension.</b> <code>$app->nonBlocking(['memcached'])</code> moves its waits to the fiber, with no change to the extension.</p>{{ILL_NONBLOCKING_HOW}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-turns" aria-labelledby="t-b-turns" hidden><p class="mode-line"><b>Safe without a review.</b> The fibers of a thread take turns inside a listed extension, so its library sees one call at a time, as it always did.</p>{{ILL_NONBLOCKING_TURNS}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-lock" aria-labelledby="t-b-lock" hidden><p class="mode-line"><b>Waits with nothing to watch.</b> A file lock has no socket, so Go waits for it while the fiber is parked.</p>{{ILL_NONBLOCKING_LOCK}}</div>
+      </div>
+      <a class="link-arrow" href="docs.html#blocking-in-pictures">Every case, step by step {{ICON_ARROW}}</a>
+    </div>
+  </section>
+
   <section class="code-show">
     <div class="wrap">
       <p class="eyebrow">Write PHP</p>

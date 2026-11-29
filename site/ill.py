@@ -21,7 +21,7 @@ SLOT_X0, SLOT_DX = 58, 80  # centre of slot 0, distance between slots (0 to 4 fi
 TOK_W, TOK_H, SMALL_W, SMALL_H = 70, 28, 52, 22
 HUES = ["#FFC043", "#5FD9CC", "#B6C1FF", "#FF9F8A", "#A8E07A", "#FFA9BC", "#C9CEF1"]
 DEFAULT_STATE = {"go": "queued", "queue": "queued", "php": "run", "wait": "wait", "off": "run"}
-STATES = {"queued", "run", "wait", "done", "fail", "hidden"}
+STATES = {"queued", "run", "wait", "block", "done", "fail", "hidden"}
 
 
 @dataclass
@@ -57,6 +57,7 @@ class Step:
     at: dict = field(default_factory=dict)  # token id: (lane, slot[, state]); lane "-" hides it
     show: tuple = ()      # marks to show in this step only
     lit: tuple = ()       # lanes to light in this step only
+    held: tuple = ()      # lanes (threads) that a blocking call holds in this step
 
 
 @dataclass
@@ -161,7 +162,8 @@ def _token_svg(t: Tok, x: float, y: float, state: str) -> str:
         '<g class="ic i-wait"><circle cx="-23" cy="0" r="5"/><path d="M-23 -2.6 V0 L-21.2 1.4"/></g>'
         '<g class="ic i-done"><path d="M-27 0 L-24 3 L-19 -3"/></g>'
         '<g class="ic i-fail"><path d="M-26.5 -3.5 L-19.5 3.5 M-19.5 -3.5 L-26.5 3.5"/></g>'
-        '<g class="ic i-queued"><circle cx="-23" cy="0" r="2.4"/></g>')
+        '<g class="ic i-queued"><circle cx="-23" cy="0" r="2.4"/></g>'
+        '<g class="ic i-block"><rect x="-27" y="-1.2" width="8" height="6" rx="1.3"/><path d="M-25.3 -1.2 V-2.9 a2.3 2.3 0 0 1 4.6 0 V-1.2"/></g>')
     tx = 0 if t.small else 6
     return (f'<g class="tok s-{state}{" small" if t.small else ""}" data-t="{t.id}" '
             f'style="--h:{HUES[t.hue % len(HUES)]};transform:translate({x}px,{y}px)">'
@@ -183,7 +185,7 @@ def _svg(scene: Scene, first: dict) -> str:
     lanes = []
     for lane in scene.lanes:
         y = lanes_y[lane.id]
-        lit = " lit" if lane.id in scene.steps[0].lit else ""
+        lit = (" lit" if lane.id in scene.steps[0].lit else "") + (" held" if lane.id in scene.steps[0].held else "")
         sub = (f'<text class="sub" x="{W - PAD - 12}" y="{y + 16}">{html.escape(lane.sub)}</text>' if lane.sub else "")
         lanes.append(f'<g class="lane k-{lane.kind}{lit}" data-l="{lane.id}">'
                      f'<rect x="{PAD}" y="{y}" width="{W - 2 * PAD}" height="{LANE_H}" rx="12"/>'
@@ -209,10 +211,10 @@ def render(scene: Scene) -> str:
         for ref in step.show:
             if ref not in marks:
                 raise SystemExit(f"illustration {scene.id}: step {n + 1} shows unknown mark {ref!r}")
-        for ref in step.lit:
+        for ref in step.lit + step.held:
             if ref not in lanes:
-                raise SystemExit(f"illustration {scene.id}: step {n + 1} lights unknown lane {ref!r}")
-        steps.append({"t": states[n], "m": list(step.show), "l": list(step.lit),
+                raise SystemExit(f"illustration {scene.id}: step {n + 1} lights or holds unknown lane {ref!r}")
+        steps.append({"t": states[n], "m": list(step.show), "l": list(step.lit), "h": list(step.held),
                       "c": _resolve_lines(scene, step.lines), "k": step.clock})
 
     on = set(steps[0]["c"])
@@ -234,7 +236,7 @@ def render(scene: Scene) -> str:
 <div class="ill-body">
 <div class="ill-code{" focus" if on else ""}">{"".join(files)}</div>
 <div class="ill-stage">{_svg(scene, states[0])}<span class="ill-clock"{"" if steps[0]["k"] else " hidden"}>{html.escape(steps[0]["k"])}</span>
-<ul class="ill-legend" aria-hidden="true"><li class="lg-run">runs</li><li class="lg-wait">waits, thread free</li><li class="lg-queued">queued</li><li class="lg-done">answered</li></ul></div>
+<ul class="ill-legend" aria-hidden="true"><li class="lg-run">runs</li><li class="lg-wait">waits, thread free</li><li class="lg-block">blocks, thread held</li><li class="lg-queued">queued</li><li class="lg-done">answered</li></ul></div>
 </div>
 <div class="ill-bar">
 <div class="ill-btns"><button type="button" class="ill-prev" aria-label="Previous step">{ICON_PREV}</button><button type="button" class="ill-play" aria-label="Play">{ICON_PLAY}{ICON_PAUSE}</button><button type="button" class="ill-next" aria-label="Next step">{ICON_NEXT}</button></div>

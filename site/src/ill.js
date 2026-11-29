@@ -27,7 +27,10 @@
         g.setAttribute('class', 'tok s-' + v[2] + (g.classList.contains('small') ? ' small' : ''));
       });
       Object.keys(marks).forEach(function (id) { marks[id].classList.toggle('on', s.m.indexOf(id) >= 0); });
-      Object.keys(lanes).forEach(function (id) { lanes[id].classList.toggle('lit', s.l.indexOf(id) >= 0); });
+      Object.keys(lanes).forEach(function (id) {
+        lanes[id].classList.toggle('lit', s.l.indexOf(id) >= 0);
+        lanes[id].classList.toggle('held', s.h.indexOf(id) >= 0);
+      });
       lines.forEach(function (ln, i) { ln.classList.toggle('on', s.c.indexOf(i) >= 0); });
       code.classList.toggle('focus', s.c.length > 0);
       var first = s.c.length ? lines[s.c[0]] : null;
