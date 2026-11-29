@@ -63,7 +63,10 @@ Cairo.
 A PDO driver is listed from its first call on: `new PDO('dblib:...')` and
 `PDO::connect()` wait on the fiber while they connect, as the queries do
 afterwards. PDO MySQL and PDO PostgreSQL need no entry: Cairo has
-[hooks](runtime-hooks.md) of its own for them.
+[hooks](runtime-hooks.md) of its own for them. Listing one all the same
+(`'pdo:mysql'`, `'pdo:pgsql'`, `'mysqli'`, `'pgsql'`) makes it take turns,
+which is the way to keep an app working that shares one connection between
+requests.
 
 A class of yours that extends a class of a listed extension
 (`class Cache extends Memcached`) is listed with it: the methods it inherits
@@ -98,7 +101,10 @@ responsibility:
 
 - **Each fiber needs a connection of its own.** Take them from a
   [pool](pools.md) or open one per request. Two fibers that wait on the same
-  socket fail with `socket is already in use by another fiber`.
+  socket fail with `socket is already in use by another fiber`, and that is
+  the mild case: a library that locks its connection across the wait, as
+  the LDAP library does, freezes the thread when a second fiber uses the
+  same handle.
 - **The extension must not hold a lock, or state of the thread, across a
   wait.** One that does freezes the thread when a second fiber enters it.
   If you do not know, leave it taking turns.
@@ -121,7 +127,7 @@ time.
 | Requests that do not use the extension | run at once | run at once |
 | Calls into the extension on one thread | one after the other | together |
 | Five requests that each wait 0.3 s in it | 1.5 s | 0.3 s |
-| A connection that requests share | works | fails with an error |
+| A connection that requests share | works | fails: with an error at best, with a frozen thread at worst |
 | What you must know about the extension | nothing | that it keeps no lock, and nothing of the thread, across a wait |
 | Connections you need | one for a thread is enough | one for each request in flight |
 
@@ -157,10 +163,41 @@ needs more room, and there are two ways to give it:
   8 calls at a time. This needs no knowledge of the extension.
 - **`concurrent: true`**, for an extension that can take it.
 
+[Which level each extension can take](extension-levels.md) lists PHP's
+extensions with what was measured for each.
+
 Start with taking turns. To see whether calls queue, send your slow route as
 many requests at once as it gets at its peak, and compare the slowest answer
 with the answer to one request alone. When the two are close, nothing
 queues, and there is nothing to change.
+
+### A lock that outlives a call
+
+Taking turns orders the calls into an extension. It knows nothing of what a
+call leaves behind on the server, and a database transaction leaves a lock
+there until it commits.
+
+Request A begins a transaction and then waits for something else, an HTTP
+call for instance. Request B, on the same PHP thread, writes to the same
+row or the same SQLite file: it waits for A's lock, inside the extension.
+When A comes back to commit, B is inside, so A waits at the gate. A waits
+for B, and B waits for A, until the database's lock timeout or the
+request's deadline ends B's call.
+
+<!-- illustration: levels-lock -->
+
+Measured with SQLite and a busy timeout of 2 s: B failed with `database is
+locked` after 2,005 ms, and A committed after that. With `concurrent: true`
+and a connection for each request, B wrote after 335 ms. With no entry at
+all the outcome is the same as with taking turns, and the whole thread
+stands still as well.
+
+It takes two requests on the same thread, and a wait of another kind inside
+a transaction. Three ways out:
+
+- Keep a transaction free of other waits: fetch first, then begin.
+- Make the driver `concurrent: true`, with a connection for each request.
+- Give the database a short lock timeout, so that the stall is short.
 
 ### One function at a level of its own
 

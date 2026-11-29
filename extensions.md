@@ -21,6 +21,8 @@ release says which it supports) and be thread-safe: Cairo runs PHP in
 threads. An extension that opens its own sockets (memcached, the MongoDB
 driver) blocks the PHP thread while it waits, in fiber mode, until the app
 lists it with [`nonBlocking()`](nonblocking.md).
+[Which level each extension can take](extension-levels.md) goes through
+them one by one.
 
 ## The native image
 

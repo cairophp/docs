@@ -1,4 +1,4 @@
-"""Illustrations of the two levels of a listed extension: taking turns and concurrent, what each costs, and when the difference shows."""
+"""Illustrations of the two levels of a listed extension: taking turns and concurrent, what each costs, when the difference shows, and a lock that outlives a call."""
 from ill import Lane, Mark, Scene, Step, Tok
 
 COMPARE = Scene(
@@ -104,4 +104,39 @@ $answer = socket_read($socket, 4096);   // the long wait
     ],
 )
 
-SCENES = [COMPARE, WHEN, MIXED]
+LOCK = Scene(
+    id="levels-lock",
+    title="Taking turns, and a lock that outlives a call",
+    code=[("server.php", "php", """$app->nonBlocking(['pdo:sqlite']);   // takes turns
+"""),
+          ("request A", "php", """$db->beginTransaction();   // takes the write lock
+$rate = $rates->fetch();   // an HTTP call, 300 ms
+$db->exec($insert);
+$db->commit();
+"""),
+          ("request B, on the same thread", "php", """$db->exec($update);        // needs the write lock
+""")],
+    lanes=[Lane("t1", "PHP thread 1", "php", "A's HTTP call waits here"),
+           Lane("gate", "At the gate of SQLite", "queue", "waits for its turn"),
+           Lane("in", "Inside SQLite", "wait", "one fiber of the thread")],
+    tokens=[Tok("A", "req A", 0), Tok("B", "req B", 1)],
+    marks=[Mark("holds", "A holds the write lock", "t1", 2.4, "gold"),
+           Mark("for", "waits for A's lock", "in", 2.4, "gold"),
+           Mark("both", "each waits for the other", "gate", 2.6, "red"),
+           Mark("late", "2 s, where 0.4 s would do", "in", 2.4, "red"),
+           Mark("out", "concurrent: B waits 300 ms", "in", 2.6, "nile")],
+    steps=[
+        Step("A begins a transaction, which takes the database's write lock. That call returns, so nobody is inside the extension. A goes on to an HTTP call and waits for it.",
+             lines=["beginTransaction", "$rates->fetch"], clock="0 ms", at={"A": ("t1", 0, "wait")}, show=("holds",)),
+        Step("B, on the same thread, writes to the database. The lock is A's, so B waits for it inside the extension, where SQLite asks again until its busy timeout.",
+             lines=["$db->exec($update)"], clock="50 ms", at={"B": ("in", 0, "wait")}, show=("holds", "for")),
+        Step("A's HTTP call is done. A wants to write and commit, but B is inside, so A waits at the gate. Now A waits for B to come out, and B waits for A to commit.",
+             lines=["$db->exec($insert)"], clock="300 ms", at={"A": ("gate", 0, "wait")}, show=("both",)),
+        Step("Nothing moves until B's timeout ends its call. B fails with `database is locked` after 2 s, and only then can A commit.",
+             lines=["$db->commit"], clock="2 s", at={"B": ("t1", 3, "fail"), "A": ("t1", 4, "done")}, show=("late",)),
+        Step("Taking turns orders calls, and this lock outlives a call. Keep other waits out of a transaction, or make the driver `concurrent: true` with a connection for each request: there B simply waits its 300 ms.",
+             lines=["nonBlocking(['pdo:sqlite'])"], clock="", at={"A": ("t1", 3, "done"), "B": ("in", 0, "wait")}, show=("out",)),
+    ],
+)
+
+SCENES = [COMPARE, WHEN, MIXED, LOCK]

@@ -88,12 +88,22 @@ it.
 
 <!-- illustration: levels-when -->
 
+### A lock that outlives a call
+
+Taking turns orders calls. A database transaction keeps its lock between
+calls, and that is the one case where two requests on a thread can wait for
+each other.
+
+<!-- illustration: levels-lock -->
+
 ### One function at a level of its own
 
 <!-- illustration: levels-mixed -->
 
 [Extensions and other waits without a hook](nonblocking.md#which-of-the-two-to-choose)
-has the table of both levels and the rule of thumb.
+has the table of both levels and the rule of thumb, and
+[Which level each extension can take](extension-levels.md) lists PHP's
+extensions.
 
 ## 6. Waits that need no line: processes and locks
 

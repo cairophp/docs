@@ -1,0 +1,205 @@
+# Which level each extension can take
+
+An extension that waits on sockets of its own needs an entry in
+[`nonBlocking()`](nonblocking.md), and an entry has one of two levels: it
+takes turns, or it is `concurrent: true`. This page goes through PHP's
+extensions and says for each one whether it needs an entry, and whether
+that entry can be concurrent.
+
+The short version:
+
+- **Taking turns is the safe answer** for every extension that an entry
+  helps at all. When in doubt, leave it there.
+- **`concurrent: true` is a yes only where a table says "measured".**
+  "Likely" means that nothing in the library speaks against it and nobody
+  ran it. [Test it](extension-levels.md#testing-an-extension-yourself) before you rely on it.
+- At the concurrent level **each fiber needs a connection of its own**,
+  whatever the extension.
+
+## How the answers were found
+
+**Measured** means it ran on Cairo for this page: one PHP thread, PHP 8.5,
+with the libraries of Ubuntu 24.04 (OpenLDAP 2.6, net-snmp 5.9, SQLite 3.45,
+PostgreSQL 16, MariaDB 10.11). Five fibers, each with a connection of its
+own, each ask a question that the server answers after 0.3 s. An extension
+passes a level when every fiber gets its own answer and the thread never
+stands still. At the concurrent level the five must also finish in about
+the time of one, and so must 40 at once, five times in a row. The same five
+fibers then share one connection, to see how that fails.
+
+**From the library** means it did not run. It says which waiting calls of
+the C library the extension's own library uses (read from the library that
+Ubuntu 24.04 ships) and whether it starts threads. Where all its waits are
+calls that Cairo defines (`poll`, `select`, `recv`, `send`, `read`, `write`,
+`connect`, the sleeps), an entry moves them to the fiber. Whether two fibers
+may be inside at once cannot be read from that, so those rows say "likely"
+at best.
+
+## Extensions that need no entry
+
+Cairo has [hooks](runtime-hooks.md) of its own for these. Fibers are inside
+them at the same time from the start.
+
+| Extension | Waits through | Fibers at once | Found by |
+|---|---|---|---|
+| PHP's streams: `file_get_contents()` and `fopen()` over HTTP, `fsockopen()`, `stream_socket_client()` | the streams hook | yes | measured |
+| curl | the curl hook | yes, a handle for each fiber | measured |
+| mysqli, PDO MySQL | mysqlnd, on PHP's streams | yes, a connection for each fiber | measured |
+| pgsql, PDO PostgreSQL | the libpq hook | yes, a connection for each fiber | measured |
+| redis (phpredis), memcache, soap | PHP's streams | yes, a connection for each fiber | not run: they use PHP's streams |
+
+A connection that two fibers use at once fails here as it does anywhere.
+With five fibers on one connection, mysqli threw `Commands out of sync` for
+four of them, PDO MySQL threw error 2014 for two, and with pgsql and PDO
+PostgreSQL the request hung until its deadline.
+
+An app that shares one connection between requests (a singleton, a static
+property) can list the driver. It then takes turns, and the same five
+fibers on one connection each got their own answer:
+
+```php
+$app->nonBlocking(['pdo:mysql']);   // or 'mysqli', 'pdo:pgsql', 'pgsql'
+```
+
+Requests that share a connection share its transaction too. Taking turns
+orders their calls and nothing more.
+
+## Extensions that need an entry
+
+| Extension | Entry | Taking turns | `concurrent: true` | Found by |
+|---|---|---|---|---|
+| sockets | `'sockets'` | yes | **yes**, a socket for each fiber | measured, and in Cairo's own tests |
+| ftp | `'ftp'` | yes | **yes**, a connection for each fiber | measured |
+| ldap | `'ldap'` | yes | **yes**, a connection for each fiber | measured |
+| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | yes | **yes**, a connection for each fiber | measured |
+| snmp | `'snmp'` | yes | **no** | measured |
+| memcached | `'memcached'` | expected | likely, a `Memcached` object for each fiber | from the library |
+| amqp | `'amqp'` | expected | likely, a connection for each fiber | from the library |
+| ssh2 | `'ssh2'` | expected | likely, a session for each fiber | from the library |
+| gearman | `'gearman'` | expected | likely, a client for each fiber | from the library |
+| PDO dblib | `'pdo:dblib'` | expected | not known | from the library |
+| mongodb | `'mongodb'` | expected | not known | from the library |
+| odbc, PDO ODBC | `'odbc'`, `'pdo:odbc'` | expected | no | from the library |
+| oci8 and PDO OCI, sqlsrv and PDO sqlsrv, PDO Firebird, ibm_db2 | the extension's name, or `'pdo:'` and the driver's | not known | not known | not looked at |
+
+What stands behind each row:
+
+- **ftp.** Five fibers took 1,510 ms with no entry (the thread stood still
+  for all of it), 1,515 ms taking turns with the thread free, and 303 ms
+  concurrent. Forty at once took 306 ms. On one shared connection the
+  concurrent level failed with `socket is already in use by another fiber`,
+  and the connection was of no use afterwards.
+- **ldap.** One search through a slow link took 0.6 s. Five took 3.6 s with
+  no entry and taking turns, and 0.9 s concurrent, as did forty. A handle
+  that two fibers use at the concurrent level **freezes the thread**: the
+  LDAP library locks the handle across its wait, and the second fiber waits
+  for that lock on the thread itself. Taking turns, a shared handle works.
+- **sqlite3 and PDO SQLite.** The one wait in SQLite is for a database that
+  another connection has locked, up to the busy timeout. With no entry that
+  wait holds the thread. Reading and writing the file is disk work, which
+  no entry changes. Taking turns suits SQLite: it lets one connection write
+  at a time anyway, and five writers that queue at the gate were done in
+  443 ms, against 839 ms for five that ask SQLite again and again. Choose
+  the concurrent level when requests keep a transaction open across other
+  waits ([a lock that outlives a call](nonblocking.md#a-lock-that-outlives-a-call)).
+  A connection that fibers share fails there with errors such as
+  `no such table`.
+- **snmp.** The net-snmp library waits on the sockets of all its open
+  sessions together. With five `SNMP` objects at the concurrent level, one
+  request failed with `socket is already in use by another fiber` and the
+  thread stood still for 0.9 s. Taking turns, every answer was right and
+  the thread was free.
+- **memcached, amqp, ssh2, gearman.** Their libraries (libmemcached,
+  librabbitmq, libssh2, libgearman) wait in `poll`, `recv` and `send` and
+  start no threads. A `Memcached` object with a persistent id is one
+  connection for the whole thread, so it counts as shared.
+- **PDO dblib.** FreeTDS waits in `poll`, `recv` and `send`. It also has
+  locks of its own, and nobody looked at when it holds them.
+- **mongodb.** The driver's library waits in `poll`, and it also has
+  threads and condition variables for its pooled mode.
+- **odbc and PDO ODBC.** unixODBC, which stands between PHP and the
+  database's driver, by default keeps a lock around every call into the
+  driver. A second fiber would wait for that lock on the thread.
+
+## Extensions that an entry does not help
+
+| Extension | Why | Instead |
+|---|---|---|
+| rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script with [`cairo php`](cli.md) |
+| grpc (PECL) | The same: gRPC's library has its own threads | [`Cairo\Grpc\Client`](grpc.md) |
+| sysvsem, sysvmsg | `semop()` and `msgrcv()` are not among the calls Cairo defines. Measured for sysvsem: `sem_acquire()` held the thread at every level | `sem_acquire($sem, true)`, which does not wait, with `Cairo\sleep()` in between, or `flock()`, which waits on the fiber |
+| imap | PHP's manual says that the extension is not thread-safe and not for thread-safe builds of PHP, which Cairo is | A mail library written in PHP, which uses PHP's streams |
+| event, ev, uv, swoole, openswoole, parallel | They bring an event loop or threads of their own | They are not made to run inside a request of another server |
+
+## Extensions that do not wait
+
+bcmath, gmp, gd, imagick, intl, mbstring, iconv, sodium, zip, zlib, the XML
+extensions, json, apcu, igbinary, msgpack, protobuf and yaml compute, or
+read and write memory. There is no wait to move, and an entry changes
+nothing. A long piece of work in one of them (resizing an image, hashing a
+password) holds the thread: give it to [`offload()`](concurrency.md).
+
+## What no entry covers
+
+- **A name lookup that the library makes itself** (`getaddrinfo()`) is not
+  one of the calls Cairo defines. Where lookups are slow, give the library
+  an address.
+- **A persistent connection** is one connection for all requests of a
+  thread. At the concurrent level that is a shared connection.
+
+## Testing an extension yourself
+
+A route that sends many fibers into the extension at once, each with a
+connection of its own, and a fiber aside that measures whether the thread
+ever stood still:
+
+```php
+use function Cairo\{all, async, await};
+
+$app->threads(1);
+$app->nonBlocking(['memcached'], concurrent: true);
+
+$http->get('/try', function () {
+    $stall = 0.0;
+    $done = false;
+    $watch = async(function () use (&$stall, &$done) {
+        $last = hrtime(true);
+        while (!$done) {
+            Cairo\sleep(0.005);
+            $now = hrtime(true);
+            $stall = max($stall, ($now - $last) / 1e6 - 5);
+            $last = $now;
+        }
+    });
+    $start = hrtime(true);
+    $wrong = array_filter(await(all(array_map(fn (int $i) => async(function () use ($i) {
+        $cache = new Memcached();          // a connection of its own
+        $cache->addServer('cache', 11211);
+        $cache->set("try-$i", $i);
+        return $cache->get("try-$i") !== $i;
+    }), range(1, 40)))));
+    $done = true;
+    await($watch);
+    return Response::json([
+        'ms' => (hrtime(true) - $start) / 1e6,
+        'thread_stood_still_ms' => $stall,
+        'wrong_answers' => count($wrong),
+    ]);
+});
+```
+
+The calls must take long enough to overlap, so point it at a server that is
+far away, or put a proxy that delays in between. Then look for three
+things:
+
+- **The time** is about that of one fiber alone, not 40 times it.
+- **The thread never stood still** for more than a few milliseconds.
+  [`detectBlocking()`](blocking.md) reports the same from the server's side.
+- **No answer is wrong**, and none fails with
+  `socket is already in use by another fiber`.
+
+Run it many times, and with the calls your app really makes. A test that
+passes is evidence and not proof: a lock that the library takes on a rare
+path will not show. That is why taking turns is the default, and why an
+entry can name [one function](nonblocking.md#one-function-at-a-level-of-its-own)
+that you have tested while the rest of its extension takes turns.
