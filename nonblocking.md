@@ -40,12 +40,20 @@ These functions of PHP's own are on Cairo's list from the start:
 A lock or a sync has no socket to watch, so Go makes that call while the
 fiber waits. A lock that is free is taken at once, with no detour.
 
-The lookups and `pclose()` wait inside the C library, in code of its own.
+The lookups wait inside the C library, in code of its own.
 A thread of Go's makes the C library's call meanwhile, so the resolver is
 the system's as before: its `resolv.conf`, its search list, every record
 type. At most 32 such calls run at once, and the next ones wait on their
 fibers for a place. A lookup that a deadline ended frees its fiber at once
 and runs on in the background to the resolver's own timeout.
+
+`popen()` and `pclose()` are Cairo's own pair. The shell is started as the
+C library starts it, and `pclose()`, `mail()` and the commands of `exec()`
+wait for their child on the fiber. PHP's end of the pipe is close-on-exec,
+so no other command of the process holds it open: a mail program that
+reads its input to the end is done once PHP has closed the pipe, whatever
+the other requests have started meanwhile. A command that a deadline left
+runs on, and Cairo collects it when the next one starts.
 
 A semaphore or a message queue is asked for without waiting and asked
 again from the fiber, after 1 ms at first and 16 ms at most, so a waiter
