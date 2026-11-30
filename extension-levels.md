@@ -301,8 +301,7 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   sqlsrv connection and a shared LDAP handle then worked, one call at a
   time, but Microsoft's ODBC driver, a shared oci8 connection, grpc and
   rdkafka did not change, because their waits are not a lock that the
-  binary can stand in front of. A connection for each fiber costs nothing
-  of that and works with all of them.
+  binary can stand in front of.
 - **A stream that an extension hands to PHP**, such as an ssh2 channel, is
   read by PHP's own stream functions. Where the extension is
   `concurrent: true`, those reads and writes wait on the fiber. Where it
