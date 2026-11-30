@@ -103,7 +103,8 @@ orders their calls and nothing more.
 | odbc | `'odbc'` | yes | **yes**, a connection for each fiber | measured |
 | sqlsrv | `'sqlsrv'` | yes | **yes**, a connection for each fiber | measured |
 | PDO dblib | `'pdo:dblib'` | yes | **yes**, a connection for each fiber | measured |
-| PDO ODBC, PDO sqlsrv, PDO Firebird, PDO OCI | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'`, `'pdo:oci'` | yes | **yes**, a connection for each fiber | measured |
+| PDO ODBC, PDO sqlsrv, PDO Firebird | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'` | yes | **yes**, a connection for each fiber | measured |
+| PDO OCI | `'pdo:oci'` | yes | **only with a [pool](pools.md) of 16 connections or fewer** for each thread | measured |
 | oci8 | `'oci8'` | yes, but for the goodbye | **no** | measured |
 | memcached | `'memcached'` | yes | **yes**, a `Memcached` object for each fiber | measured |
 | gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
@@ -198,13 +199,22 @@ What stands behind each row:
   fibers with a connection each took the time of one at the concurrent
   level for every one of them. Up to Cairo 0.9.0 that goodbye held the
   thread under an entry that names the driver.
+- **PDO OCI, many statements at once.** Oracle's client counts the
+  statements that are under way on a thread, and fibers put many on one.
+  With 21 at once on a thread every answer was right. With 22 or more the
+  client ended the whole server process, every time. Taking turns, forty
+  fibers passed, one statement at a time. So at the concurrent level give
+  the connections of a thread a [`Cairo\Pool`](pools.md) with `max: 16` or
+  less, which bounds the statements under way and leaves some room, or
+  leave PDO OCI taking turns.
 - **oci8.** Taking turns, every call waits on the fiber except the goodbye
   of a connection, one round trip: a connection of oci8 is a resource, and
   what a resource does when PHP frees it waits with the thread. At the
   concurrent level the thread **froze, even with a connection for each
   fiber**: Oracle's client takes every session from one pool and waits for
-  that pool's lock on the thread. Leave oci8 taking turns. PDO OCI did not
-  show this.
+  that pool's lock on the thread. Leave oci8 taking turns: forty fibers
+  with a connection each passed that way. PDO OCI did not show this
+  freeze.
 - **imap.** Five fibers with a connection each took 9.7 s taking turns and
   2.2 s concurrent, and forty at once passed. PHP's manual says that the
   library behind it is not thread-safe and not meant for thread-safe builds
