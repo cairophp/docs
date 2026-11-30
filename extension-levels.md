@@ -104,7 +104,7 @@ orders their calls and nothing more.
 | sqlsrv | `'sqlsrv'` | yes | **yes**, a connection for each fiber | measured |
 | PDO dblib | `'pdo:dblib'` | yes | **yes**, a connection for each fiber | measured |
 | PDO ODBC, PDO sqlsrv, PDO Firebird | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'` | yes | **yes**, a connection for each fiber | measured |
-| PDO OCI | `'pdo:oci'` | yes | **only with a [pool](pools.md) of 16 connections or fewer** for each thread | measured |
+| PDO OCI | `'pdo:oci'` | yes | yes, [16 fibers at once](nonblocking.md#concurrent-with-a-limit) on a thread | measured |
 | oci8 | `'oci8'` | yes, but for the goodbye | **no** | measured |
 | memcached | `'memcached'` | yes | **yes**, a `Memcached` object for each fiber | measured |
 | gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
@@ -203,10 +203,12 @@ What stands behind each row:
   thread at the same time, and Oracle's client took 21 of them: every
   answer was right. With 22 or more at once on a thread the client ended
   the whole server process, every time. Taking turns, forty
-  fibers passed, one statement at a time. So at the concurrent level give
-  the connections of a thread a [`Cairo\Pool`](pools.md) with `max: 16` or
-  less, which bounds the statements under way and leaves some room, or
-  leave PDO OCI taking turns.
+  fibers passed, one statement at a time. So `'pdo:oci'` has a
+  [limit](nonblocking.md#concurrent-with-a-limit) of 16 at the concurrent
+  level, which Cairo holds itself: the 17th fiber of a thread waits for a
+  place, and forty fibers pass. Up to Cairo 0.9.0 there is no limit: there,
+  give the connections of a thread a [`Cairo\Pool`](pools.md) with
+  `max: 16` or less, or leave PDO OCI taking turns.
 - **oci8.** Taking turns, every call waits on the fiber except the goodbye
   of a connection, one round trip: a connection of oci8 is a resource, and
   what a resource does when PHP frees it waits with the thread. At the
