@@ -276,10 +276,9 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
   connection that says goodbye to its server) waits on the fiber when the
   entry names the extension. One that PHP's garbage collector frees waits
   with the thread.
-- An entry that names one PDO driver (`'pdo:odbc'`) does not cover the
-  goodbye that the driver sends when PHP frees a `PDO` or `PDOStatement`
-  object: that round trip holds the thread. The entry `'PDO'` covers it,
-  for every driver at once.
+- The same goes for a `PDO` or `PDOStatement` object under an entry that
+  names its driver (`'pdo:odbc'`): the goodbye the driver sends when PHP
+  frees the object waits on the fiber.
 - A library that keeps a lock of its own while it waits freezes the thread
   when a second fiber goes in at the concurrent level
   ([measured cases](extension-levels.md#what-no-entry-covers)). Such a
