@@ -61,8 +61,8 @@ With five fibers on one connection:
 - With pgsql and PDO PostgreSQL the request hung until its deadline.
 - With redis the fibers read each other's replies. The request ended only
   with the extension's read timeout of 60 s, in errors such as
-  `protocol error, got 'v' as reply type byte`. In two runs of three the
-  thread stood still for that minute.
+  `protocol error, got 'v' as reply type byte`. The thread stayed free
+  meanwhile.
 
 An app that shares one connection between requests can list the driver. A
 client that a framework keeps for the life of the worker, a singleton or a
@@ -139,7 +139,7 @@ What stands behind each row:
   one more round trip, and that one holds the thread
   ([a wait in a destructor](extension-levels.md#what-no-entry-covers)). A
   connection that fibers share at the concurrent level never answered at
-  all: give each fiber its own.
+  all: a shared amqp connection takes turns, never `concurrent: true`.
 - **mongodb.** Queries wait on the fiber at both levels. By default the
   driver keeps one client for every `Manager` with the same URI, so
   requests share its connection: take turns, where five fibers on one
@@ -240,7 +240,9 @@ things:
 - **The thread never stood still** for more than a few milliseconds.
   [`detectBlocking()`](blocking.md) reports the same from the server's side.
 - **No answer is wrong**, and none fails with
-  `socket is already in use by another fiber`.
+  `socket is already in use by another fiber`. The server's log names the
+  function when that happens in a listed extension: `two fibers of a PHP
+  thread wait on one connection`.
 
 Run it many times, and with the calls your app really makes. A test that
 passes is evidence and not proof: a lock that the library takes on a rare
