@@ -199,10 +199,10 @@ What stands behind each row:
   fibers with a connection each took the time of one at the concurrent
   level for every one of them. Up to Cairo 0.9.0 that goodbye held the
   thread under an entry that names the driver.
-- **PDO OCI, many statements at once.** Oracle's client counts the
-  statements that are under way on a thread, and fibers put many on one.
-  With 21 at once on a thread every answer was right. With 22 or more the
-  client ended the whole server process, every time. Taking turns, forty
+- **PDO OCI, many statements at once.** Fibers put many statements on one
+  thread at the same time, and Oracle's client took 21 of them: every
+  answer was right. With 22 or more at once on a thread the client ended
+  the whole server process, every time. Taking turns, forty
   fibers passed, one statement at a time. So at the concurrent level give
   the connections of a thread a [`Cairo\Pool`](pools.md) with `max: 16` or
   less, which bounds the statements under way and leaves some room, or
