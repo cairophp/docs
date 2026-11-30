@@ -111,7 +111,7 @@ orders their calls and nothing more.
 | mongodb | `'mongodb'` | yes | not with the driver's shared client, which is its default | measured |
 | ssh2 | `'ssh2'` | in part: reading a command's output holds the thread | **yes**, a connection for each fiber | measured |
 | imap | `'imap'` | yes | passed with a connection for each fiber, but read the note | measured |
-| pecl_http | `'http'` | yes | passed with a client for each fiber, but read the note | measured |
+| pecl_http | `'http'` | **do not load it**: read the note | **do not load it** | measured |
 | grpc (PECL) | `'grpc'` | yes | **no** | measured |
 | smbclient | `'smbclient'` | yes | **no** | measured |
 | gnupg | `'gnupg'` | yes | **no** | measured |
@@ -209,11 +209,17 @@ What stands behind each row:
   of PHP, which Cairo is, and a test on one thread says nothing about two
   threads. A mail library written in PHP uses PHP's streams and needs no
   entry.
-- **pecl_http.** With no entry a request held the thread. Listed, five
-  fibers with a client each took the time of one at the concurrent level.
-  A server with the extension loaded did not always stop cleanly in these
-  runs, which is being looked at. PHP's streams and curl do the same work
-  with no entry.
+- **pecl_http.** Do not load it into a server, whatever the entry. It needs
+  raphf, and raphf 2.0.2 has a fault that shows wherever PHP runs on more
+  than one thread: each PHP thread frees, when it ends, memory that the
+  threads share, so the second thread to end aborts the process. That is
+  every stop of the server, and also a [reload](reload.md) and a thread
+  that is [recycled](supervision.md). It needs no request and no use of an
+  `http\` class, only the two extensions loaded. A script under
+  [`cairo php`](cli.md) has one thread and is not affected. The waits
+  themselves were fine: listed, five fibers with a client each took the
+  time of one at the concurrent level. PHP's streams and curl do the same
+  work with no entry.
 - **grpc.** Taking turns, five calls took 1.5 s and the thread was free.
   At the concurrent level the second fiber waited with the thread, 1.2 s
   of the 1.2 s: gRPC's library has threads of its own and waits for them
