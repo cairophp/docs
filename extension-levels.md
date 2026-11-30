@@ -87,8 +87,8 @@ orders their calls and nothing more.
 | snmp | `'snmp'` | yes | **no** | measured |
 | memcached | `'memcached'` | yes | **yes**, a `Memcached` object for each fiber | measured |
 | gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
-| amqp | `'amqp'` | yes, but for the goodbye | **yes**, a connection for each fiber, but for the goodbye | measured |
-| mongodb | `'mongodb'` | yes, but for the goodbye | not with the driver's shared client, which is its default | measured |
+| amqp | `'amqp'` | yes | **yes**, a connection for each fiber | measured |
+| mongodb | `'mongodb'` | yes | not with the driver's shared client, which is its default | measured |
 | ssh2 | `'ssh2'` | in part: reading a command's output holds the thread | in part, the same | measured |
 | PDO dblib | `'pdo:dblib'` | expected | not known | from the library |
 | odbc, PDO ODBC | `'odbc'`, `'pdo:odbc'` | expected | no | from the library |
@@ -134,10 +134,9 @@ What stands behind each row:
   after 40 s and was of no use afterwards.
 - **amqp.** Connecting, opening a channel and getting a message all wait on
   the fiber: five fibers took 12.1 s with no entry and taking turns, and
-  3.6 s concurrent, where one alone takes 2.4 s. What is left is the
-  goodbye: when PHP frees an `AMQPConnection`, the library closes it with
-  one more round trip, and that one holds the thread
-  ([a wait in a destructor](extension-levels.md#what-no-entry-covers)). A
+  2.4 s concurrent, the time of one. So does the goodbye: when PHP frees an
+  `AMQPConnection`, the library closes it with one more round trip, and the
+  thread stood still for 0 to 4 ms of its 0.3 s. A
   connection that fibers share at the concurrent level never answered at
   all: a shared amqp connection takes turns, never `concurrent: true`.
 - **mongodb.** Queries wait on the fiber at both levels. By default the
@@ -145,8 +144,10 @@ What stands behind each row:
   requests share its connection: take turns, where five fibers on one
   `Manager` each got their own answer. At the concurrent level the same
   five failed with `No suitable servers found`. With the driver option
-  `disableClientPersistence` each `Manager` has a connection of its own,
-  and then freeing it holds the thread for one round trip, as with amqp.
+  `disableClientPersistence` each `Manager` has a connection of its own:
+  five fibers then took 0.9 s at the concurrent level, the time of one,
+  and freeing a `Manager`, which is one more round trip, waits on the fiber
+  as with amqp.
 - **ssh2.** Connecting, logging in and starting a command wait on the fiber
   once the extension is listed. Reading the command's output does not: the
   channel is a PHP stream, read with `stream_get_contents()` or `fread()`,
@@ -183,11 +184,14 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   an address.
 - **A persistent connection** is one connection for all requests of a
   thread. At the concurrent level that is a shared connection.
-- **A wait in a destructor.** A library that says goodbye to its server
-  when PHP frees the connection's object waits at a moment when no function
-  of the extension runs, so that wait holds the thread for one round trip.
-  Measured with amqp and mongodb: 0.3 s on a link of 0.3 s. On a local
-  network a round trip is a fraction of a millisecond.
+- **An object that the garbage collector frees.** A library that says
+  goodbye to its server when PHP frees the connection's object waits on the
+  fiber, as its functions do, where the entry names the extension. Not when
+  the object was part of a cycle and PHP's garbage collector frees it: no
+  fiber can run in the middle of a collection, so that goodbye holds the
+  thread for one round trip. On a local network that is a fraction of a
+  millisecond. The same goes for an object that is freed while its fiber
+  is being ended, and for what a resource does when it is freed.
 - **A stream that an extension hands to PHP**, such as an ssh2 channel, is
   read by PHP's own stream functions. Its waits hold the thread.
 
