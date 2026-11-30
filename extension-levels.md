@@ -57,8 +57,18 @@ them at the same time from the start.
 | redis (phpredis) | PHP's streams | yes, a connection for each fiber | measured |
 | `shell_exec()`, `exec()`, `system()`, `proc_open()` with its pipes | Cairo's own list | yes | measured |
 | `gethostbyname()`, `gethostbynamel()` | the DNS hook | yes | measured |
+| `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | Cairo's own list | yes | measured |
+| `mail()`, `mb_send_mail()`, `popen()` with `pclose()` | Cairo's own list | yes | measured |
+| sysvsem (`sem_acquire()`), sysvmsg (`msg_receive()`, `msg_send()`) | Cairo's own list | yes, in turn for a semaphore | measured |
 
-Forty fibers at once took about the time of one in every row. Starting 40
+Forty fibers at once took about the time of one in every row but the
+semaphore's, which is one fiber at a time by its nature. Up to Cairo 0.9.0
+the lookups of DNS records, `mail()`, a semaphore and a message queue held
+the thread, and a fiber that waited for a semaphore another fiber of its
+thread held never got it. Forty lookups against a resolver that took 0.3 s
+now take 0.6 s where they took 12 s.
+
+Starting 40
 child processes at once held the thread for 60 to 90 ms: starting a process
 is work of the thread, and only waiting for it is not.
 
@@ -240,9 +250,6 @@ What stands behind each row:
 | Extension | Why | Instead |
 |---|---|---|
 | rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber. Measured: `consume(300)` held the thread for 300 ms at every level | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script with [`cairo php`](cli.md) |
-| sysvsem, sysvmsg | `semop()` and `msgrcv()` are not among the calls Cairo defines. Measured: `sem_acquire()` and `msg_receive()` held the thread at every level | `sem_acquire($sem, true)`, which does not wait, with `Cairo\sleep()` in between, or `flock()`, which waits on the fiber |
-| `mail()` | PHP hands the message to the sendmail program and waits for it inside the C library, where Cairo has nothing to define. Measured: a sendmail that took 0.3 s held the thread for 0.3 s at every level | A mailer that speaks SMTP over PHP's streams (Symfony Mailer, PHPMailer), or `mail()` inside [`offload()`](concurrency.md) |
-| `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | The resolver of the C library sends and waits inside the library itself. Measured for `dns_get_record()`: a resolver that took 0.3 s held the thread at every level. `gethostbyname()` is not among them: it has a hook | The lookup inside [`offload()`](concurrency.md) |
 | event, ev, uv, swoole, openswoole, parallel | They bring an event loop or threads of their own | They are not made to run inside a request of another server |
 
 ## Extensions that do not wait
