@@ -19,25 +19,26 @@ The short version:
 
 ## How the answers were found
 
-**Measured** means it ran on Cairo for this page, on one PHP thread with
-PHP 8.5. PHP's own extensions ran with the libraries of Ubuntu 24.04
-(OpenLDAP 2.6, net-snmp 5.9, SQLite 3.45, PostgreSQL 16, MariaDB 10.11).
-The extensions from PECL ran in Cairo's native image: memcached 3.4.0,
-redis 6.3.0, mongodb 2.5.9, amqp 2.2.0, ssh2 1.6.1, gearman 2.2.1 and
-rdkafka 6.0.5. Five fibers, each with a connection of its
-own, each ask a question that the server answers after 0.3 s. An extension
-passes a level when every fiber gets its own answer and the thread never
-stands still. At the concurrent level the five must also finish in about
-the time of one, and so must 40 at once, five times in a row. The same five
-fibers then share one connection, to see how that fails.
+**Measured** means it ran on Cairo 0.9 for this page, on one PHP thread, in
+Cairo's [native image](docker.md) with PHP 8.5.13. Five fibers, each with a
+connection of its own, each ask a question that the server answers after
+0.3 s. An extension passes a level when every fiber gets its own answer and
+the thread never stands still. At the concurrent level the five must also
+finish in about the time of one, and so must 40 at once, five times in a
+row. The same five fibers then share one connection, to see how that fails.
 
-**From the library** means it did not run. It says which waiting calls of
-the C library the extension's own library uses (read from the library that
-Ubuntu 24.04 ships) and whether it starts threads. Where all its waits are
-calls that Cairo defines (`poll`, `select`, `recv`, `send`, `read`, `write`,
-`connect`, the sleeps), an entry moves them to the fiber. Whether two fibers
-may be inside at once cannot be read from that, so those rows never say
-yes.
+The servers were MariaDB 11.8, PostgreSQL 16, Firebird 5, SQL Server 2022,
+Oracle Database Free 23, OpenLDAP, Samba, Dovecot, RabbitMQ 3,
+MongoDB 7, Redis 7 and memcached 1.6. The extensions from PECL were
+memcached 3.4.0, redis 6.3.0, mongodb 2.5.9, amqp 2.2.0, ssh2 1.6.1,
+gearman 2.2.1, rdkafka 6.0.5, imap 1.0.3, smbclient 1.2.0, grpc 1.85.4,
+oauth 2.0.10, solr 2.9.3, pecl_http 4.3.1, gnupg 1.5.4, sqlsrv and
+pdo_sqlsrv 5.13.3 (Microsoft's ODBC driver 18.7), oci8 3.4.1 and
+pdo_oci 1.2.0 (Instant Client 21). odbc ran with MariaDB's driver 3.1 and
+with Microsoft's.
+
+A row that says **not run** names an extension that was left out, and
+[why](extension-levels.md#extensions-that-were-not-run).
 
 ## Extensions that need no entry
 
@@ -46,12 +47,20 @@ them at the same time from the start.
 
 | Extension | Waits through | Fibers at once | Found by |
 |---|---|---|---|
-| PHP's streams: `file_get_contents()` and `fopen()` over HTTP, `fsockopen()`, `stream_socket_client()` | the streams hook | yes | measured |
+| PHP's streams: `file_get_contents()` and `fopen()` over HTTP, `fsockopen()`, `stream_socket_client()` | the streams hook | yes, a socket for each fiber | measured |
+| dom, simplexml loading a URL (`DOMDocument::load()`, `simplexml_load_file()`) | PHP's streams | yes | measured |
+| soap | PHP's streams | yes | measured |
 | curl | the curl hook | yes, a handle for each fiber | measured |
+| oauth, solr | libcurl, through the curl hook | yes, an object for each fiber | measured |
 | mysqli, PDO MySQL | mysqlnd, on PHP's streams | yes, a connection for each fiber | measured |
 | pgsql, PDO PostgreSQL | the libpq hook | yes, a connection for each fiber | measured |
 | redis (phpredis) | PHP's streams | yes, a connection for each fiber | measured |
-| memcache, soap | PHP's streams | yes, a connection for each fiber | not run: they use PHP's streams |
+| `shell_exec()`, `exec()`, `system()`, `proc_open()` with its pipes | Cairo's own list | yes | measured |
+| `gethostbyname()`, `gethostbynamel()` | the DNS hook | yes | measured |
+
+Forty fibers at once took about the time of one in every row. Starting 40
+child processes at once held the thread for 60 to 90 ms: starting a process
+is work of the thread, and only waiting for it is not.
 
 A connection that two fibers use at once fails here as it does anywhere.
 With five fibers on one connection:
@@ -63,6 +72,11 @@ With five fibers on one connection:
   with the extension's read timeout of 60 s, in errors such as
   `protocol error, got 'v' as reply type byte`. The thread stayed free
   meanwhile.
+- A curl handle that a second fiber used failed with `easy handle already
+  used in multi handle`, and a socket of `fsockopen()` with `socket is
+  already in use by another fiber`.
+- With one `OAuth` object four of five fibers got answers that were mixed
+  from several replies, and no error. Give each fiber its own.
 
 An app that shares one connection between requests can list the driver. A
 client that a framework keeps for the life of the worker, a singleton or a
@@ -84,15 +98,23 @@ orders their calls and nothing more.
 | ftp | `'ftp'` | yes | **yes**, a connection for each fiber | measured |
 | ldap | `'ldap'` | yes | **yes**, a connection for each fiber | measured |
 | sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | yes | **yes**, a connection for each fiber | measured |
+| dba | `'dba'` | yes | **yes**, a handle for each fiber | measured |
 | snmp | `'snmp'` | yes | **no** | measured |
+| odbc | `'odbc'` | yes | **yes**, a connection for each fiber | measured |
+| sqlsrv | `'sqlsrv'` | yes | **yes**, a connection for each fiber | measured |
+| PDO dblib | `'pdo:dblib'` | yes | **yes**, a connection for each fiber | measured |
+| PDO ODBC, PDO sqlsrv, PDO Firebird, PDO OCI | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'`, `'pdo:oci'` | yes, but for the goodbye | **yes**, a connection for each fiber, but for the goodbye | measured |
+| oci8 | `'oci8'` | yes, but for the goodbye | **no** | measured |
 | memcached | `'memcached'` | yes | **yes**, a `Memcached` object for each fiber | measured |
 | gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
 | amqp | `'amqp'` | yes | **yes**, a connection for each fiber | measured |
 | mongodb | `'mongodb'` | yes | not with the driver's shared client, which is its default | measured |
 | ssh2 | `'ssh2'` | in part: reading a command's output holds the thread | **yes**, a connection for each fiber | measured |
-| PDO dblib | `'pdo:dblib'` | expected | not known | from the library |
-| odbc, PDO ODBC | `'odbc'`, `'pdo:odbc'` | expected | no | from the library |
-| oci8 and PDO OCI, sqlsrv and PDO sqlsrv, PDO Firebird, ibm_db2 | the extension's name, or `'pdo:'` and the driver's | not known | not known | not looked at |
+| imap | `'imap'` | yes | passed with a connection for each fiber, but read the note | measured |
+| pecl_http | `'http'` | yes | passed with a client for each fiber, but read the note | measured |
+| grpc (PECL) | `'grpc'` | yes | **no** | measured |
+| smbclient | `'smbclient'` | yes | **no** | measured |
+| gnupg | `'gnupg'` | yes | **no** | measured |
 
 What stands behind each row:
 
@@ -157,29 +179,78 @@ What stands behind each row:
   5 ms. Forty at once took 1.1 to 1.2 s, with every answer right. Taking
   turns, the read holds the thread for the 0.3 s the command takes
   ([a stream that an extension hands to PHP](extension-levels.md#what-no-entry-covers)).
-- **PDO dblib.** FreeTDS waits in `poll`, `recv` and `send`. It also has
-  locks of its own, and nobody looked at when it holds them.
-- **odbc and PDO ODBC.** unixODBC, which stands between PHP and the
-  database's driver, by default keeps a lock around every call into the
-  driver. A second fiber would wait for that lock on the thread.
+- **dba.** The wait is for the lock of the database file. With no entry
+  it held the thread for the 0.3 s another process kept the lock, and
+  listed it waited on the fiber at both levels.
+- **odbc, sqlsrv and PDO dblib.** odbc ran against MariaDB and against
+  SQL Server, sqlsrv and PDO dblib against SQL Server. With no entry every
+  round trip held the thread. Listed, five fibers with a connection each
+  took the time of one at the concurrent level, and so did forty. A
+  connection to SQL Server that fibers share at the concurrent level
+  **freezes the thread**, with odbc, sqlsrv and PDO sqlsrv alike:
+  Microsoft's driver keeps a lock of its own across its wait, as the LDAP
+  library does. Taking turns, a shared connection works.
+- **PDO ODBC, PDO sqlsrv, PDO Firebird and PDO OCI.** The queries wait on
+  the fiber at both levels. What does not is the goodbye: these drivers
+  tell the server when a statement or a connection is given up, and with an
+  entry that names the driver, that one round trip holds the thread when
+  PHP frees the `PDOStatement` (SQL Server) or the `PDO` object (MariaDB
+  through ODBC, Oracle, and Firebird with two round trips). Listing `'PDO'`
+  as a whole, in place of the driver, covers the goodbye too. It puts every
+  PDO driver of the app under that one entry.
+- **oci8.** Taking turns, every call waits on the fiber except the goodbye
+  of a connection, one round trip. At the concurrent level the thread
+  **froze, even with a connection for each fiber**: Oracle's client takes
+  every session from one pool and waits for that pool's lock on the
+  thread. Leave oci8 taking turns. PDO OCI did not show this.
+- **imap.** Five fibers with a connection each took 9.7 s taking turns and
+  2.2 s concurrent, and forty at once passed. PHP's manual says that the
+  library behind it is not thread-safe and not meant for thread-safe builds
+  of PHP, which Cairo is, and a test on one thread says nothing about two
+  threads. A mail library written in PHP uses PHP's streams and needs no
+  entry.
+- **pecl_http.** With no entry a request held the thread. Listed, five
+  fibers with a client each took the time of one at the concurrent level.
+  A server with the extension loaded did not always stop cleanly in these
+  runs, which is being looked at. PHP's streams and curl do the same work
+  with no entry.
+- **grpc.** Taking turns, five calls took 1.5 s and the thread was free.
+  At the concurrent level the second fiber waited with the thread, 1.2 s
+  of the 1.2 s: gRPC's library has threads of its own and waits for them
+  under a lock. [`Cairo\Grpc\Client`](grpc.md) runs calls side by side.
+- **smbclient and gnupg.** Both keep state that belongs to the thread
+  while a call is under way, so two fibers inside at once are not safe:
+  neither finished its five requests at the concurrent level. Taking turns,
+  every answer was right and the thread was free.
 
 ## Extensions that an entry does not help
 
 | Extension | Why | Instead |
 |---|---|---|
 | rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber. Measured: `consume(300)` held the thread for 300 ms at every level | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script with [`cairo php`](cli.md) |
-| grpc (PECL) | The same: gRPC's library has its own threads | [`Cairo\Grpc\Client`](grpc.md) |
-| sysvsem, sysvmsg | `semop()` and `msgrcv()` are not among the calls Cairo defines. Measured for sysvsem: `sem_acquire()` held the thread at every level | `sem_acquire($sem, true)`, which does not wait, with `Cairo\sleep()` in between, or `flock()`, which waits on the fiber |
-| imap | PHP's manual says that the extension is not thread-safe and not for thread-safe builds of PHP, which Cairo is | A mail library written in PHP, which uses PHP's streams |
+| sysvsem, sysvmsg | `semop()` and `msgrcv()` are not among the calls Cairo defines. Measured: `sem_acquire()` and `msg_receive()` held the thread at every level | `sem_acquire($sem, true)`, which does not wait, with `Cairo\sleep()` in between, or `flock()`, which waits on the fiber |
+| `mail()` | PHP hands the message to the sendmail program and waits for it inside the C library, where Cairo has nothing to define. Measured: a sendmail that took 0.3 s held the thread for 0.3 s at every level | A mailer that speaks SMTP over PHP's streams (Symfony Mailer, PHPMailer), or `mail()` inside [`offload()`](concurrency.md) |
+| `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | The resolver of the C library sends and waits inside the library itself. Measured for `dns_get_record()`: a resolver that took 0.3 s held the thread at every level. `gethostbyname()` is not among them: it has a hook | The lookup inside [`offload()`](concurrency.md) |
 | event, ev, uv, swoole, openswoole, parallel | They bring an event loop or threads of their own | They are not made to run inside a request of another server |
 
 ## Extensions that do not wait
 
 bcmath, gmp, gd, imagick, intl, mbstring, iconv, sodium, zip, zlib, the XML
-extensions, json, apcu, igbinary, msgpack, protobuf and yaml compute, or
-read and write memory. There is no wait to move, and an entry changes
+extensions, xmlrpc, json, apcu, igbinary, msgpack, protobuf and yaml
+compute, or read and write memory. apcu and xmlrpc were measured, and
+nothing in them waited. There is no wait to move, and an entry changes
 nothing. A long piece of work in one of them (resizing an image, hashing a
 password) holds the thread: give it to [`offload()`](concurrency.md).
+
+## Extensions that were not run
+
+- **memcache, zmq, stomp, mosquitto, zookeeper.** Their current releases
+  do not compile with PHP 8.5.
+- **couchbase, cassandra, ibm_db2, PDO Informix.** They need a cluster or
+  a server that was not at hand.
+- **Sessions** (`session_start()`) are a matter of the
+  [mode](frameworks.md), not of an entry: PHP has one session for a whole
+  thread.
 
 ## What no entry covers
 
@@ -196,6 +267,15 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   thread for one round trip. On a local network that is a fraction of a
   millisecond. The same goes for an object that is freed while its fiber
   is being ended, and for what a resource does when it is freed.
+- **A lock of the library's own.** Some client libraries keep a lock
+  while they wait for the server. At the concurrent level the second fiber
+  then waits for that lock with the whole thread, and the first can never
+  come back to release it: the thread is frozen. Measured with a
+  connection that fibers share for ldap and for SQL Server (odbc, sqlsrv,
+  PDO sqlsrv), and for oci8 even with a connection each. Taking turns, no
+  two fibers are inside, and none of them froze.
+- **The goodbye of a PDO object** under an entry that names one driver
+  (`'pdo:odbc'`): see [the row above](extension-levels.md#extensions-that-need-an-entry).
 - **A stream that an extension hands to PHP**, such as an ssh2 channel, is
   read by PHP's own stream functions. Where the extension is
   `concurrent: true`, those reads and writes wait on the fiber. Where it
