@@ -103,7 +103,8 @@ orders their calls and nothing more.
 | odbc | `'odbc'` | yes | **yes**, a connection for each fiber | measured |
 | sqlsrv | `'sqlsrv'` | yes | **yes**, a connection for each fiber | measured |
 | PDO dblib | `'pdo:dblib'` | yes | **yes**, a connection for each fiber | measured |
-| PDO ODBC, PDO sqlsrv, PDO Firebird, PDO OCI | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'`, `'pdo:oci'` | yes, but for the goodbye | **yes**, a connection for each fiber, but for the goodbye | measured |
+| PDO ODBC, PDO sqlsrv, PDO Firebird | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'` | yes | **yes**, a connection for each fiber | measured |
+| PDO OCI | `'pdo:oci'` | yes | **only with a [pool](pools.md) of 16 connections or fewer** for each thread | measured |
 | oci8 | `'oci8'` | yes, but for the goodbye | **no** | measured |
 | memcached | `'memcached'` | yes | **yes**, a `Memcached` object for each fiber | measured |
 | gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
@@ -191,18 +192,29 @@ What stands behind each row:
   Microsoft's driver keeps a lock of its own across its wait, as the LDAP
   library does. Taking turns, a shared connection works.
 - **PDO ODBC, PDO sqlsrv, PDO Firebird and PDO OCI.** The queries wait on
-  the fiber at both levels. What does not is the goodbye: these drivers
-  tell the server when a statement or a connection is given up, and with an
-  entry that names the driver, that one round trip holds the thread when
-  PHP frees the `PDOStatement` (SQL Server) or the `PDO` object (MariaDB
-  through ODBC, Oracle, and Firebird with two round trips). Listing `'PDO'`
-  as a whole, in place of the driver, covers the goodbye too. It puts every
-  PDO driver of the app under that one entry.
+  the fiber at both levels, and so does the goodbye: these drivers tell
+  the server when a statement or a connection is given up, one round trip
+  when PHP frees the `PDOStatement` (SQL Server) or the `PDO` object
+  (MariaDB through ODBC, Oracle, and Firebird with two round trips). Five
+  fibers with a connection each took the time of one at the concurrent
+  level for every one of them. Up to Cairo 0.9.0 that goodbye held the
+  thread under an entry that names the driver.
+- **PDO OCI, many statements at once.** Fibers put many statements on one
+  thread at the same time, and Oracle's client took 21 of them: every
+  answer was right. With 22 or more at once on a thread the client ended
+  the whole server process, every time. Taking turns, forty
+  fibers passed, one statement at a time. So at the concurrent level give
+  the connections of a thread a [`Cairo\Pool`](pools.md) with `max: 16` or
+  less, which bounds the statements under way and leaves some room, or
+  leave PDO OCI taking turns.
 - **oci8.** Taking turns, every call waits on the fiber except the goodbye
-  of a connection, one round trip. At the concurrent level the thread
-  **froze, even with a connection for each fiber**: Oracle's client takes
-  every session from one pool and waits for that pool's lock on the
-  thread. Leave oci8 taking turns. PDO OCI did not show this.
+  of a connection, one round trip: a connection of oci8 is a resource, and
+  what a resource does when PHP frees it waits with the thread. At the
+  concurrent level the thread **froze, even with a connection for each
+  fiber**: Oracle's client takes every session from one pool and waits for
+  that pool's lock on the thread. Leave oci8 taking turns: forty fibers
+  with a connection each passed that way. PDO OCI did not show this
+  freeze.
 - **imap.** Five fibers with a connection each took 9.7 s taking turns and
   2.2 s concurrent, and forty at once passed. PHP's manual says that the
   library behind it is not thread-safe and not meant for thread-safe builds
@@ -280,8 +292,6 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   connection that fibers share for ldap and for SQL Server (odbc, sqlsrv,
   PDO sqlsrv), and for oci8 even with a connection each. Taking turns, no
   two fibers are inside, and none of them froze.
-- **The goodbye of a PDO object** under an entry that names one driver
-  (`'pdo:odbc'`): see [the row above](extension-levels.md#extensions-that-need-an-entry).
 - **A stream that an extension hands to PHP**, such as an ssh2 channel, is
   read by PHP's own stream functions. Where the extension is
   `concurrent: true`, those reads and writes wait on the fiber. Where it
