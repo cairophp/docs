@@ -224,7 +224,8 @@ What stands behind each row:
   fiber**: Oracle's client takes every session from one pool and waits for
   that pool's lock on the thread. Leave oci8 taking turns: forty fibers
   with a connection each passed that way. PDO OCI did not show this
-  freeze.
+  freeze. One oci8 connection that fibers share at the concurrent level is
+  worse: it never answered, and the server crashed when it was stopped.
 - **imap.** Five fibers with a connection each took 9.7 s taking turns and
   2.2 s concurrent, and forty at once passed. PHP's manual says that the
   library behind it is not thread-safe and not meant for thread-safe builds
@@ -249,7 +250,7 @@ What stands behind each row:
 
 | Extension | Why | Instead |
 |---|---|---|
-| rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber. Measured: `consume(300)` held the thread for 300 ms at every level | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script with [`cairo php`](cli.md) |
+| rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber. Measured: `consume(300)` held the thread for 300 ms at every level, and a `flush()` after producing for about 200 ms | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script with [`cairo php`](cli.md) |
 | event, ev, uv, swoole, openswoole, parallel | They bring an event loop or threads of their own | They are not made to run inside a request of another server |
 
 ## Extensions that do not wait
@@ -292,7 +293,16 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   come back to release it: the thread is frozen. Measured with a
   connection that fibers share for ldap and for SQL Server (odbc, sqlsrv,
   PDO sqlsrv), and for oci8 even with a connection each. Taking turns, no
-  two fibers are inside, and none of them froze.
+  two fibers are inside, and none of them froze. So give each fiber a
+  connection of its own, from a [pool](pools.md) where they are costly to
+  open, and leave the extension taking turns where fibers must share one
+  or where its row says so. Cairo does not make such a lock wait on the
+  fiber. A trial that did was measured against these libraries: a shared
+  sqlsrv connection and a shared LDAP handle then worked, one call at a
+  time, but Microsoft's ODBC driver, a shared oci8 connection, grpc and
+  rdkafka did not change, because their waits are not a lock that the
+  binary can stand in front of. A connection for each fiber costs nothing
+  of that and works with all of them.
 - **A stream that an extension hands to PHP**, such as an ssh2 channel, is
   read by PHP's own stream functions. Where the extension is
   `concurrent: true`, those reads and writes wait on the fiber. Where it
