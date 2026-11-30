@@ -89,7 +89,7 @@ orders their calls and nothing more.
 | gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
 | amqp | `'amqp'` | yes | **yes**, a connection for each fiber | measured |
 | mongodb | `'mongodb'` | yes | not with the driver's shared client, which is its default | measured |
-| ssh2 | `'ssh2'` | in part: reading a command's output holds the thread | in part, the same | measured |
+| ssh2 | `'ssh2'` | in part: reading a command's output holds the thread | **yes**, a connection for each fiber | measured |
 | PDO dblib | `'pdo:dblib'` | expected | not known | from the library |
 | odbc, PDO ODBC | `'odbc'`, `'pdo:odbc'` | expected | no | from the library |
 | oci8 and PDO OCI, sqlsrv and PDO sqlsrv, PDO Firebird, ibm_db2 | the extension's name, or `'pdo:'` and the driver's | not known | not known | not looked at |
@@ -149,10 +149,14 @@ What stands behind each row:
   and freeing a `Manager`, which is one more round trip, waits on the fiber
   as with amqp.
 - **ssh2.** Connecting, logging in and starting a command wait on the fiber
-  once the extension is listed. Reading the command's output does not: the
+  once the extension is listed. The command's output is another matter: the
   channel is a PHP stream, read with `stream_get_contents()` or `fread()`,
-  and those are not functions of the extension. That read held the thread
-  at every level, for the 0.3 s the command took.
+  and those are not functions of the extension. At the concurrent level
+  that read waits on the fiber too: five fibers, each with a connection of
+  its own, took 0.5 s, the time of one, and the thread stood still for
+  5 ms. Forty at once took 1.1 to 1.2 s, with every answer right. Taking
+  turns, the read holds the thread for the 0.3 s the command takes
+  ([a stream that an extension hands to PHP](extension-levels.md#what-no-entry-covers)).
 - **PDO dblib.** FreeTDS waits in `poll`, `recv` and `send`. It also has
   locks of its own, and nobody looked at when it holds them.
 - **odbc and PDO ODBC.** unixODBC, which stands between PHP and the
@@ -193,7 +197,11 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   millisecond. The same goes for an object that is freed while its fiber
   is being ended, and for what a resource does when it is freed.
 - **A stream that an extension hands to PHP**, such as an ssh2 channel, is
-  read by PHP's own stream functions. Its waits hold the thread.
+  read by PHP's own stream functions. Where the extension is
+  `concurrent: true`, those reads and writes wait on the fiber. Where it
+  takes turns they hold the thread: PHP does not know whose stream it has
+  until the library is in the middle of its call, which is too late to
+  wait for a turn.
 
 ## Testing an extension yourself
 
