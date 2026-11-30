@@ -41,6 +41,7 @@ repository.
 - [Request-local statics](request-local.md)
 - [Runtime hooks](runtime-hooks.md)
 - [Extensions and other waits without a hook](nonblocking.md)
+- [Which level each extension can take](extension-levels.md)
 - [Finding blocking code](blocking.md)
 - [Slow request log](slow-requests.md)
 - [Heavy routes](heavy-routes.md)

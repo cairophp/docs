@@ -76,6 +76,35 @@ keeps that true.
 
 <!-- illustration: nonblocking-concurrent -->
 
+### What the two levels cost, side by side
+
+Both levels free the thread. They differ only in whether calls into that
+one extension can overlap on a thread.
+
+<!-- illustration: levels-compare -->
+
+That difference shows only when a call waits long and many requests make
+it.
+
+<!-- illustration: levels-when -->
+
+### A lock that outlives a call
+
+Taking turns orders calls. A database transaction keeps its lock between
+calls, and that is the one case where two requests on a thread can wait for
+each other.
+
+<!-- illustration: levels-lock -->
+
+### One function at a level of its own
+
+<!-- illustration: levels-mixed -->
+
+[Extensions and other waits without a hook](nonblocking.md#which-of-the-two-to-choose)
+has the table of both levels and the rule of thumb, and
+[Which level each extension can take](extension-levels.md) lists PHP's
+extensions.
+
 ## 6. Waits that need no line: processes and locks
 
 PHP's own functions for child processes, `stream_select()` and file locks
@@ -116,7 +145,8 @@ thread, and for a C extension it names the function to list.
 - A request that waits in PHP's own functions never blocks its thread.
 - A C extension with its own sockets blocks until you name it in
   `nonBlocking()`. Named, it takes turns, which is safe for any extension.
-- `concurrent: true` is faster and is a promise about the extension: no
-  lock across a wait, and a connection for each fiber.
+- `concurrent: true` is a promise about the extension: no lock across a
+  wait, and a connection for each fiber. It is faster only where calls into
+  that extension wait long and many requests make them.
 - CPU work goes to `offload()`.
 - `detectBlocking()` tells you what is left.
