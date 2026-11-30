@@ -8,7 +8,8 @@ amqp, the MongoDB driver, ext-sockets).
 Cairo handles those with one mechanism instead of a hook for each. It
 defines the C library's waiting calls itself (`poll`, `select`, `recv`,
 `send`, `read`, `write`, `connect`, `accept`, `epoll_wait`, `waitpid`, the
-sleeps, `flock`, `fsync`, and the waiting locks of `fcntl` and `lockf`), in
+sleeps, `flock`, `fsync`, the waiting locks of `fcntl` and `lockf`, and the
+waits of System V semaphores and message queues), in
 every build: the native images and the static binaries. When one of them would block, Cairo looks at which PHP function is
 running. If that function is on the list, the fiber waits and the thread
 runs its other requests. If it is not, the call blocks as it always did.
@@ -31,9 +32,24 @@ These functions of PHP's own are on Cairo's list from the start:
 | `stream_socket_accept()` | the next connection |
 | `flock()` | a lock that someone else holds |
 | `fsync()`, `fdatasync()` | the sync |
+| `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | the resolver's answer |
+| `mail()`, `mb_send_mail()`, `pclose()` | the sendmail program, or the command of a `popen()`, until it has ended |
+| `sem_acquire()` | a System V semaphore that someone else holds |
+| `msg_receive()`, `msg_send()` | a System V message queue that is empty, or full |
 
 A lock or a sync has no socket to watch, so Go makes that call while the
 fiber waits. A lock that is free is taken at once, with no detour.
+
+The lookups and `pclose()` wait inside the C library, in code of its own.
+A thread of Go's makes the C library's call meanwhile, so the resolver is
+the system's as before: its `resolv.conf`, its search list, every record
+type. At most 32 such calls run at once, and the next ones wait on their
+fibers for a place. A lookup that a deadline ended frees its fiber at once
+and runs on in the background to the resolver's own timeout.
+
+A semaphore or a message queue is asked for without waiting and asked
+again from the fiber, after 1 ms at first and 16 ms at most, so a waiter
+learns of a free semaphore up to 16 ms late.
 
 With one PHP thread, 50 requests that each sit in `stream_select()` for a
 second finish in about a second.
