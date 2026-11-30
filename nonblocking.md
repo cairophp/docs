@@ -111,6 +111,27 @@ responsibility:
 
 <!-- illustration: nonblocking-concurrent -->
 
+### Concurrent, with a limit
+
+```php
+$app->nonBlocking(['sockets'], concurrent: true, max: 16);
+```
+
+At most 16 fibers of a thread are inside the extension at the same time.
+The next one waits on its fiber for a place, as it waits for its turn
+otherwise, and every other request keeps running. `max` goes from 1 to 64,
+and `max: 1` is taking turns.
+
+This is for a library that takes only so many calls of one thread at once.
+Oracle's client is one: with more than 21 statements under way on a thread
+it ended the whole server process. So `'pdo:oci'` has a limit of 16 by
+itself at the concurrent level, and you only name a number to change it.
+
+Six requests that each wait 0.3 s take 0.9 s with `max: 2`: two at a time.
+
+A limit counts fibers, not connections: a [pool](pools.md) bounds how many
+connections a thread opens, and the limit how many calls are under way.
+
 ### Which of the two to choose
 
 Both levels free the thread. A request that waits inside a listed extension
