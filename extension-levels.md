@@ -62,8 +62,7 @@ With five fibers on one connection:
 - With redis the fibers read each other's replies. The request ended only
   with the extension's read timeout of 60 s, in errors such as
   `protocol error, got 'v' as reply type byte`. In two runs of three the
-  thread stood still for that minute. Listed with `concurrent: true`, the
-  same request crashed the server in two runs of five.
+  thread stood still for that minute.
 
 An app that shares one connection between requests can list the driver. A
 client that a framework keeps for the life of the worker, a singleton or a
