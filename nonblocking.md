@@ -277,9 +277,10 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
   entry names the extension. One that PHP's garbage collector frees waits
   with the thread.
 - A stream that a listed extension hands to PHP (an ssh2 channel) is read
-  and written with PHP's stream functions. They wait on the fiber where
-  the extension is `concurrent: true`, and with the thread where it takes
-  turns.
+  and written with PHP's stream functions. `fread()`, `fgets()`,
+  `fwrite()`, `stream_get_contents()` and `file_put_contents()` wait on
+  the fiber where the extension is `concurrent: true`, and with the thread
+  where it takes turns.
 - With `opcache.protect_memory` on (a debugging setting), a class of yours
   that extends a class of a listed extension keeps the blocking calls for
   the methods it inherits.
