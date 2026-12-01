@@ -18,9 +18,11 @@ They run in the order declared; gRPC servers take `requestId()`,
 `accessLog()` and `timeout()` (the earlier of it and the client's deadline
 wins).
 
-Without `maxBody()` a request body may be up to 32 MiB. A request that
-declares more in its `Content-Length` gets 413 before any of its body is
-read.
+Without `maxBody()` a request body may be up to `post_max_size` of your
+`php.ini` (8 MiB unless you set it): see
+[Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads).
+A request that declares more in its `Content-Length` gets 413 before any of
+its body is read.
 
 CORS, rate limits and compression are not Cairo's job: set them in the
 reverse proxy in front of it or in your framework.

@@ -194,7 +194,8 @@ or to the proxy in front of Cairo, as before.
 
 ## A request body that is read as it arrives
 
-A request's body is read whole before its handler runs, 32 MiB at most.
+A request's body is read whole before its handler runs, `post_max_size` at
+most ([Request bodies](http-server.md#request-bodies-forms-and-uploads)).
 `->streamBody()` gives the handler the body as it arrives instead:
 
 ```php
@@ -210,7 +211,8 @@ $http->put('/videos/{id}', function (Request $req): Response {
 `read()` returns the next piece (64 KiB at most by default, 1 MiB at most)
 and `null` once the client has sent everything. It waits, its fiber only,
 while the client sends. On such a route `body()` is empty and a form is not
-parsed; neither the 32 MiB limit nor the server's read timeout applies, so
+parsed; neither `post_max_size`, the 60 seconds a body has to arrive nor the
+server's read timeout applies, so
 the handler decides how much it accepts and stops reading when it has
 enough.
 
