@@ -29,6 +29,50 @@ not idle, and neither limit ends it.
 gRPC servers close a connection that has had no call for 2 minutes, with a
 GOAWAY that a client answers by connecting again on its next call.
 
+## The request's path
+
+A client may encode any character of a path (`%2F` for a slash, `%0A` for a
+line break), and Go decodes the path before it looks for a route. What your
+code gets of it:
+
+| What | Its form | Example for `GET /files/a%20b%2Etxt?x=1` |
+|------|----------|------------------------------------------|
+| `$req->path()`, `$_SERVER['PATH_INFO']` | decoded | `/files/a b.txt` |
+| `$req->param('name')` | decoded | `a b.txt` |
+| `$_SERVER['REQUEST_URI']`, and the URI of a Symfony, Laravel or PSR-7 request | as the client wrote it, with the query | `/files/a%20b%2Etxt?x=1` |
+
+`REQUEST_URI` is what PHP-FPM, Apache and nginx give PHP too: an app prints
+it into a page or a redirect, where the client's own encoding of `"` and `<`
+keeps it harmless, and a framework decodes it once itself. Compare and
+route on the decoded forms.
+
+Three kinds of path never reach your code:
+
+- **A control character** (`%00`, `%0D%0A`, anything below a space):
+  400. No route or file has one, and decoded into a log line or a header
+  it would start another.
+- **A slash inside a one-part parameter.** `/files/..%2Fsecret` does not
+  match `/files/{name}`: a parameter of one part holds one part, as in
+  Symfony's and Laravel's routers. The answer is 404. A parameter that is
+  meant to hold a path is declared as the rest of it, `/files/{name...}`.
+- **A part that is `.` or `..` in any parameter** (`%2E%2E`, `..%2F`):
+  404. Written plainly (`/files/../x`), Go's router redirects such a path
+  to its clean form first.
+
+So a parameter of one part can be joined to a directory and stays inside
+it:
+
+```php
+$http->get('/files/{name}', function (Request $req): Response {
+    $file = __DIR__ . '/files/' . $req->param('name');   // one file name, never ../
+    return is_file($file) ? Response::text(file_get_contents($file)) : Response::text('not found', 404);
+});
+```
+
+A `{name...}` parameter holds slashes by design: check what it names
+(`realpath()` against the directory) before opening it, or serve the
+directory with [`static()`](frameworks.md), which does.
+
 ## Request bodies, forms and uploads
 
 Go reads a request's body and parses its form before PHP runs, and it does

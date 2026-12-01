@@ -180,7 +180,9 @@ sets one.
   it with `header('X-Sendfile: ' . $path)`.
 - **`X-Accel-Redirect`.** Code written for nginx names a URL instead.
   `$http->sendfile($dir, '/protected')` maps `X-Accel-Redirect:
-  /protected/a/b.pdf` to `$dir/a/b.pdf`.
+  /protected/a/b.pdf` to `$dir/a/b.pdf`. A value with a `..` part is
+  answered with 404, as nginx does it: a name that PHP builds from a
+  client's words stays below the folder PHP put in front of it.
 - **Symfony and Laravel.** Their file responses (`BinaryFileResponse`,
   `response()->download()`, `response()->file()`) are sent by PHP in pieces
   by default, ranges included. Call
