@@ -21,6 +21,9 @@ $http->get('/products', $listProducts)
   `vary` names that header.
 - Each server keeps at most 64 MiB of responses (least recently used go
   first), and a response over 1 MiB is not stored.
+- With [`$http->compress()`](compression.md), a stored response is
+  compressed once for each encoding its clients ask for, with Brotli for
+  those that take it, and the compressed bodies are kept with it.
 
 <!-- illustration: response-cache -->
 

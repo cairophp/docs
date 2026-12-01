@@ -26,6 +26,7 @@ repository.
 - [gRPC](grpc.md)
 - [Middleware](middleware.md)
 - [Response cache](response-cache.md)
+- [Compression: zstd, Brotli and gzip](compression.md)
 - [Streamed answers, Server-Sent Events and files](streaming.md)
 - [WebSockets and topics](websockets.md)
 - [The Mercure hub](mercure.md)
