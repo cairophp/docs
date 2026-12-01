@@ -109,13 +109,19 @@ alone as `/{$}`.
 
 | Option of `Response::websocket()` | Default | What it bounds |
 |-----------------------------------|---------|----------------|
-| `maxMessage` | 65536 | The bytes of one message of the client. A larger one closes the socket with 1009 |
+| `maxMessage` | 65536 | The bytes of one message of the client, 1 GiB at most. A larger one closes the socket with 1009 |
 | `ping` | 30.0 | Go pings the client every so many seconds and drops one that does not answer, so a client that vanished without closing does not hold its handler for ever. 0 for no pings |
 
 `Middleware::timeout()` ends a request that takes too long, a WebSocket
 too: give the route `->noTimeout()`. The server's write timeout
 (`$http->timeouts(write: 30)`) bounds each message that is written, not the
-socket: a client that stops reading for that long is dropped.
+socket: a client that stops reading for that long is dropped. A server with
+no write timeout gives each message 60 seconds, and `close()` waits no
+longer than that for a client to take what was sent.
+
+A text message is UTF-8, as the protocol says. One of the client's that is
+not closes the socket with status 1007 and is never returned by
+`receive()`; binary messages are any bytes.
 
 A server that stops closes its sockets with status 1001 (going away):
 `receive()` returns `null`, the handlers end, and the clients connect

@@ -49,7 +49,9 @@ $http->get('/events', $handler)->noTimeout();
 The server's write timeout (`$http->timeouts(write: 30)`) does not end a
 stream that is alive. It bounds each write of a stream instead: a client
 that reads, however slowly, stays, and one that stops reading for that long
-is dropped.
+is dropped. A server with no write timeout gives each write 60 seconds, so
+a client that stops reading never holds its handler, or in isolated and
+classic mode its PHP thread, for good.
 
 A server that stops does not wait for its streams, which have no end of
 their own. Each is refused its next `write()` or `send()` with
@@ -214,7 +216,9 @@ while the client sends. On such a route `body()` is empty and a form is not
 parsed; neither `post_max_size`, the 60 seconds a body has to arrive nor the
 server's read timeout applies, so
 the handler decides how much it accepts and stops reading when it has
-enough.
+enough. A handler that answers before the client has sent everything ends
+the body there: what is left has a second to arrive, and the connection is
+closed when it takes longer.
 
 The handler may answer while it reads. Together with `Response::stream()`
 that is a conversation over one request, on HTTP/1 as well as HTTP/2:

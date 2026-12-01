@@ -90,8 +90,26 @@ for each.
 
 <!-- illustration: grpc-stream -->
 
-Health checking (`grpc.health.v1`) and server reflection are built in, so
-`grpcurl -plaintext localhost:9000 list` works.
+Health checking (`grpc.health.v1`) is built in. Server reflection, which
+tools such as grpcurl and Postman ask a server what it serves, is yours to
+turn on:
+
+```php
+$app->grpc(':9000')->proto(__DIR__ . '/proto/app.proto')->reflection();
+```
+
+`grpcurl -plaintext localhost:9000 list` works then. Reflection describes
+every service and message of the app to whoever reaches the port, so leave
+it off where the port is public and the API is not.
+
+Two limits hold for every server:
+
+- **A reply has 60 seconds to be written.** A client of a stream that takes
+  no replies is given up after that long: the handler's `send()` throws and
+  the call ends with `CANCELLED`. A client that reads, however slowly,
+  stays.
+- **One connection has 250 calls open at most.** A client with more waits
+  with the next one until one ends, which its gRPC library does by itself.
 
 To serve gRPC over TLS, give the server a certificate:
 `$app->grpc(':9000')->tls($certFile, $keyFile)`. The two PEM files are read
