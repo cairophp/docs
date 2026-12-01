@@ -7,6 +7,11 @@ a fresh thread in its place; requests still waiting for that thread are served
 by the new one. A thread that keeps dying right after it starts stops the
 server instead of restarting forever.
 
+A request that does not fit in what the thread has left of `memory_limit`
+when it arrives (a large body, say) is no fatal error: that request alone
+gets a 500, and the thread goes on. A fatal error is what PHP code runs
+into afterwards.
+
 To keep slow leaks in check, a request thread can be replaced on purpose:
 
 ```php
