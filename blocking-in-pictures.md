@@ -113,7 +113,8 @@ are on Cairo's list from the start.
 <!-- illustration: nonblocking-child -->
 
 A lock or a sync has no socket that could tell the thread when to go on.
-For those, Go makes the call while the fiber waits.
+For a lock, the fiber asks again every few milliseconds until it is free.
+For a sync, Go makes the call while the fiber waits.
 
 <!-- illustration: nonblocking-lock -->
 

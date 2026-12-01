@@ -37,15 +37,20 @@ These functions of PHP's own are on Cairo's list from the start:
 | `sem_acquire()` | a System V semaphore that someone else holds |
 | `msg_receive()`, `msg_send()` | a System V message queue that is empty, or full |
 
-A lock or a sync has no socket to watch, so Go makes that call while the
-fiber waits. A lock that is free is taken at once, with no detour.
+A sync has no socket to watch, so Go makes that call while the fiber
+waits. A lock that is free is taken at once. One that is held is asked for
+again from the fiber, after 1 ms at first and every 16 ms at most, so a
+waiter gets a lock up to 16 ms after it was released. Nothing waits for the
+lock in the fiber's place: a request that gave up at its deadline leaves no
+thread and no open file behind.
 
 The lookups wait inside the C library, in code of its own.
 A thread of Go's makes the C library's call meanwhile, so the resolver is
 the system's as before: its `resolv.conf`, its search list, every record
 type. At most 32 such calls run at once, and the next ones wait on their
 fibers for a place. A lookup that a deadline ended frees its fiber at once
-and runs on in the background to the resolver's own timeout.
+and runs on in the background to the resolver's own timeout. One that was
+still waiting for its place then is not made at all.
 
 `popen()` and `pclose()` are Cairo's own pair. The shell is started as the
 C library starts it, and `pclose()`, `mail()` and the commands of `exec()`
@@ -53,7 +58,8 @@ wait for their child on the fiber. PHP's end of the pipe is close-on-exec,
 so no other command of the process holds it open: a mail program that
 reads its input to the end is done once PHP has closed the pipe, whatever
 the other requests have started meanwhile. A command that a deadline left
-runs on, and Cairo collects it when the next one starts.
+(in `pclose()`, `proc_close()` or `exec()`) runs on, and Cairo collects it
+when it ends, so it leaves no zombie process.
 
 A semaphore or a message queue is asked for without waiting and asked
 again from the fiber, after 1 ms at first and 16 ms at most, so a waiter
@@ -278,17 +284,20 @@ returns:
 - `MSG_WAITALL` fills the buffer.
 - A descriptor that is non-blocking already is left alone.
 
-A record lock (`fcntl()` with `F_SETLKW`, `lockf()`) that another process
-holds is the one call that waits differently. The kernel cannot wait for it
-in the background, so the fiber asks again every few milliseconds until the
-lock is free. The lock is taken up to 16 ms after it was released, and two
-processes that wait for each other's locks are ended by the request's
-deadline, not by the kernel's deadlock error.
+A lock that another process holds (`flock()`, and a record lock: `fcntl()`
+with `F_SETLKW`, `lockf()`) is the one call that waits differently. The
+kernel has no way to end a wait for a lock, so the fiber asks again every
+few milliseconds until the lock is free. The lock is taken up to 16 ms
+after it was released, and two processes that wait for each other's record
+locks are ended by the request's deadline, not by the kernel's deadlock
+error.
 
 The request's deadline ends a wait too. The call fails, the exception of the
-[context](context.md) is thrown, and the library's socket is shut down, so
-that a late answer is never read as the answer to the next call. Sockets
-that PHP code reads itself (ext-sockets, streams) are left open.
+[context](context.md) is thrown, and the connection is closed, so that a
+late answer is never read as the answer to the next call: a library's
+connection, and a socket of ext-sockets whose read or write was under way.
+Its next use fails, and the code opens a new one. A datagram socket and a
+listening socket are left open.
 
 <!-- illustration: nonblocking-deadline -->
 
