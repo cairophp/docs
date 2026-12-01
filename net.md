@@ -27,6 +27,12 @@ $dns = new Net\Resolver('1.1.1.1:53');                     // or the system reso
 $dns->lookupMX('example.com');   // also lookupHost/IPv4/IPv6/Addr/CNAME/TXT/NS/SRV
 ```
 
-`tls` dials take the same options as PHP's `ssl` stream context. Failures
+`tls` dials take the options of PHP's `ssl` stream context that Go follows,
+with PHP's meaning ([the table](tls.md#the-contexts-ssl-options)):
+`verify_peer`, `verify_peer_name`, `allow_self_signed`, `verify_depth`,
+`peer_name`, `peer_fingerprint`, `cafile`, `capath`, `local_cert`,
+`local_pk`, `passphrase`, `SNI_enabled`, `SNI_server_name`,
+`min_proto_version`, `max_proto_version` and `alpn_protocols`. Any other
+option throws. Failures
 throw `Cairo\Net\NetException` with a `kind` (`dial`, `tls`, `timeout`,
 `closed`, `eof`, `not_found`, ...); `TimeoutException` for timeouts.
