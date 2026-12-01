@@ -67,8 +67,7 @@ cookies into `_` (`a.b` is `$_COOKIE['a_b']`), and an output of more than
 on its thread, as a PHP-FPM worker does.
 
 An app that declares other routes beside `scripts()` runs server.php again
-before each request, and its scripts see what server.php set; their cookies
-keep their names as sent.
+before each request, and its scripts see what server.php set.
 
 ## Serving with no declaration
 

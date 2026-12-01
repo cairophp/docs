@@ -82,3 +82,30 @@ $http->maxBodies(512 << 20);   // bytes of request bodies in memory at once
 Field names follow PHP's rules: `a[b][]` builds arrays in `$_POST`,
 `$_FILES`, `$req->form()` and the PSR-7 request exactly as `parse_str()`
 does, and `$_POST` is filled for POST requests only.
+
+## Request headers and cookies
+
+PHP has a request's header as `$_SERVER['HTTP_...']`, its name in capitals
+and with every character that is no letter or digit turned into `_`. So a
+header named `X_Forwarded_For` or `X.Forwarded.For` would be the same
+variable as `X-Forwarded-For`, and a client could put its own value where a
+proxy's is. Cairo therefore hands PHP only the headers whose names are
+letters, digits and `-`, in every mode and to every kind of request
+(`$req->header()`, `$_SERVER`, the Symfony, Laravel and PSR-7 requests).
+nginx and Apache do the same before PHP-FPM. Two more never reach PHP:
+
+- **`Proxy`**. It would be `HTTP_PROXY`, the variable that much code takes
+  for the proxy of its own outgoing requests.
+- **A `Host` field beside HTTP/2's `:authority`**. The host of a request is
+  one value: `$req->host()`, `HTTP_HOST` and `SERVER_NAME` have it.
+
+A client or a proxy of your own that sends a header with `_` in its name has
+to send it with `-`.
+
+Cookies are read by PHP's own rules wherever your code gets them (`$_COOKIE`
+in isolated and classic mode, the cookies of a Symfony, Laravel or PSR-7
+request): a name is not URL-decoded, `.` and spaces in it become `_`
+(`a.b` is `$_COOKIE['a_b']`), `a[b]` builds an array, the first of two
+cookies with one name is kept, and no more than `max_input_vars` are read.
+A value is decoded as PHP decodes it: `%20` is a space and `+` stays `+`.
+
