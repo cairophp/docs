@@ -129,15 +129,17 @@ $http->fallback($kernel);                // everything else
 ```
 
 Go serves the files; no PHP runs for them. Only GET and HEAD requests for
-regular files are served. PHP files (`index.php`) and hidden files and
-directories (`.env`, `.git/`) are never served as files: those paths go to the
-app. The one hidden directory served is a top-level `.well-known`
+regular files are served. PHP code and hidden files and directories (`.env`,
+`.git/`) are never served as files: those paths go to the app. PHP code is
+any file whose name ends in `.php`, `.phtml`, `.pht`, `.phar` or `.inc`, or
+has `.php` with more behind it (`config.php.bak`, `index.php~`, `page.php5`:
+what an editor or a deploy leaves of a script). The one hidden directory served is a top-level `.well-known`
 (`security.txt`, ACME challenges, app links). Paths cannot leave `$dir`, and
 symlinks that point outside it are not followed.
 
 `$http->static($prefix, $dir)` serves the files under `$dir` at `$prefix` by
 the same rules, and answers 404 for every other path under `$prefix`: no PHP
-file, no hidden file, nothing outside `$dir`, and no directory listing. A
+code, no hidden file, nothing outside `$dir`, and no directory listing. A
 directory is served by its `index.html` when it has one.
 
 ```php

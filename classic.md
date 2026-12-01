@@ -29,14 +29,18 @@ do in front of PHP-FPM:
 | `/wp-login.php` | the script `wp-login.php` |
 | `/index.php/some/path` | `index.php`, with `PATH_INFO` = `/some/path` |
 | `/wp-admin/` | `wp-admin/index.php` |
-| `/wp-admin` | a 301 to `/wp-admin/` |
+| `/wp-admin` | a 301 to `/wp-admin/`, on the same host whatever the path spelled before it |
 | `/wp-content/themes/x/style.css` | the file, served by Go (as `publicDir()`) |
 | `/2026/11/hello-world/`, any other path | the front controller `index.php` (WordPress' pretty links) |
 | `/.env`, `/.git/config`, any hidden path | the front controller: hidden files are never served |
+| `/wp-config.php.bak`, `/old.php5`, `/lib.inc` | the front controller: what holds PHP code is never served as a file (the [rule](frameworks.md) of `publicDir()`) |
 
 Without an `index.php` at the root, a path that names no script and no file
 is a 404. A PHP file is never sent as a file, and every lookup stays inside
-the directory, symlinks included.
+the directory, symlinks included. `$_SERVER['REQUEST_URI']` is the path as
+the client wrote it, and `SCRIPT_NAME`, `PATH_INFO` and `PHP_SELF` are
+decoded, as under PHP-FPM; a path with a control character in it (`%00`,
+`%0A`) is answered with 400.
 
 ## Every request is PHP's own
 
