@@ -32,6 +32,22 @@ on the `Request`, in [Context values](context-values.md) or in
 [request-local statics](request-local.md), because other requests run on
 the same thread.
 
+What PHP keeps once for a thread follows from that:
+
+- An output buffer (`ob_start()`) belongs to the request that opened it,
+  and inside a request to the `async()` task that did. A request that waits
+  with a buffer open keeps its own output, and a buffer it leaves open is
+  dropped when it ends. A fiber the app makes itself (`new Fiber`) writes
+  into the buffers of the code that resumed it, as under PHP.
+- `session_start()` throws an `Error`: PHP has one session for a thread,
+  which its requests would share. Keep an app with PHP's sessions in
+  [isolated mode](isolated-mode.md).
+- `set_time_limit()` returns false and changes nothing: PHP's timer would
+  stop whichever request runs when it goes off. Use
+  [`Middleware::timeout()`](middleware.md).
+- `ini_set()`, `date_default_timezone_set()` and `setlocale()` change the
+  thread, for every request on it. Set them in `server.php`.
+
 <!-- illustration: mode-fibers -->
 
 ## Isolated mode

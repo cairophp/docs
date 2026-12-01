@@ -102,8 +102,9 @@ containers.
 Fiber mode is for apps whose code is fiber-safe: no request state in static
 properties. It is not for apps with sessions. Symfony's sessions are PHP's
 own (`session_start()`), which a whole thread shares, so two requests of one
-thread would share one session. Keep apps with sessions, such as one with a
-login form, in isolated mode.
+thread would share one session, so `session_start()` throws there. Keep apps
+with sessions, such as one with a login form, in isolated mode, where each
+request has [its own](isolated-mode.md#what-ends-with-a-request).
 
 `--watch` and the [reload signal](reload.md) work with the front controller:
 the app's directory is the one above `public/`.
