@@ -47,6 +47,8 @@ What PHP keeps once for a thread follows from that:
   [`Middleware::timeout()`](middleware.md).
 - `ini_set()`, `date_default_timezone_set()` and `setlocale()` change the
   thread, for every request on it. Set them in `server.php`.
+- The superglobals are not filled, and `filter_input()` finds no input:
+  read a request from its `Request`.
 
 <!-- illustration: mode-fibers -->
 

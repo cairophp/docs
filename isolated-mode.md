@@ -23,7 +23,8 @@ keeps what the app put there as its thread started (Symfony's runtime and
 Dotenv put the app's settings there), under the request's own keys; the
 process's environment is in `getenv()` and `$_ENV` (a `putenv()` is the
 request's own and is gone when it ends; what `server.php` set as the thread
-started is where every request begins: see [Classic mode](classic.md)); a handler that returns nothing answers with what it
+started is where every request begins: see [Classic mode](classic.md)); `filter_input()`,
+`filter_input_array()` and `filter_has_var()` read the same input; a handler that returns nothing answers with what it
 echoed, its `header()` calls and `http_response_code()`. `flush()` sends what
 was echoed so far, and `headers_send(103)` and `fastcgi_finish_request()`
 work as under other PHP servers: see [Streamed answers](streaming.md). After each request it
@@ -43,7 +44,7 @@ with each request, Cairo ends itself:
 
 | What a request changed | After the request |
 |---|---|
-| The superglobals, `header()`, the status | cleared |
+| The superglobals, what `filter_input()` reads, `header()`, the status | cleared |
 | The session (`session_start()`, `$_SESSION`) | written and closed, as at the end of a PHP-FPM request; the next request reads its own cookie |
 | `mt_srand()`, `srand()` with a seed | the generator is unseeded again |
 | `putenv()` | gone ([the environment](request-local.md#the-environment)) |
