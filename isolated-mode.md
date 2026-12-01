@@ -36,6 +36,48 @@ behind it while another thread is idle.
 
 <!-- illustration: mode-isolated -->
 
+## What ends with a request
+
+One PHP request serves all the requests of a thread, so what PHP-FPM ends
+with each request, Cairo ends itself:
+
+| What a request changed | After the request |
+|---|---|
+| The superglobals, `header()`, the status | cleared |
+| The session (`session_start()`, `$_SESSION`) | written and closed, as at the end of a PHP-FPM request; the next request reads its own cookie |
+| `mt_srand()`, `srand()` with a seed | the generator is unseeded again |
+| `putenv()` | gone ([the environment](request-local.md#the-environment)) |
+| An output buffer left open | flushed into the answer |
+
+PHP's own sessions work as elsewhere: `session_start()` in each request that
+uses one, `session.auto_start`, the settings of `php.ini`. A save handler
+(`session_set_save_handler()`) stays the thread's once it is set, in
+`server.php` or by the first request that needs it. PHP sends the session's
+cookie with `header()`, so it reaches the client from a handler that answers
+with what it echoed (one that returns nothing); a framework's own session
+(Laravel's, Symfony's) puts its cookie on the response itself.
+
+What stays for the thread's next requests is what the app's code set, as a
+static property stays: `ini_set()`, `date_default_timezone_set()`,
+`setlocale()`, `mb_internal_encoding()`, the working directory, error and
+exception handlers, stream wrappers, and functions registered with
+`register_shutdown_function()`, which run when the thread ends. A file that
+is included once runs once on a thread, so what it sets must last; set these
+in `server.php` or the app's bootstrap, not for one request. A request that
+does change one (`ini_set('display_errors', '1')` for an admin, say) changes
+it for the thread: put it back in a callable given to `resetAfterRequest()`,
+or serve an app that needs all of PHP fresh for each request in
+[classic mode](classic.md).
+
+`set_time_limit()` and `ini_set('max_execution_time')` return false and
+change nothing: PHP's timer belongs to the thread and would stop whichever
+request runs when it goes off. A request's deadline is
+[`Middleware::timeout()`](middleware.md). `set_time_limit(0)` is accepted,
+for code that calls it out of habit.
+
+The thread takes its next request only after the work the request deferred
+with [`Context::defer()`](context.md) is done.
+
 ## How many threads
 
 A thread runs one request at a time, so `threads()` (or Octane's

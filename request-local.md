@@ -27,6 +27,11 @@ $http->get('/orders', function () {
   on write.
 - What a request sets is seen by it and by its `async()` tasks, and dropped
   when the request ends.
+- A fiber the app or a library makes itself (`new Fiber`) runs with the
+  values of the request that resumed it, as a function that request called
+  would.
+- A static that `server.php` passed by reference before registering it
+  (`sort(Tenant::$features)`) is still each request's own.
 - Any visibility works, so a package's `protected static` can be registered.
   A subclass that inherits a static shares its parent's slot.
 - Register in `server.php`, before the server starts. Every PHP thread runs
