@@ -28,3 +28,49 @@ not idle, and neither limit ends it.
 
 gRPC servers close a connection that has had no call for 2 minutes, with a
 GOAWAY that a client answers by connecting again on its next call.
+
+## Request bodies, forms and uploads
+
+Go reads a request's body and parses its form before PHP runs, and it does
+so within the limits your `php.ini` sets, as PHP-FPM does:
+
+| `php.ini` setting | PHP's default | What it bounds |
+|-------------------|---------------|----------------|
+| `post_max_size` | 8M | A request's body. More gets 413, before any of it is read when `Content-Length` says so. 0 is no limit |
+| `upload_max_filesize` | 2M | One uploaded file. A larger one arrives with `UPLOAD_ERR_INI_SIZE` and no content |
+| `max_file_uploads` | 20 | Files in one request; those past it are left out |
+| `file_uploads` | On | Off leaves every file out |
+| `max_input_vars` | 1000 | Fields of a form; those past it are left out |
+| `max_multipart_body_parts` | -1 | Parts of a multipart body (-1 is `max_input_vars` + `max_file_uploads`); more gets 400 |
+| `upload_tmp_dir` | the system's | Where uploads are written |
+
+The settings are read once, when the server starts. To accept larger
+uploads, raise `post_max_size` and `upload_max_filesize`, as for any PHP
+server. [`Middleware::maxBody()`](middleware.md) lowers the limit of a body
+for one server.
+
+Three more limits are Cairo's own:
+
+```php
+$http->maxBodies(512 << 20);   // bytes of request bodies in memory at once
+```
+
+- **Bodies in memory.** A server keeps at most `maxBodies()` bytes of
+  request bodies at a time, 256 MiB by default: a body counts from its first
+  byte until PHP has answered its request, and an uploaded file until it is
+  removed. A request that arrives when the budget is used up gets 503 with
+  `Retry-After: 1`. The limit keeps many clients that send large bodies at
+  once from taking the machine's memory; set it to what the machine has for
+  them.
+- **Time for a body.** Once its head has arrived, a request has 60 seconds
+  to send its body (or the `read` timeout, when that is set and shorter). A
+  route with [`streamBody()`](streaming.md) has no such limit.
+- **Uploaded files.** Uploads are written to a directory of the server's
+  own inside `upload_tmp_dir`, which only the server's user can read, and
+  removed when their request is answered. `is_uploaded_file()` and
+  `move_uploaded_file()` accept a file only during the request that
+  uploaded it.
+
+Field names follow PHP's rules: `a[b][]` builds arrays in `$_POST`,
+`$_FILES`, `$req->form()` and the PSR-7 request exactly as `parse_str()`
+does, and `$_POST` is filled for POST requests only.

@@ -60,7 +60,9 @@ they compute, and watch the p99 (the [metrics](observability.md) histogram has i
 you do.
 
 Uploads are parsed by Go into temporary files that are removed after the
-request. `move_uploaded_file()` and `is_uploaded_file()` accept them in both
-modes; in fiber mode use `$req->form()` and `$req->file('photo')`, which gives a
+request, within the limits of `php.ini`
+([Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads)).
+`move_uploaded_file()` and `is_uploaded_file()` accept them in both
+modes, during the request that uploaded them; in fiber mode use `$req->form()` and `$req->file('photo')`, which gives a
 `Cairo\Http\UploadedFile` with `name`, `type`, `size`, `path`, `contents()` and
 `moveTo()`.
