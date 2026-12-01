@@ -39,6 +39,16 @@ about 0.15 µs against 2.5 µs for a small message. A reply that is no message
 of the method's type (a field of the wrong type, or a field the message
 does not have) ends its call with INTERNAL.
 
+A message's array has every field of every message in it, set or not, so it
+is larger than the message's bytes: a list of a thousand empty messages is
+a few kB of bytes and a thousand arrays. gRPC receives messages of 4 MiB at
+most, and Cairo gives a PHP thread only those whose array takes about
+32 MiB of memory at most and whose JSON form nests at most 512 levels deep,
+which is what PHP decodes. A larger or deeper one ends its call with
+RESOURCE_EXHAUSTED before PHP sees it, and so does such a reply to a call
+that PHP made with `Cairo\Grpc\Client`: the call throws a
+`Cairo\Grpc\Exception` with that code.
+
 Mapping: properties use the protojson (lowerCamelCase) field names; 64-bit
 integers are PHP `int`; `bytes` are raw strings; enums are `int` with
 constants; `optional` and `oneof` fields are nullable; nested types are
