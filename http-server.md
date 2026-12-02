@@ -140,8 +140,11 @@ nginx and Apache do the same before PHP-FPM. Two more never reach PHP:
 
 - **`Proxy`**. It would be `HTTP_PROXY`, the variable that much code takes
   for the proxy of its own outgoing requests.
-- **A `Host` field beside HTTP/2's `:authority`**. The host of a request is
-  one value: `$req->host()`, `HTTP_HOST` and `SERVER_NAME` have it.
+- **The `Host` field.** The host of a request is one value, whether it came
+  in HTTP/1's `Host` or HTTP/2's `:authority`: `HTTP_HOST` and
+  `SERVER_NAME` have it (isolated and classic mode, and the Symfony,
+  Laravel and PSR-7 requests). `$req->header('Host')` is `null`, and in
+  0.11 `Cairo\Http\Request` has no method that gives the host.
 
 A client or a proxy of your own that sends a header with `_` in its name has
 to send it with `-`.

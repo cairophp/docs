@@ -16,8 +16,8 @@ Versions follow [Semantic Versioning](https://semver.org/):
   under that release, with an "Upgrading" note that says what to use instead.
 - **From 1.0 on**, only a major release may break an API.
 
-So pin the minor version: `ghcr.io/cairophp/cairo:0.5` for the image, `^0.5`
-for the stubs package (Composer treats `^0.5` as "0.5.x only"), and read the
+So pin the minor version: `ghcr.io/cairophp/cairo:0.11` for the image, `^0.11`
+for the stubs package (Composer treats `^0.11` as "0.11.x only"), and read the
 Upgrading note before you move to the next one.
 
 ## What counts as the API

@@ -6,6 +6,11 @@ and Go does the serving. Every request runs in its own PHP Fiber, and a
 fiber that waits leaves its thread to the others, so one PHP thread can hold
 thousands of requests at once.
 
+New to Cairo? Start with the [Guides](guides/README.md): hands-on
+tutorials that build a service step by step, from your first app to a
+gRPC service, a Laravel or Symfony app and a server in production. The
+pages below are the reference: every feature, its options and its limits.
+
 These pages describe the `main` branch of Cairo;
 [CHANGELOG.md](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) says
 which release has what. Paths such as `examples/greeter` are in the Cairo
@@ -18,10 +23,16 @@ repository.
 - [Adding PHP extensions: the native image and static builds](extensions.md)
 - [How it works](how-it-works.md)
 - [Stability: what a release may change](stability.md)
+- [Upgrading to 0.11](upgrading.md)
+
+## API
+
+- [PHP API: every class and function](api.md)
+- [Command line: `cairo serve`, `php`, `gen` and the environment](command-line.md)
 
 ## Serving
 
-- [HTTP server limits: timeouts](http-server.md)
+- [HTTP server: timeouts, bodies, uploads and headers](http-server.md)
 - [HTTPS and HTTP/2](https.md)
 - [gRPC](grpc.md)
 - [Middleware](middleware.md)
@@ -76,14 +87,25 @@ install step or limitation) comes with a change here: open a pull request in
 this repository and link it from the Cairo pull request.
 
 These pages are also the website. `site/build.py` turns them into the landing
-page and the docs site, and `.github/workflows/site.yml` publishes the result
-with GitHub Pages on every push to `main`. A page appears there once it is in
-the lists above. To build the site yourself:
+page and the docs site, with two tabs: Guides, the pages listed in
+[guides/README.md](guides/README.md), and Reference, the pages listed above.
+`.github/workflows/site.yml` publishes the result with GitHub Pages on every
+push to `main`. A page appears there once it is in one of the two lists, and
+its file name must be unique across both folders: it is the page's address
+on the site. To build the site yourself:
 
 ```sh
 pip install -r site/requirements.txt
 python3 site/build.py .        # writes site/out/pages/
 ```
+
+A guide is a tutorial that builds something from an empty folder, and every
+command and line of code in it has been run on the release it names. Its
+code blocks start with the file's name (`<?php // server.php`), so a reader
+knows where each one goes.
+
+[api.md](api.md) is generated from the stubs of a release:
+`python3 site/api.py path/to/stubs/cairo.php v0.11.0 > api.md`.
 
 A line `<!-- illustration: name -->` in a page shows an animated illustration
 there on the site (GitHub shows nothing): the code on the left and what Cairo

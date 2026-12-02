@@ -219,6 +219,7 @@ through PHP's own functions, as under PHP, and a Laravel worker's timeout
 handler does its queries.
 
 ```php
+pcntl_async_signals(true);
 $stop = new Cairo\Channel(1);
 pcntl_signal(SIGTERM, static fn () => $stop->trySend(true));
 
