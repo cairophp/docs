@@ -134,7 +134,7 @@ environment decide:
 |---|---|---|
 | `service` | `OTEL_SERVICE_NAME` | `cairo` |
 | `endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | `https://localhost:4318` |
-| `sample`, the share of traces that start here to record | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | every trace |
+| `sample`, the share of traces to record | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | every trace |
 
 The endpoint is the collector's base address, to which `/v1/traces` is
 added. The exporter also reads `OTEL_EXPORTER_OTLP_HEADERS`,
@@ -159,8 +159,8 @@ status that is the server's fault (`INTERNAL`, `UNAVAILABLE`,
 ### Traces across services
 
 A request that arrives with a W3C `traceparent` header continues that
-trace: its span is a child of the caller's span, and is sampled if the
-caller's was. Without the header a new trace starts.
+trace: its span is a child of the caller's span. Without the header a new
+trace starts.
 
 From PHP, the trace goes on like this:
 
@@ -183,14 +183,21 @@ From PHP, the trace goes on like this:
   header of the request it sees is Cairo's span, so the spans the SDK makes
   (queries, cache calls, the framework's own) hang under it.
 
-Cairo trusts the `traceparent` it is sent, as proxies and other servers do.
-On a server that the internet reaches directly, a client can therefore
-choose its trace id and ask for its request to be recorded, whatever
-`sample` says. That costs the CPU time of a recorded span for each such
-request and puts the client's spans among yours; it cannot hold requests up
-or grow memory. Strip the header in the proxy or load balancer in front of
-such a server. Sampling by ratio alone does not help: its decision is made
-from the trace id, which the client chose.
+Whether a trace is recorded is not the caller's to say, because a client
+can send any `traceparent`. With `sample`, a trace that arrives is recorded
+by a draw of the server, at that share, whatever its id and its sampled
+flag, and a trace that starts here by its trace id, as OpenTelemetry
+samples. Without `sample` every trace is recorded. The spans a recorded
+span makes in the process (the gRPC calls PHP makes) follow it.
+
+Behind callers that are trusted (a service mesh, servers of your own) and
+should decide for the whole trace, leave `sample` out and set
+`OTEL_TRACES_SAMPLER`, for example to `parentbased_traceidratio` with
+`OTEL_TRACES_SAMPLER_ARG=0.1`: the `parentbased_*` samplers follow the
+caller's flag.
+
+A W3C `Baggage` header is not taken in: what a client puts there would be
+handed on, as this service's own, to the services that PHP calls.
 
 ## What it costs
 
