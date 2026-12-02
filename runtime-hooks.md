@@ -71,5 +71,7 @@ it, gets a connection of its own, which closes with that PDO; the next PDO
 made after the persistent one is let go gets it again. Code that keeps one
 PDO for the thread (in a static or a container) therefore holds the
 persistent connection for good, and the other requests connect for
-themselves. In fiber mode a [pool](pools.md) is the way to share a few
+themselves: the database then has a connection for each request in flight,
+as it would without `ATTR_PERSISTENT`, so its connection limit has to allow
+for that. In fiber mode a [pool](pools.md) is the way to share a few
 connections between many requests.
