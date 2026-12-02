@@ -89,6 +89,11 @@ certificate in `tls()` (a wildcard covers one label), or a domain of
 so the redirect never points a client, or a cache in front of the server,
 at a host the request named and the server is not.
 
+The names of a certificate are its subject alternative names, as a browser
+reads them. A certificate that has only a common name covers no host here:
+every request to the redirect gets the 421. Such a certificate is refused
+by browsers as well, so issue it again with the names in it.
+
 ## HTTP/2
 
 With a certificate there is nothing to turn on. One HTTP/2 connection
