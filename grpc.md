@@ -29,6 +29,11 @@ array in protojson's shape; when a handler's first parameter is a generated
 class, Cairo builds it with `fromArray()`, and a returned object goes back
 through `toArray()`. Handlers that take and return plain arrays keep working.
 
+A handler ends its call with a status by throwing a `Cairo\Grpc\Exception`:
+its code and its text go to the client. Any other exception ends the call
+with INTERNAL and the text `internal error`, and is written to the log. A
+code that is none of gRPC's (0, or above 16) is sent as UNKNOWN.
+
 The array is written straight from the message's bytes, and a reply is read
 back into bytes the same way: no message object and no JSON text in between.
 A message that holds a `google.protobuf` well-known type, a message of a
@@ -37,7 +42,8 @@ number given as a string for a 32-bit field, say) take the longer way through
 protojson itself. The result is the same either way; only the cost differs,
 about 0.15 µs against 2.5 µs for a small message. A reply that is no message
 of the method's type (a field of the wrong type, or a field the message
-does not have) ends its call with INTERNAL.
+does not have) ends its call with INTERNAL; the log says what was wrong
+with it, and the client only learns the message's type.
 
 A message's array has every field of every message in it, set or not, so it
 is larger than the message's bytes: a list of a thousand empty messages is
@@ -47,13 +53,18 @@ most, and Cairo gives a PHP thread only those whose array takes about
 which is what PHP decodes. A larger or deeper one ends its call with
 RESOURCE_EXHAUSTED before PHP sees it, and so does such a reply to a call
 that PHP made with `Cairo\Grpc\Client`: the call throws a
-`Cairo\Grpc\Exception` with that code.
+`Cairo\Grpc\ClientException` with that code.
 
 Mapping: properties use the protojson (lowerCamelCase) field names; 64-bit
 integers are PHP `int`; `bytes` are raw strings; enums are `int` with
 constants; `optional` and `oneof` fields are nullable; nested types are
 `Outer_Inner`; `google.protobuf.*` well-known types stay in their protojson
-form (a string for `Timestamp`).
+form (a string for `Timestamp`). A field whose `json_name` PHP cannot have
+as a property's name (`"user-id"`) keeps that name as its key in the array,
+and its property has the field's own name (`$user_id`). `cairo gen` refuses
+an `option php_namespace` that is no PHP namespace, in the file and in the
+files it imports: the namespace is written into the classes and is their
+directory under `--out`.
 
 Streaming methods get a `Cairo\Grpc\ServerStream`. Server streaming handlers
 take `(request, stream, ctx)` and `send()` their replies; client-streaming
@@ -129,8 +140,30 @@ $reply = $client->call('/helloworld.Greeter/SayHello', ['name' => 'Cairo']);    
 $full = $client->invoke('/helloworld.Greeter/SayHello', ['name' => 'Cairo']);      // ->message, ->headers, ->trailers
 ```
 
-A status other than OK throws `Cairo\Grpc\Exception` with the status code.
-Streaming methods return a `Cairo\Grpc\ClientStream`:
+A status other than OK throws `Cairo\Grpc\ClientException` with the status
+code, and so does a call that could not be made. It is a
+`Cairo\Grpc\Exception`, so code that catches that catches it. But it is the
+other server's status, not one for the caller of a gRPC handler that made
+the call: its text is the other server's, or names it (the address that
+could not be reached). Left uncaught in a handler it ends the call being
+served with INTERNAL and goes to the log, like any exception that is not a
+status. A handler that is a gateway chooses what its caller learns:
+
+```php
+try {
+    return $this->backend->SayHello($request);
+} catch (Cairo\Grpc\ClientException $e) {
+    if ($e->getCode() === Cairo\Grpc\Code::NOT_FOUND) {
+        throw new Cairo\Grpc\Exception(Cairo\Grpc\Code::NOT_FOUND, "nobody is called {$request->name}");
+    }
+    throw $e;   // INTERNAL for the caller, the backend's words for the log
+}
+```
+
+`examples/gateway` is such a server, to run.
+
+Streaming methods return a `Cairo\Grpc\ClientStream`, whose `send()` and
+`recv()` throw the same exception:
 
 ```php
 foreach ($greeter->CountUp(new CountRequest(name: 'n', count: 3)) as $reply) { ... }   // server streaming
