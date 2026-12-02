@@ -151,7 +151,9 @@ they would hold a PHP-FPM worker. The request's deadline
 that waits on a socket (PDO MySQL, streams) or in `sleep()`, which then throws
 `Cairo\Context\DeadlineExceeded`, so a stuck query does not keep its thread
 from the requests behind it. A wait inside curl or PDO PostgreSQL in the
-script itself is not cut short. Cairo's concurrency API still works there: `Cairo\async()` runs a
+script itself is not cut short. All of this holds in a fiber that the
+script or one of its libraries makes itself (`new Fiber`), and after a
+`Context::run()` on the script's own stack. Cairo's concurrency API still works there: `Cairo\async()` runs a
 function in a fiber of the request, whose waits overlap, and `await()`,
 channels, `select()`, `offload()` and `Cairo\sleep()` let those fibers run
 while the script waits ([Concurrency API](concurrency.md)).
