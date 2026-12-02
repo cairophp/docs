@@ -33,18 +33,15 @@ def icon(name: str) -> str:
 
 
 CARDS = [
-    ("globe", "HTTP server", "Routes, middleware, uploads and TLS on Go's net/http, declared from PHP.", "middleware", "Middleware"),
-    ("swap", "gRPC, no protoc", "Unary and streaming calls, health checks and reflection. <code>cairo gen</code> writes typed classes and clients.", "grpc", "gRPC"),
-    ("hook", "Your PHP, hooked", "<code>sleep()</code>, streams, PDO MySQL, curl and DNS pause only their fiber. Libraries get concurrency without a rewrite.", "runtime-hooks", "Runtime hooks"),
-    ("branch", "async, await, channels", "Run I/O in parallel with <code>async()</code>, pass values with channels, wait on several with <code>select()</code>.", "concurrency", "Concurrency API"),
-    ("clock", "Deadlines that reach I/O", "Every request carries a context. Timeouts and cancellation stop the query or call that is waiting.", "context", "Context and deadlines"),
-    ("cpu", "Offload pool", "<code>Cairo\\offload()</code> runs CPU-heavy work on its own threads and hands the result back to the fiber.", "concurrency", "Offload"),
-    ("db", "PostgreSQL and MySQL", "PHP's <code>pdo_pgsql</code> on libpq, PDO MySQL and mysqli, each wait on the fiber.", "postgresql", "Databases"),
-    ("layers", "Connection pools", "<code>Cairo\\Pool</code> shares connections between fibers, with wait timeouts, resets and lifetimes.", "pools", "Pools"),
-    ("zap", "Response cache", "Go answers repeated GETs from memory without running PHP, with stale-while-revalidate and tags.", "response-cache", "Response cache"),
-    ("shield", "Isolated mode", "Code that needs <code>$_GET</code>, <code>echo</code> or singletons gets one request per thread and a clean state after.", "isolated-mode", "Isolated mode"),
-    ("pulse", "Finds what blocks", "Logs for blocking calls, slow requests with where they waited, heavy routes and leaking statics.", "blocking", "Diagnostics"),
-    ("box", "One static binary", "PHP 8.3 to 8.6, opcache and the extensions linked in with musl, for amd64 and arm64. Runs <code>FROM scratch</code>.", "building", "Building"),
+    ("globe", "HTTP, HTTP/2, HTTPS", "Routes and middleware declared in PHP, served by Go's net/http. Let's Encrypt certificates on their own, limits on every body and every write.", "http-server", "HTTP server"),
+    ("swap", "gRPC, no protoc", "Unary and streaming calls, health and reflection. <code>cairo gen</code> writes typed classes, a service interface and a client.", "grpc", "gRPC"),
+    ("pulse", "Real time", "Server-Sent Events, WebSockets with topics, and a Mercure hub in the binary. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
+    ("branch", "async, channels, deadlines", "<code>async()</code>, <code>all()</code>, <code>Channel</code> and <code>select()</code>, with a context whose deadline stops the query that waits.", "concurrency", "Concurrency API"),
+    ("hook", "Your PHP, unchanged", "PDO, curl, streams, <code>sleep()</code> and DNS wait on the fiber. Any C extension does too, with one line.", "nonblocking", "Waits without a hook"),
+    ("cpu", "Offload threads", "<code>Cairo\\offload()</code> runs CPU work on threads of its own, so a long loop never holds the requests of a thread.", "concurrency", "Offload"),
+    ("layers", "Every kind of app", "Fibers for new code, isolated mode for Laravel and Symfony, classic mode for WordPress, and the PHP command line.", "modes", "Modes"),
+    ("clock", "Reload, no dropped request", "<code>--watch</code> in development, a signal in production: threads are replaced a quarter at a time.", "reload", "Reloading the code"),
+    ("shield", "Built to be watched", "Prometheus metrics, health probes, OpenTelemetry traces, and a log that names slow requests and what blocks.", "observability", "Observability"),
 ]
 
 

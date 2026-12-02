@@ -1,11 +1,11 @@
 <header class="top">
   <div class="top-row">
     <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="side" aria-label="Pages">{{ICON_MENU}}</button>
-    <a class="brand" href="index.html">{{LOGO}}<span>Cairo</span><small>docs</small></a>
-    <button type="button" class="search-btn" id="search-btn">{{ICON_SEARCH}}<span>Search the docs</span><kbd>/</kbd></button>
-    <nav aria-label="Main">
-      <a class="txt" href="index.html">Home</a>
-      <a class="txt" href="https://github.com/cairophp/cairo/blob/main/CHANGELOG.md">Changelog</a>
+    <a class="brand" href="index.html">{{LOGO}}<span>Cairo</span></a>
+    <nav class="tabs" aria-label="Sections">{{TABS}}</nav>
+    <button type="button" class="search-btn" id="search-btn">{{ICON_SEARCH}}<span>Search</span><kbd>/</kbd></button>
+    <nav class="links" aria-label="Main">
+      <a class="txt" href="https://github.com/cairophp/cairo/blob/main/CHANGELOG.md">{{RELEASE}}</a>
       <a class="icon-btn" href="https://github.com/cairophp/cairo" aria-label="Cairo on GitHub">{{ICON_GITHUB}}</a>
       <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch light and dark">{{ICON_THEME}}</button>
     </nav>
@@ -26,7 +26,7 @@
 
 <div class="search-dlg" id="search-dlg" hidden>
   <div class="search-box" role="dialog" aria-modal="true" aria-label="Search the docs">
-    <input type="search" id="q" placeholder="Search the docs" autocomplete="off" aria-controls="results">
+    <input type="search" id="q" placeholder="Search the guides and the reference" autocomplete="off" aria-controls="results">
     <ul class="results" id="results"></ul>
   </div>
 </div>
@@ -40,6 +40,8 @@
   var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
   var ids = pages.map(function (p) { return p.dataset.id; });
   var links = document.querySelectorAll('.side a');
+  var tabs = document.querySelectorAll('.tabs .tab');
+  var navs = document.querySelectorAll('.side .nav');
   var side = document.getElementById('side');
   var menu = document.getElementById('menu-btn');
   var toc = document.getElementById('toc');
@@ -53,13 +55,16 @@
   function show(hash) {
     var name = (hash || '').replace(/^#/, '');
     var page = name.split('--')[0];
-    if (ids.indexOf(page) < 0) { page = 'overview'; name = ''; }
+    if (ids.indexOf(page) < 0) { page = 'guides'; name = ''; }
     var el;
     pages.forEach(function (p) { var on = p.dataset.id === page; p.classList.toggle('on', on); if (on) el = p; });
+    var tab = el.dataset.tab;
+    tabs.forEach(function (t) { if (t.dataset.tab === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    navs.forEach(function (n) { n.hidden = n.dataset.tab !== tab; });
     links.forEach(function (a) {
       if (a.getAttribute('href') === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    document.title = page === 'overview' ? 'Cairo Docs' : el.dataset.title + ' · Cairo Docs';
+    document.title = el.dataset.title + ' · Cairo Docs';
     edit.href = 'https://github.com/cairophp/docs/blob/main/' + el.dataset.src;
     root.classList.toggle('has-ill', !!el.querySelector('.ill'));
     heads = Array.prototype.slice.call(el.querySelectorAll('h2, h3'));
@@ -94,7 +99,7 @@
         var s = Math.max(0, at - 60), e = Math.min(d.text.length, at + term.length + 80);
         snip = (s > 0 ? '… ' : '') + esc(d.text.slice(s, at)) + '<mark>' + esc(d.text.slice(at, at + term.length)) + '</mark>' + esc(d.text.slice(at + term.length, e)) + (e < d.text.length ? ' …' : '');
       }
-      out.push({ score: (inTitle ? 2 : 0) + (at >= 0 ? 1 : 0), html: '<li><a href="#' + d.id + '"><b>' + esc(d.title) + '</b>' + (snip ? '<span>' + snip + '</span>' : '') + '</a></li>' });
+      out.push({ score: (inTitle ? 2 : 0) + (at >= 0 ? 1 : 0), html: '<li><a href="#' + d.id + '"><b>' + esc(d.title) + '<em>' + esc(d.tab) + '</em></b>' + (snip ? '<span>' + snip + '</span>' : '') + '</a></li>' });
     });
     out.sort(function (a, b) { return b.score - a.score; });
     res.innerHTML = out.length ? out.map(function (o) { return o.html; }).join('') : '<li class="empty">No page mentions “' + esc(term) + '”.</li>';
