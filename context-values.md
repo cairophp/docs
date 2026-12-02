@@ -16,6 +16,8 @@ Context::defer(fn () => $pool->put(Context::get('db')));   // when the fiber end
 Values follow Go's `context.WithValue`: an `async()` task sees its parent's
 values, and a value it sets stays in the task. Deferred callbacks run last
 first when the fiber ends; for a request, that is after the response is sent.
+That holds under `$ctx->withTimeout(...)->run(...)` too: the fiber is what
+ends, not the context that `run()` made current.
 
 Rules that keep fibers safe: per-request data lives on `Request` and
 `Context`, not in superglobals (Cairo does not fill `$_GET`/`$_SERVER`), and
