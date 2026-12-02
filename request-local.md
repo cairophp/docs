@@ -102,6 +102,79 @@ exercise the app (its test suite, or a load test) with it on.
 `examples/leaks` has a static that leaks, a growing list, a cache and a
 registered static.
 
+## Worlds: several booted apps on one thread
+
+A framework that was written for one app per process keeps the booted app's
+state in statics: its container, its facades, whatever its packages
+remember. No list of those statics is ever complete, and they are not one
+request's: the app must find them again at its next request. To serve
+requests side by side on one thread, boot one app for each request in
+flight and give each app a world:
+
+```php
+use Cairo\World;
+
+/** The thread's booted apps. A request in flight has one to itself. */
+final class Apps
+{
+    /** @var list<array{World, Kernel}> */
+    private array $idle = [];
+
+    public function handle(Request $req): Response
+    {
+        [$world, $kernel] = array_pop($this->idle) ?? $this->boot();
+        try {
+            return $world->run(fn () => $kernel->handle($req));
+        } finally {
+            $this->idle[] = [$world, $kernel];
+        }
+    }
+
+    /** @return array{World, Kernel} */
+    private function boot(): array
+    {
+        $world = new World();
+        return [$world, $world->run(fn () => bootTheFramework())];
+    }
+}
+```
+
+- Inside `run()` every static property of every class of the app and its
+  packages holds that world's value. Nothing is registered and nothing is
+  listed: a class that is loaded later, by any request, is included.
+- A world starts with each static as its class declares it. A class that
+  was loaded before the first `World` was made starts, in every world, with
+  what it held then: what `server.php` set.
+- A world keeps what its code sets from one `run()` to the next, as a
+  worker process keeps its statics between requests. Nothing is dropped
+  when a request ends; a framework resets what is one request's itself, as
+  it does under any long-running server.
+- An `async()` task runs in the world of the code that started it. A task
+  can `run()` another world, for an app of its own, and the code that
+  started it stays in its own. A fiber the app makes itself (`new Fiber`)
+  runs in the world of the code that resumed it.
+- Outside every world the statics hold the thread's own values: what they
+  held when the first `World` was made, and what code outside every world
+  has set since.
+- Not part of a world: Cairo's own classes, and the statics of
+  `RequestLocal::register()`, which stay one value per request inside a
+  world too (register them before the first `World` is made). A static
+  variable of a function (`static $x` in its body) and a global variable
+  are not static properties: every world on the thread shares them.
+- An object that PHP's cycle collector frees later has its destructor run
+  in whichever world runs then.
+- It needs PHP 8.2, and works in every mode: where a thread runs one
+  request at a time, `run()` enters and leaves the world the same way.
+
+When the fibers of two worlds take turns, the values move as the registered
+statics do above, for every static of the app at once. With 300 static
+properties, about what a booted Laravel app has (280), entering a world and
+leaving it again took 1.4 µs (two moves, about 2 ns a static each), and with
+1,000 it took 6 to 8 µs. A thread whose next fiber runs in the
+world it ran before moves nothing, and a server that makes no `World` pays
+nothing: `sleep(0)` and `async()` cost the same as before on it.
+`examples/worlds` has a framework in miniature with its pool of booted apps.
+
 ## Laravel
 
 [cairophp/octane](https://github.com/cairophp/octane) runs Laravel Octane in
