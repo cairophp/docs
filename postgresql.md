@@ -56,5 +56,10 @@ next statement fails rather than read the answer of the one that was cut.
 Open a new `PDO` for what follows; a `Cairo\Pool` drops a connection whose
 callback threw.
 
+A transaction that a request left open is rolled back when the request
+ends, and `rollBack()` still reaches the server after the deadline or when
+the client has left: see
+[A PDO transaction ends with its request](runtime-hooks.md#a-pdo-transaction-ends-with-its-request).
+
 Use one `PDO` per fiber (for example through [`Cairo\Pool`](pools.md)): a
 connection runs one query at a time.

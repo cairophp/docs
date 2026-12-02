@@ -46,6 +46,46 @@ A stream's own timeout (`stream_set_timeout()`, `default_socket_timeout`)
 is not such an end. The call returns as under PHP and the stream stays
 open.
 
+## A PDO transaction ends with its request
+
+Under PHP-FPM a request's connections close with it, and the database
+rolls back a transaction that was still open. In fiber and isolated mode a
+connection can outlive its request: the booted app of a framework keeps
+it, a static does, a pool does. A transaction that a request began and
+never ended would stay open on it, and the writes of the requests after it
+would go into that transaction: they are answered `200` and never
+committed, and its locks are held.
+
+So Cairo ends a transaction with the request that began it:
+
+- A transaction that `PDO::beginTransaction()` began and that is still open
+  when its request ends is rolled back, whatever ended the request: code
+  that threw between the begin and the commit, the deadline, a client that
+  left. The log has a line for each (`a request ended with a PDO
+  transaction open: rolled back`): it names a path of your code that
+  leaves without `commit()` or `rollBack()`.
+- `PDO::rollBack()` reaches the database after the request was canceled or
+  has passed its deadline, where every other call that waits is refused.
+  A rollback is what code does on its way out, and it has 5 seconds of its
+  own. The `catch` of a framework's transaction helper works as it does
+  under PHP-FPM.
+
+This holds for every PDO driver, and for the tasks of a request (`async()`)
+as for the request itself. What it does not cover:
+
+- A transaction begun with SQL (`$pdo->exec('BEGIN')`) is not seen. Use
+  `beginTransaction()`.
+- A framework that counts its open transactions itself (Laravel's
+  connection does) is not told of a rollback it did not ask for. Where a
+  request can leave a transaction open without the framework's own
+  rollback, reset that connection between requests.
+- If the deadline or the client's leaving ended the wait of a *query*
+  inside the transaction, the connection was closed (the section above),
+  and the database rolled back with it.
+
+In [classic mode](classic.md) nothing changes: PHP ends the connections
+with the request there, as under PHP-FPM.
+
 ## Persistent streams
 
 A persistent stream (`pfsockopen()`, `STREAM_CLIENT_PERSISTENT`, the

@@ -55,4 +55,31 @@ for `select()`. `$ctx->value('request_id')` reads values that Go middleware
 attached to the request. Values your own code stores use `Context::set()` and
 `Context::get()`.
 
+## Cleanup after the context has ended
+
+Once a request was canceled or has passed its deadline, every call that
+waits under its context throws at once. That is what ends the request
+quickly, and it also refuses the cleanup a `catch` or a `finally` wants to
+do on the way out: giving back a lock on another server, telling a peer
+goodbye. `withoutCancel($seconds)` returns a child context that does not
+end when the request does, as Go's `context.WithoutCancel()` does, with the
+time the cleanup may take:
+
+```php
+try {
+    $lock = $locks->take('report');
+    build($report);
+} finally {
+    // Still reaches the lock server after a deadline or a client that left.
+    $ctx->withoutCancel(2)->run(fn () => $lock->release());
+}
+```
+
+It ends `$seconds` from now and keeps the values of the context it came
+from. It is for a short step on the way out, not a way around the deadline:
+code that runs past its request's deadline is still stopped as described
+above, so keep the cleanup to one call. `PDO::rollBack()` needs none: Cairo
+runs it this way by itself (see
+[A PDO transaction ends with its request](runtime-hooks.md#a-pdo-transaction-ends-with-its-request)).
+
 <!-- illustration: context -->
