@@ -27,7 +27,7 @@ on that server, in Prometheus' text format, and turns their collection on.
 | Metrics | What they are |
 |---|---|
 | `cairo_http_request_duration_seconds` | A histogram of every HTTP request, by `method`, `route` and `status`. Its `_count` is the number of requests, so one metric gives the rate, the errors and the latency of each route |
-| `cairo_grpc_call_duration_seconds` | The same for the gRPC calls the process serves, by `method` (`helloworld.Greeter/SayHello`) and `code` (`OK`, `NotFound`) |
+| `cairo_grpc_call_duration_seconds` | The same for the gRPC calls the process serves, by `method` (`helloworld.Greeter/SayHello`) and `code` (`OK`, `NotFound`: one of gRPC's seventeen, and `Unknown` for a call that ended with any other number) |
 | `cairo_php_threads{pool="request"}`, `{pool="offload"}` | The PHP threads |
 | `cairo_php_threads_busy` | Request threads that are running PHP at this moment. Close to `cairo_php_threads` for long means the CPU is the limit, or something [blocks](blocking.md) |
 | `cairo_php_requests_in_flight` | Requests that the PHP threads hold or that wait for them: with fibers, most of them are waiting on I/O |
