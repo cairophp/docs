@@ -64,6 +64,11 @@ should do so while the app boots, not in its first request. `.env` loaders
 such as phpdotenv run while the app boots, so their values reach every
 request.
 
+A job of [`offload()`](concurrency.md) runs on an offload thread, which runs
+the jobs of every request one after the other. A `putenv()` in a job is that
+job's: the next job starts again from the environment `server.php` left on
+that thread.
+
 ## Finding statics that hold request state
 
 A package that hides request state in a static you did not register leaks
