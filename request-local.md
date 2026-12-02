@@ -161,6 +161,12 @@ final class Apps
   world too (register them before the first `World` is made). A static
   variable of a function (`static $x` in its body) and a global variable
   are not static properties: every world on the thread shares them.
+- What a class did to the thread and remembers in a static is the thread's,
+  not a world's: a stream wrapper it registered, an autoloader, an error
+  handler. A world that starts with that static as declared does it again,
+  and a second `stream_wrapper_register()` of the same protocol is a
+  warning. Do it once before the first `World` is made, so that every world
+  starts knowing it was done.
 - An object that PHP's cycle collector frees later has its destructor run
   in whichever world runs then.
 - It needs PHP 8.2, and works in every mode: where a thread runs one
