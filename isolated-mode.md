@@ -24,7 +24,8 @@ Dotenv put the app's settings there), under the request's own keys; the
 process's environment is in `getenv()` and `$_ENV` (a `putenv()` is the
 request's own and is gone when it ends; what `server.php` set as the thread
 started is where every request begins: see [Classic mode](classic.md)); `filter_input()`,
-`filter_input_array()` and `filter_has_var()` read the same input; a handler that returns nothing answers with what it
+`filter_input_array()` and `filter_has_var()` read the same input (php.ini's `filter.default`,
+which PHP deprecates, changes none of it: filter each value where it is read); a handler that returns nothing answers with what it
 echoed, its `header()` calls and `http_response_code()`. `flush()` sends what
 was echoed so far, and `headers_send(103)` and `fastcgi_finish_request()`
 work as under other PHP servers: see [Streamed answers](streaming.md). After each request it

@@ -83,6 +83,12 @@ method and the body. When the HTTPS server is not on port 443, the port is
 part of the address it sends to. No PHP runs for a redirect. It is for a
 server with `tls()` or `autoTls()`.
 
+Only a host that the server has a certificate for is sent on: a name of the
+certificate in `tls()` (a wildcard covers one label), or a domain of
+`autoTls()`. Any other `Host` is answered with `421 Misdirected Request`,
+so the redirect never points a client, or a cache in front of the server,
+at a host the request named and the server is not.
+
 ## HTTP/2
 
 With a certificate there is nothing to turn on. One HTTP/2 connection
