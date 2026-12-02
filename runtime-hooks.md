@@ -63,3 +63,13 @@ first fiber gets its own answer and the stream stays whole.
 So a persistent stream fits isolated and classic mode, where a thread
 serves one request at a time. In fiber mode give each request a connection
 of its own, through a [pool](pools.md) where connecting is expensive.
+
+A persistent PDO connection (`PDO::ATTR_PERSISTENT`, of every driver) is
+one connection for all requests of a thread too, and Cairo hands it to one
+PDO at a time. A PDO that is made while another one holds it, or connects
+it, gets a connection of its own, which closes with that PDO; the next PDO
+made after the persistent one is let go gets it again. Code that keeps one
+PDO for the thread (in a static or a container) therefore holds the
+persistent connection for good, and the other requests connect for
+themselves. In fiber mode a [pool](pools.md) is the way to share a few
+connections between many requests.
