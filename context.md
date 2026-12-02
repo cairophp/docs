@@ -17,6 +17,19 @@ stops; other fibers on the thread carry on. The same applies to its
 long call into C (one huge `preg_match()` or `sort()`) runs to its end
 before the check.
 
+The deadline holds whoever is still waiting for the answer. A client that
+leaves ends the request at once for everything that waits (those calls throw
+`Context\Canceled`), and code that never waits is stopped at the deadline
+as before.
+
+A fiber that the app or a library makes itself (`new Fiber`) belongs to the
+request whose code resumed it, as a function that code called would. It is
+stopped at that request's deadline in the same two steps, and the unwind
+goes on through the code that resumed it. Such a fiber is not one that
+Cairo's scheduler runs, so PHP's own waits in it (`sleep()`, a read from a
+stream, a query of PDO MySQL) wait with the thread, as they do under PHP.
+They end at the deadline too, with `Context\DeadlineExceeded`.
+
 A part of a request can get its own, shorter budget, as with Go's
 `context.WithTimeout`:
 
