@@ -36,3 +36,18 @@ with PHP's meaning ([the table](tls.md#the-contexts-ssl-options)):
 option throws. Failures
 throw `Cairo\Net\NetException` with a `kind` (`dial`, `tls`, `timeout`,
 `closed`, `eof`, `not_found`, ...); `TimeoutException` for timeouts.
+
+A read takes 16 MiB at most (`read()`, `readExactly()`, `readLine()`,
+`readFrom()`), and a longer one throws. The bytes of a read are Go's memory
+until PHP has them, which `memory_limit` does not count, and the length is
+often one that the peer announced: read a longer message in pieces.
+
+A connection's own timeout (`setTimeout()`) ends a read or a write with a
+`TimeoutException`, and the connection stays open. The request's deadline,
+or a `Context::withTimeout()` around the call, ends it with the context's
+exception and closes the connection: the answer to what was asked would
+still arrive, and the next read would take it for its own. A datagram
+socket and a listener stay open.
+
+`readFrom()` on a `unixgram` socket returns `''` as the sender of a
+datagram that came from a socket with no name.

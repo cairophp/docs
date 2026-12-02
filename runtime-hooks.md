@@ -28,3 +28,38 @@ Socket waits go through the epoll of their PHP thread, so a thousand waiting
 queries hold no OS threads and no goroutines. With one PHP thread, 50 PDO queries running
 `SELECT SLEEP(1)` finish in about 1 second (20 take 20 seconds with
 `Hook::NONE`).
+
+## A wait that the deadline ends closes its connection
+
+When the request's deadline passes, its client leaves, or a
+`Context::withTimeout()` runs out while a fiber waits in a read or a write
+of a stream, the call throws the context's exception and Cairo closes the
+connection. The server on the other end still answers what was asked, and
+on a connection that stays open whoever reads next would take that answer
+for their own: a client kept in a static, a persistent stream, a pool. The
+stream's next use fails, as it does after the peer has closed it. Open a
+new one for what follows. This is true of every connection a fiber waits
+on: PHP's streams, MySQL and [PostgreSQL](postgresql.md), a socket of a
+[listed extension](nonblocking.md) and a [`Cairo\Net`](net.md) connection.
+
+A stream's own timeout (`stream_set_timeout()`, `default_socket_timeout`)
+is not such an end. The call returns as under PHP and the stream stays
+open.
+
+## Persistent streams
+
+A persistent stream (`pfsockopen()`, `STREAM_CLIENT_PERSISTENT`, the
+`persistent` option of a client) is one stream for all requests of a PHP
+thread, as under PHP: every request that opens the same address gets the
+same connection. Under PHP-FPM one request has it at a time. In fiber mode
+the requests of a thread overlap, so two of them can hold it at once, and
+each would read what the server answers the other.
+
+Cairo refuses that instead. While a fiber waits in a read or a write of a
+persistent stream, a read or a write of another fiber throws a
+`RuntimeException` (`persistent stream is in use by another fiber`). The
+first fiber gets its own answer and the stream stays whole.
+
+So a persistent stream fits isolated and classic mode, where a thread
+serves one request at a time. In fiber mode give each request a connection
+of its own, through a [pool](pools.md) where connecting is expensive.
