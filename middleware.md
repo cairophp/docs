@@ -24,8 +24,9 @@ Without `maxBody()` a request body may be up to `post_max_size` of your
 A request that declares more in its `Content-Length` gets 413 before any of
 its body is read.
 
-CORS, rate limits and compression are not Cairo's job: set them in the
-reverse proxy in front of it or in your framework.
+CORS and rate limits are not Cairo's job: set them in the reverse proxy in
+front of it or in your framework. Compression is the server's own, and no
+middleware: see [Compression](compression.md).
 
 ## What they cost
 

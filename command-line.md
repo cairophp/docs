@@ -30,6 +30,7 @@ What `cairo serve` does with its argument:
 | `--watch-path PATH` | the server file's directory | What `--watch` looks at instead; repeatable, and implies `--watch` |
 | `--listen :8080` | `:8080` | The address, for a folder or a plain script. A declaration names its own addresses |
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
+| `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
 
 Signals:
 

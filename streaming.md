@@ -36,6 +36,10 @@ returns. There is no `Content-Length` unless you set one.
 A route whose answers are cached (`->cache()`) cannot stream: several
 requests share its answer.
 
+With [`$http->compress()`](compression.md), a stream of a text-like type is
+compressed piece by piece: the client can still read every `write()` when
+it is made. Server-Sent Events are never compressed.
+
 ### Time limits
 
 `Middleware::timeout()` ends a request that takes too long, a stream too.

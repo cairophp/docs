@@ -96,7 +96,9 @@ Cairo reads the file with PHP's tokenizer to tell which it is, and never runs
 it to find out. The settings come from the command line: `--listen` (default
 `:8080`), `--threads` (default: one per CPU core; size it as you would
 `pm.max_children`), `--timeout` (a request's deadline, as
-`Middleware::timeout()` below), `--php-ini`, `--watch`. Without
+`Middleware::timeout()` below), `--compress` (the answers leave compressed
+for the clients that accept it, as [`$http->compress()`](compression.md)
+has it for a declaration), `--php-ini`, `--watch`. Without
 `--timeout`, php.ini's `max_execution_time` is the deadline, as under
 PHP-FPM, but in wall time (PHP-FPM counts CPU time on Linux), and
 `set_time_limit()` does not change it. With neither, a request has no

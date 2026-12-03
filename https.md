@@ -135,9 +135,6 @@ change. See [gRPC](grpc.md).
 
 ## What Cairo leaves to you
 
-- **Compression.** Cairo does not compress responses. When it faces browsers
-  directly, compress in the application, or keep a proxy or a CDN in front
-  for it.
 - **HTTP/3.** Not offered.
 - **Client certificates** on the servers. Not offered.
 
