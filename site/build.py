@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Builds the Cairo landing page, docs site and logo sheet.
+"""Builds the Cairo landing page and docs site.
 
-Usage: python3 build.py DOCS_CHECKOUT [pyramid|tower]
+Usage: python3 build.py DOCS_CHECKOUT
 
 Reads the Markdown pages of cairophp/docs and src/, and writes two copies:
   out/pages/     full HTML documents for GitHub Pages
   out/artifact/  the same, with index.html as a body fragment for a claude.ai Artifact
-The second argument picks the logo used on the pages (default: pyramid).
+The logo is src/logos/cairo.svg, and the favicon src/logos/favicon.svg.
 Needs mistune 3 and Pygments.
 """
 import html
@@ -128,8 +128,8 @@ def fix_source(page: str, text: str) -> str:
     return text.replace("v0.2.0", RELEASE) if page == "install" else text
 
 
-def logo_svg(name: str) -> str:
-    svg = (SRC / "logos" / f"{name}.svg").read_text()
+def logo_svg() -> str:
+    svg = (SRC / "logos" / "cairo.svg").read_text()
     svg = re.sub(r"<metadata>.*?</metadata>", "", svg, flags=re.S)  # provenance data the file store adds
     svg = svg.replace(' xmlns:c2pa="http://c2pa.org/manifest"', "")
     svg = re.sub(r"<!--.*?-->\s*", "", svg, flags=re.S)
@@ -155,7 +155,7 @@ def plain_text(body: str) -> str:
     return " ".join(html.unescape(text).split())
 
 
-def build_docs(docs: Path, logo: str) -> str:
+def build_docs(docs: Path) -> str:
     guides_home, guide_groups = load_nav(docs / "guides" / "README.md")
     overview, ref_groups = load_nav(docs / "README.md")
     # (id, title, group, tab, source file, folder): each tab starts with its own home page
@@ -207,7 +207,7 @@ def build_docs(docs: Path, logo: str) -> str:
     tpl = (SRC / "docs.html").read_text()
     for name in ("menu", "search", "github", "theme", "edit"):
         tpl = tpl.replace("{{ICON_%s}}" % name.upper(), art.icon(name))
-    return (tpl.replace("{{LOGO}}", logo_svg(logo)).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
+    return (tpl.replace("{{LOGO}}", logo_svg()).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
                .replace("{{RELEASE}}", RELEASE).replace("{{PAGES}}", "".join(sections))
                .replace("{{INDEX}}", json.dumps(index, ensure_ascii=False).replace("</", "<\\/")))
 
@@ -350,9 +350,9 @@ def panel(src: str, lang: str) -> str:
     return f'<button type="button" class="copy">Copy</button><pre class="hl"><code>{hl(src, lang)}</code></pre>'
 
 
-def build_landing(logo: str) -> str:
+def build_landing() -> str:
     head, rows, bars = bench_parts()
-    lg = logo_svg(logo)
+    lg = logo_svg()
     out = (SRC / "landing.html").read_text()
     parts = {
         "LOGO": lg, "CARDS": art.cards_html(), "RELEASE": RELEASE,
@@ -398,57 +398,10 @@ LANDING_JS = """<script>
 </script>"""
 
 
-def build_logos() -> str:
-    tiles = []
-    for name, title, idea in (
-        ("stack", "New 1: Stacked courses",
-         "A pyramid of four courses, one per PHP thread. The third course, in Nile teal, has slid east: a fiber moving on while the others wait."),
-        ("ring", "New 2: The tower in a C",
-         "Cairo Tower, flat and teal, standing inside a gold C. It reads as a badge at any size and spells the name without letters."),
-        ("sunrise", "New 3: Sunset behind the pyramid",
-         "Two shapes only: the oldest skyline of Cairo. The flattest of the six, good for a favicon and for stickers."),
-        ("lettermark", "New 4: The C with a pyramid inside",
-         "An app-icon lettermark: a bold C on a desert-gold tile, its counter cut as a pyramid."),
-        ("pyramid", "Earlier: The pyramid",
-         "A pyramid lit from the east, with a teal crescent for the C of Cairo."),
-        ("tower", "Earlier: Cairo Tower",
-         "The lotus-topped tower: a lattice shaft, the lotus crown and a mast light."),
-    ):
-        svg = logo_svg(name).replace('aria-hidden="true" focusable="false"', f'role="img" aria-label="Cairo logo, {name}"')
-        tiles.append(f'''<section class="idea"><h2>{title}</h2><p>{idea}</p>
-<div class="row"><div class="tile dark">{svg}</div><div class="tile light">{svg}</div>
-<div class="small"><div class="lockup dark">{svg}<span>Cairo</span></div><div class="lockup light">{svg}<span>Cairo</span></div>
-<div class="sizes">{svg}{svg}{svg}</div></div></div>
-<p class="file">Source: <code>src/logos/{name}.svg</code></p></section>''')
-    return f'''<header class="hd"><a href="index.html">← Cairo</a><h1>Logo ideas</h1><p>Six directions, each a small flat SVG shown on dark and light, beside the wordmark and at 16, 32 and 64 px. Pick one and the site switches to it with one build flag.</p></header>
-<main>{"".join(tiles)}</main>
-<style>
-:root {{ --bg: #080A13; --ink: #EEF0F8; --muted: #9EA5BE; --line: rgba(220,226,255,.12); color-scheme: dark; }}
-body {{ margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Inter, system-ui, sans-serif; }}
-.hd, main {{ max-width: 64rem; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }}
-.hd {{ padding-block: 3rem 1rem; }} .hd a {{ color: #61D8CB; text-decoration: none; }}
-h1, h2 {{ font-family: Sora, system-ui, sans-serif; letter-spacing: -0.03em; margin: 0.4rem 0; }}
-h1 {{ font-size: clamp(2rem, 5vw, 3rem); }} .hd p, .idea > p {{ color: var(--muted); max-width: 44rem; }}
-.idea {{ border-top: 1px solid var(--line); padding-block: 2.5rem; }}
-.row {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }}
-.tile {{ border-radius: 28px; aspect-ratio: 1; display: grid; place-items: center; max-width: 100%; }}
-.tile svg {{ width: 70%; height: 70%; }}
-.dark {{ background: radial-gradient(circle at 50% 30%, #1A1F45, #0B0D1A); border: 1px solid var(--line); }}
-.light {{ background: #F6F3EC; color: #141829; }}
-.small {{ display: grid; gap: 1rem; align-content: start; }}
-.lockup {{ border-radius: 18px; display: flex; align-items: center; gap: .7rem; padding: 1rem 1.2rem; font: 700 1.6rem Sora, system-ui, sans-serif; letter-spacing: -0.03em; }}
-.lockup svg {{ width: 48px; height: 48px; }}
-.sizes {{ display: flex; align-items: end; gap: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 18px; }}
-.sizes svg:nth-child(1) {{ width: 16px; height: 16px; }} .sizes svg:nth-child(2) {{ width: 32px; height: 32px; }} .sizes svg:nth-child(3) {{ width: 64px; height: 64px; }}
-.file {{ font-size: .85rem; }} code {{ font-family: "JetBrains Mono", monospace; color: #FFD996; }}
-@media (max-width: 720px) {{ .row {{ grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }} .small {{ grid-column: 1 / -1; }} }}
-</style>'''
-
-
-def head(title: str, desc: str, css: str, logo: str, fragment: bool) -> str:
+def head(title: str, desc: str, css: str, fragment: bool) -> str:
     meta = (f'<title>{title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
             f'<meta name="description" content="{html.escape(desc)}">\n'
-            f'<link rel="icon" href="{logo}.svg" type="image/svg+xml">\n{FONTS}\n<style>{css}</style>\n')
+            f'<link rel="icon" href="favicon.svg" type="image/svg+xml">\n{FONTS}\n<style>{css}</style>\n')
     if fragment:
         return meta
     return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
@@ -458,10 +411,8 @@ def head(title: str, desc: str, css: str, logo: str, fragment: bool) -> str:
 
 def main():
     docs = Path(sys.argv[1])
-    logo = sys.argv[2] if len(sys.argv) > 2 else "pyramid"
-    landing = build_landing(logo)
-    docs_body = build_docs(docs, logo)
-    logos = build_logos()
+    landing = build_landing()
+    docs_body = build_docs(docs)
     ill_css, ill_js = (SRC / "ill.css").read_text(), f'<script>{(SRC / "ill.js").read_text()}</script>'
     landing += ill_js
     docs_body += ill_js
@@ -472,15 +423,11 @@ def main():
     for name, fragment in (("pages", False), ("artifact", True)):
         out = ROOT / "out" / name
         out.mkdir(parents=True, exist_ok=True)
-        (out / "index.html").write_text(head("Cairo", ldesc, landing_css, logo, fragment) + landing + ("" if fragment else end))
-        (out / "docs.html").write_text(head("Cairo Docs", "Documentation for Cairo, the PHP application server in one Go binary.", docs_css, logo, False) + docs_body + end)
-        (out / "logos.html").write_text(head("Cairo Logos", "Logo ideas for Cairo.", "", logo, False) + logos + end)
-        for n in ("pyramid", "tower", "stack", "ring", "sunrise", "lettermark"):
+        (out / "index.html").write_text(head("Cairo", ldesc, landing_css, fragment) + landing + ("" if fragment else end))
+        (out / "docs.html").write_text(head("Cairo Docs", "Documentation for Cairo, the PHP application server in one Go binary.", docs_css, False) + docs_body + end)
+        for n in ("cairo", "favicon"):
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
-        stale = out / "logo.svg"
-        if stale.exists():
-            stale.unlink()
-    print("built", ROOT / "out", "with the", logo, "logo")
+    print("built", ROOT / "out")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Cairo">
+  <title>Cairo</title>
+  <!-- A C for Cairo with a sand pyramid in its counter. The C takes the text colour, so it follows the page's theme. -->
+  <path d="M79.73 23.23 A40 40 0 1 0 79.73 76.77 L67.84 66.06 A24 24 0 1 1 67.84 33.94 Z" fill="currentColor"/>
+  <path d="M50 35 L64.5 60 L35.5 60 Z" fill="#EBA94A"/></svg>
