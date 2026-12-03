@@ -1,6 +1,6 @@
 /* Illustrations (site/ill.py, src/ill.js): one ink card in both themes, code on the left and the picture on the right once there is room. */
 .ill { --ill-bg: #1B1B21; --ill-stage: #141418; --ill-line: rgba(220, 220, 235, 0.13); --ill-ink: #E8EAFB; --ill-muted: #9AA2D6; --ill-dim: #6E76AE;
-  --ill-gold: #FFC043; --ill-nile: #5FD9CC; --ill-violet: #B6C1FF; --ill-sun: #FF9F6A; --ill-red: #FF7A7A;
+  --ill-gold: #F2B451; --ill-nile: #5FD9CC; --ill-violet: #B6C1FF; --ill-sun: #FF9F6A; --ill-red: #FF7A7A;
   container-type: inline-size; position: relative; margin: 1.8rem 0 2rem; background: var(--ill-bg); color: var(--ill-ink); border: 1px solid #1B1B21; border-radius: 10px; overflow: hidden; font-size: 0.94rem; line-height: 1.5; }
 .ill code { font-family: "Geist Mono", ui-monospace, Menlo, monospace; }
 .ill-head { display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; padding: 0.85rem 1.1rem 0.75rem; border-bottom: 1px solid var(--ill-line); }
@@ -14,18 +14,18 @@
 .ill-code code { display: block; min-width: max-content; }
 .ill .ln { display: block; padding: 0 1.1rem 0 0.9rem; border-left: 3px solid transparent; transition: opacity 0.3s, background 0.3s, border-color 0.3s; }
 .ill-code.focus .ln { opacity: 0.42; }
-.ill-code.focus .ln.on { opacity: 1; background: rgba(255, 192, 67, 0.11); border-left-color: var(--ill-gold); }
+.ill-code.focus .ln.on { opacity: 1; background: rgba(242, 180, 81, 0.11); border-left-color: var(--ill-gold); }
 .ill-stage { position: relative; min-width: 0; background: var(--ill-stage); padding: 0.6rem 0.6rem 0.4rem; }
 .ill-svg { display: block; width: 100%; height: auto; font-family: "Geist", system-ui, sans-serif; }
-.ill-clock { position: absolute; right: 0.9rem; bottom: 0.55rem; font: 600 0.72rem "Geist Mono", ui-monospace, monospace; color: var(--ill-gold); background: rgba(255, 192, 67, 0.1); border: 1px solid rgba(255, 192, 67, 0.35); border-radius: 999px; padding: 0.1rem 0.55rem; }
+.ill-clock { position: absolute; right: 0.9rem; bottom: 0.55rem; font: 600 0.72rem "Geist Mono", ui-monospace, monospace; color: var(--ill-gold); background: rgba(242, 180, 81, 0.1); border: 1px solid rgba(242, 180, 81, 0.35); border-radius: 999px; padding: 0.1rem 0.55rem; }
 .ill .ill-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.35rem 0 0.1rem; padding: 0 5.6rem 0 0.3rem; font-size: 0.7rem; color: var(--ill-muted); }
 .ill .ill-legend li { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; }
 .ill-legend li::before { content: ""; display: grid; place-items: center; width: 1.25rem; height: 0.85rem; border-radius: 5px; background: var(--ill-gold); border: 1.5px solid var(--ill-gold); color: #141A47; font-size: 0.5rem; line-height: 1; }
 .ill-legend .lg-run::before { content: "▶"; box-shadow: 0 0 0 1.5px #fff; }
-.ill-legend .lg-wait::before { background: rgba(255, 192, 67, 0.15); border-style: dashed; }
+.ill-legend .lg-wait::before { background: rgba(242, 180, 81, 0.15); border-style: dashed; }
 .ill-legend .lg-block::before { content: ""; background: rgba(255, 122, 122, 0.2); border-color: var(--ill-red); box-shadow: inset 0 0 0 1.5px rgba(255, 122, 122, 0.25); }
 .ill-legend .lg-queued::before { content: "●"; opacity: 0.6; font-size: 0.4rem; }
-.ill-legend .lg-done::before { content: "✓"; background: rgba(255, 192, 67, 0.55); font-size: 0.6rem; font-weight: 700; }
+.ill-legend .lg-done::before { content: "✓"; background: rgba(242, 180, 81, 0.55); font-size: 0.6rem; font-weight: 700; }
 
 /* picture */
 .lane rect { fill: rgba(182, 193, 255, 0.05); stroke: rgba(182, 193, 255, 0.22); stroke-width: 1; transition: stroke 0.4s, fill 0.4s; }
@@ -33,7 +33,7 @@
 .lane .sub { font-size: 9.5px; fill: var(--ill-dim); text-anchor: end; }
 .lane.k-go rect { fill: rgba(95, 217, 204, 0.06); stroke: rgba(95, 217, 204, 0.32); }
 .lane.k-go .lbl { fill: var(--ill-nile); }
-.lane.k-wait rect { fill: rgba(255, 192, 67, 0.04); stroke: rgba(255, 192, 67, 0.36); stroke-dasharray: 5 4; }
+.lane.k-wait rect { fill: rgba(242, 180, 81, 0.04); stroke: rgba(242, 180, 81, 0.36); stroke-dasharray: 5 4; }
 .lane.k-wait .lbl { fill: var(--ill-gold); }
 .lane.k-off rect { fill: rgba(255, 159, 106, 0.05); stroke: rgba(255, 159, 106, 0.4); stroke-dasharray: 5 4; }
 .lane.k-off .lbl { fill: var(--ill-sun); }
@@ -65,7 +65,7 @@
 .tok.s-hidden { opacity: 0; }
 .mark { opacity: 0; transition: opacity 0.4s; pointer-events: none; }
 .mark.on { opacity: 1; }
-.mark rect { fill: rgba(255, 192, 67, 0.14); stroke: var(--ill-gold); stroke-width: 1; }
+.mark rect { fill: rgba(242, 180, 81, 0.14); stroke: var(--ill-gold); stroke-width: 1; }
 .mark text { font-size: 10.5px; font-weight: 600; fill: var(--ill-gold); text-anchor: middle; dominant-baseline: middle; }
 .mark.t-nile rect { fill: rgba(95, 217, 204, 0.13); stroke: var(--ill-nile); } .mark.t-nile text { fill: var(--ill-nile); }
 .mark.t-sun rect { fill: rgba(255, 159, 106, 0.14); stroke: var(--ill-sun); } .mark.t-sun text { fill: var(--ill-sun); }

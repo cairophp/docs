@@ -19,7 +19,7 @@ W = 440                 # the picture's width in SVG units
 PAD, LANE_H, GAP = 12, 58, 10
 SLOT_X0, SLOT_DX = 58, 80  # centre of slot 0, distance between slots (0 to 4 fit)
 TOK_W, TOK_H, SMALL_W, SMALL_H = 70, 28, 52, 22
-HUES = ["#FFC043", "#5FD9CC", "#B6C1FF", "#FF9F8A", "#A8E07A", "#FFA9BC", "#C9CEF1"]
+HUES = ["#F2B451", "#5FD9CC", "#B6C1FF", "#FF9F8A", "#A8E07A", "#FFA9BC", "#C9CEF1"]
 DEFAULT_STATE = {"go": "queued", "queue": "queued", "php": "run", "wait": "wait", "off": "run"}
 STATES = {"queued", "run", "wait", "block", "done", "fail", "hidden"}
 
