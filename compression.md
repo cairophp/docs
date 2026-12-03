@@ -31,9 +31,8 @@ first; between encodings it weighs the same, the server's order decides.
 It covers everything the server answers:
 
 - **The routes.** An answer that a handler returns whole is compressed in
-  one piece and sent with its new `Content-Length`. On a server with no
-  write timeout, an answer of more than 64 KiB is compressed as it is
-  written, piece by piece, and has no `Content-Length`.
+  one piece and sent with its new `Content-Length`, up to 4 MiB; a larger
+  one is compressed as it is written.
 - **Files**: those of `static()` and `publicDir()`, and the file an answer
   names for [`sendfile()`](streaming.md#files-that-go-sends).
 - **Streams.** A [streamed answer](streaming.md) is compressed piece by
@@ -44,6 +43,9 @@ It covers everything the server answers:
 A cached route is compressed once for each encoding its clients ask for,
 and the compressed bodies are kept with the entry and count against the
 cache's 64 MiB.
+An answer of such a route that the cache does not keep (one that sets a
+cookie, a `private` one, one of more than 1 MiB) is compressed for its
+request, as the answer of any route is.
 
 ## What leaves as it is
 
@@ -181,14 +183,14 @@ That is why Server-Sent Events are never compressed. For a long stream of
 another type that should not pay it, send `Cache-Control: no-transform`
 with it.
 
-A file that leaves compressed holds an encoder too, until it has left.
+A file that leaves compressed holds an encoder too, until it has left, and
+so does an answer of more than 4 MiB.
 
 ## Clients that stop reading
 
 Compression changes nothing about [the time a write
-has](http-server.md): a client that stops reading is dropped
-after the server's write timeout, or after 60 seconds on a server with
-none, whether its answer is compressed or not. That holds for an answer, a
-cached answer, each piece of a stream, and a file that leaves compressed,
-which has that time for each of its pieces, so no client holds an encoder
-for longer than it reads.
+has](http-server.md): a client that stops reading is dropped after the
+server's write timeout, or after 60 seconds on a server with none, whether
+its answer is compressed or not. That holds for an answer, a cached
+answer, each piece of a stream, and a file that leaves compressed, so no
+client holds an encoder for longer than it reads.
