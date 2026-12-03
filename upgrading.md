@@ -1,18 +1,34 @@
-# Upgrading to 0.11
+# Upgrading to 0.12
 
-0.11 is a security release: the fixes from a review of 0.10, in every mode.
-Requests now reach PHP by PHP's own rules and within `php.ini`'s limits, and
-nothing one request leaves on its thread reaches the next. A few behaviours
-change on the way. This page lists them by what your app does, with what to
-change; the
+0.12 runs a framework's booted app in fiber mode (`Cairo\World`), compresses
+answers (`$http->compress()`), and ends a PDO transaction with the request
+that began it. A few behaviours change on the way. This page lists them by
+what your app does, with what to change; the
 [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) has
-every fix.
+every change.
 
-First, the versions: the image tag `ghcr.io/cairophp/cairo:0.11`, the stubs
-`cairophp/stubs:^0.11` ([Stability](stability.md) says why to pin the
+First, the versions: the image tag `ghcr.io/cairophp/cairo:0.12`, the stubs
+`cairophp/stubs:^0.12` ([Stability](stability.md) says why to pin the
 minor version).
 
-## Request bodies and uploads
+## From 0.11
+
+| What changed | What to do |
+|---|---|
+| A PDO transaction that a request leaves open is rolled back when the request ends, and the log says so (fiber and isolated mode). An `offload()` job's ends with the job | Commit in the request that began it. A transaction that must outlive its request belongs to a task under `Context::withoutCancel()` ([Runtime hooks](runtime-hooks.md)) |
+| A PDO made with `PDO::ATTR_PERSISTENT` while another PDO holds the same persistent connection gets a connection of its own, which closes with it | Nothing, unless your code counted on two PDOs sharing one connection: share the PDO, or use a [`Cairo\Pool`](pools.md) |
+| A trace that a request brings (`traceparent`) is continued, but its caller no longer decides whether it is recorded: `tracing(sample: ...)` draws for it here | Behind callers you trust (a mesh), set `OTEL_TRACES_SAMPLER` (for example `parentbased_traceidratio`) and no `sample` |
+| A client's `Baggage` header is not taken in, so it is not handed on to the services that `Cairo\Grpc\Client` calls | Pass what the next service needs in metadata of your own |
+| The redirect from HTTP to HTTPS (`redirectHttp`) answers `421 Misdirected Request` for a host that the server has no certificate for | Add the name to the certificate or to `autoTls()` |
+
+## From 0.10 or older
+
+0.11 was a security release: the fixes from a review of 0.10, in every mode.
+Requests reach PHP by PHP's own rules and within `php.ini`'s limits, and
+nothing one request leaves on its thread reaches the next. What changed
+there, by what your app does:
+
+### Request bodies and uploads
 
 | What changed | What to do |
 |---|---|
@@ -20,7 +36,7 @@ minor version).
 | `$http->maxBodies()` bounds the bytes of bodies a server holds at once, 256 MiB by default; past it a request gets 503 | Set it to what the machine can spare ([HTTP server](http-server.md)) |
 | A body has 60 seconds to arrive on a server with no read timeout | Set `timeouts(read: ...)` to the longest upload you accept |
 
-## Paths, headers and cookies
+### Paths, headers and cookies
 
 | What changed | What to do |
 |---|---|
@@ -29,7 +45,7 @@ minor version).
 | A header whose name has `_` or another character that is no letter, digit or `-` no longer reaches PHP | Send `X-Token`, not `X_Token` |
 | A cookie's name is not URL-decoded, and a `+` in its value stays a plus sign, as under PHP-FPM | Nothing, unless your code relied on the old decoding |
 
-## Sessions and limits
+### Sessions and limits
 
 | What changed | What to do |
 |---|---|
@@ -38,7 +54,7 @@ minor version).
 | `set_time_limit()` and `max_execution_time` no longer change anything in fiber and isolated mode | Use `Middleware::timeout()` |
 | A thread past `maxRequests()` or `maxMemory()` serves on while as many threads as the pool has are still finishing their requests | Nothing: it is replaced once one of them has ended |
 
-## Deadlines and connections
+### Deadlines and connections
 
 | What changed | What to do |
 |---|---|
@@ -48,14 +64,14 @@ minor version).
 | A pool's `$reset` no longer sees an open transaction: it is rolled back first | Remove your own rollback from `$reset` if you like |
 | `Cairo\Net` reads of more than 16 MiB are made in pieces | Read in a loop until you have what you need |
 
-## TLS of PHP's client streams
+### TLS of PHP's client streams
 
 | What changed | What to do |
 |---|---|
 | A stream with `verify_peer` off still verifies the server's name, as under PHP | Turn `verify_peer_name` off as well where that is meant (tests only) |
 | A context with an `ssl` option that Cairo's TLS cannot follow no longer connects, and the error names the option | Drop the option, or open an issue for the one you need ([TLS for outgoing connections](tls.md)) |
 
-## gRPC and WebSockets
+### gRPC and WebSockets
 
 | What changed | What to do |
 |---|---|
