@@ -22,6 +22,10 @@ $http->get('/users/{id}', function (Request $req) use ($db): Response {
 A connection runs one query at a time, so each fiber needs its own: keep them
 in a [connection pool](pools.md).
 
+A transaction that a request left open is rolled back when the request ends,
+and `rollBack()` still reaches the server after a deadline: see
+[A PDO transaction ends with its request](runtime-hooks.md#a-pdo-transaction-ends-with-its-request).
+
 ## Recommended: turn off mysqlnd's statistics
 
 Add this line to the php.ini that Cairo loads (`cairo serve --php-ini FILE`,

@@ -1,5 +1,4 @@
 """Inline SVG for the Cairo site: icons and feature cards."""
-import random
 
 _ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>'
 
@@ -33,18 +32,15 @@ def icon(name: str) -> str:
 
 
 CARDS = [
-    ("globe", "HTTP server", "Routes, middleware, uploads and TLS on Go's net/http, declared from PHP.", "middleware", "Middleware"),
-    ("swap", "gRPC, no protoc", "Unary and streaming calls, health checks and reflection. <code>cairo gen</code> writes typed classes and clients.", "grpc", "gRPC"),
-    ("hook", "Your PHP, hooked", "<code>sleep()</code>, streams, PDO MySQL, curl and DNS pause only their fiber. Libraries get concurrency without a rewrite.", "runtime-hooks", "Runtime hooks"),
-    ("branch", "async, await, channels", "Run I/O in parallel with <code>async()</code>, pass values with channels, wait on several with <code>select()</code>.", "concurrency", "Concurrency API"),
-    ("clock", "Deadlines that reach I/O", "Every request carries a context. Timeouts and cancellation stop the query or call that is waiting.", "context", "Context and deadlines"),
-    ("cpu", "Offload pool", "<code>Cairo\\offload()</code> runs CPU-heavy work on its own threads and hands the result back to the fiber.", "concurrency", "Offload"),
-    ("db", "PostgreSQL and MySQL", "PHP's <code>pdo_pgsql</code> on libpq, PDO MySQL and mysqli, each wait on the fiber.", "postgresql", "Databases"),
-    ("layers", "Connection pools", "<code>Cairo\\Pool</code> shares connections between fibers, with wait timeouts, resets and lifetimes.", "pools", "Pools"),
-    ("zap", "Response cache", "Go answers repeated GETs from memory without running PHP, with stale-while-revalidate and tags.", "response-cache", "Response cache"),
-    ("shield", "Isolated mode", "Code that needs <code>$_GET</code>, <code>echo</code> or singletons gets one request per thread and a clean state after.", "isolated-mode", "Isolated mode"),
-    ("pulse", "Finds what blocks", "Logs for blocking calls, slow requests with where they waited, heavy routes and leaking statics.", "blocking", "Diagnostics"),
-    ("box", "One static binary", "PHP 8.3 to 8.6, opcache and the extensions linked in with musl, for amd64 and arm64. Runs <code>FROM scratch</code>.", "building", "Building"),
+    ("globe", "HTTP, HTTP/2, HTTPS", "Routes and middleware declared in PHP, served by Go's net/http. Let's Encrypt certificates on their own, limits on every body and every write.", "http-server", "HTTP server"),
+    ("swap", "gRPC, no protoc", "Unary and streaming calls, health and reflection. <code>cairo gen</code> writes typed classes, a service interface and a client.", "grpc", "gRPC"),
+    ("pulse", "Real time", "Server-Sent Events, WebSockets with topics, and a Mercure hub in the binary. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
+    ("branch", "async, channels, deadlines", "<code>async()</code>, <code>all()</code>, <code>Channel</code> and <code>select()</code>, with a context whose deadline stops the query that waits.", "concurrency", "Concurrency API"),
+    ("hook", "Your PHP, unchanged", "PDO, curl, streams, <code>sleep()</code> and DNS wait on the fiber. Any C extension does too, with one line.", "nonblocking", "Waits without a hook"),
+    ("cpu", "Offload threads", "<code>Cairo\\offload()</code> runs CPU work on threads of its own, so a long loop never holds the requests of a thread.", "concurrency", "Offload"),
+    ("layers", "Every kind of app", "Fibers for new code, isolated mode for Laravel and Symfony, classic mode for WordPress, and the PHP command line.", "modes", "Modes"),
+    ("clock", "Reload, no dropped request", "<code>--watch</code> in development, a signal in production: threads are replaced a quarter at a time.", "reload", "Reloading the code"),
+    ("shield", "Built to be watched", "Prometheus metrics, health probes, OpenTelemetry traces, and a log that names slow requests and what blocks.", "observability", "Observability"),
 ]
 
 
@@ -54,80 +50,3 @@ def cards_html() -> str:
         out.append(f'<article class="card"><div class="ic">{icon(ic)}</div><h3>{title}</h3><p>{text}</p>'
                    f'<a href="docs.html#{page}">{link} →</a></article>')
     return "".join(out)
-
-
-def _pyramid(apex, left, right, front_x, lit, shade):
-    ax, ay = apex
-    return (f'<polygon points="{ax},{ay} {left[0]},{left[1]} {front_x},{left[1] + 4}" fill="url(#{shade})"/>'
-            f'<polygon points="{ax},{ay} {front_x},{left[1] + 4} {right[0]},{right[1]}" fill="url(#{lit})"/>')
-
-
-def scene() -> str:
-    rnd = random.Random(7)
-    stars = []
-    for i in range(80):
-        x, y, r = rnd.uniform(0, 1200), rnd.uniform(0, 250) ** 1.08 / 1.5, rnd.choice([0.6, 0.8, 1, 1.3])
-        cls = ' class="twinkle"' if i % 5 == 0 else ""
-        delay = f' style="animation-delay:{rnd.uniform(0, 3):.1f}s"' if cls else ""
-        stars.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="#fff" opacity="{rnd.uniform(0.35, 0.9):.2f}"{cls}{delay}/>')
-    # far skyline: blocks, domes and minarets
-    sky = []
-    x = 640
-    while x < 1200:
-        w, h = rnd.randint(18, 46), rnd.randint(14, 48)
-        sky.append(f'<rect x="{x}" y="{340 - h}" width="{w}" height="{h}"/>')
-        if rnd.random() < 0.22:
-            sky.append(f'<path d="M{x + w / 2 - 9} {340 - h} a9 9 0 0 1 18 0z"/><rect x="{x + w / 2 - 1.5}" y="{340 - h - 34}" width="3" height="26"/>')
-        x += w + rnd.randint(0, 6)
-    lights = "".join(f'<rect x="{rnd.randint(650, 1190)}" y="{rnd.randint(305, 336)}" width="2" height="2" fill="#F7BE55" opacity="{rnd.uniform(.4, .9):.2f}"/>' for _ in range(40))
-    lattice = "".join(f'<path d="M860 {y} L940 {y + 40} M940 {y} L860 {y + 40}"/>' for y in range(120, 360, 16))
-    reqs = "".join(
-        f'<circle r="3.2" fill="{c}" filter="url(#glow)"><animateMotion dur="7s" begin="{d}s" repeatCount="indefinite" path="M-20 372 C 220 356, 420 388, 640 370 S 1000 356, 1220 372"/></circle>'
-        for d, c in [(0, "#F7BE55"), (1.3, "#61D8CB"), (2.4, "#F7BE55"), (3.6, "#F07F3A"), (4.7, "#61D8CB"), (5.9, "#F7BE55")])
-    return f'''<svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" role="presentation">
-<defs>
- <linearGradient id="g-lit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#E8873A"/></linearGradient>
- <linearGradient id="g-shade" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B85A22"/><stop offset="1" stop-color="#5E2A16"/></linearGradient>
- <linearGradient id="g-lit2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9B26A"/><stop offset="1" stop-color="#B9652C"/></linearGradient>
- <linearGradient id="g-shade2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A431D"/><stop offset="1" stop-color="#47200F"/></linearGradient>
- <linearGradient id="g-tower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#D9692A"/></linearGradient>
- <linearGradient id="g-nile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123A52"/><stop offset="1" stop-color="#080A13"/></linearGradient>
- <linearGradient id="g-sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2131"/><stop offset="1" stop-color="#1A1426"/></linearGradient>
- <radialGradient id="g-halo"><stop offset="0" stop-color="#F7D58C" stop-opacity=".18"/><stop offset="1" stop-color="#F7D58C" stop-opacity="0"/></radialGradient>
- <radialGradient id="g-moon" cx=".4" cy=".4"><stop offset="0" stop-color="#FFF6DD"/><stop offset="1" stop-color="#F7D58C"/></radialGradient>
- <clipPath id="c-shaft"><path d="M890 118 L910 118 L918 344 L882 344 Z"/></clipPath>
- <mask id="m-moon"><rect width="1200" height="420" fill="#fff"/><circle cx="1012" cy="78" r="30" fill="#000"/></mask>
- <filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
-<g>{"".join(stars)}</g>
-<circle cx="1000" cy="90" r="34" fill="url(#g-moon)" mask="url(#m-moon)"/>
-<circle cx="1000" cy="90" r="90" fill="url(#g-halo)"/>
-<g fill="#161B3D">{"".join(sky)}</g>
-{lights}
-<path d="M0 340 L1200 340 L1200 360 L0 360 Z" fill="url(#g-sand)"/>
-{_pyramid((612, 262), (548, 342), (688, 340), 628, "g-lit2", "g-shade2")}
-{_pyramid((468, 196), (356, 342), (600, 338), 498, "g-lit2", "g-shade2")}
-{_pyramid((250, 120), (60, 344), (470, 338), 300, "g-lit", "g-shade")}
-<g>
- <line x1="900" y1="40" x2="900" y2="78" stroke="#61D8CB" stroke-width="2"/>
- <circle cx="900" cy="40" r="3.5" fill="#F06A5A" filter="url(#glow)"><animate attributeName="opacity" values="1;.2;1" dur="2.4s" repeatCount="indefinite"/></circle>
- <path d="M900 78 C 888 86, 884 98, 886 110 L 914 110 C 916 98, 912 86, 900 78 Z" fill="url(#g-tower)"/>
- <path d="M886 110 C 874 106, 868 96, 868 86 C 877 90, 883 98, 888 106 Z" fill="#C9672B"/>
- <path d="M914 110 C 926 106, 932 96, 932 86 C 923 90, 917 98, 912 106 Z" fill="#A9521F"/>
- <rect x="878" y="109" width="44" height="7" rx="3" fill="url(#g-tower)"/>
- <rect x="886" y="116" width="28" height="4" fill="#B85A22"/>
- <path d="M890 118 L910 118 L918 344 L882 344 Z" fill="url(#g-tower)"/>
- <path d="M900 118 L910 118 L918 344 L900 344 Z" fill="#7A3214" opacity=".45"/>
- <g clip-path="url(#c-shaft)" stroke="#6E2A10" stroke-width="1.2" opacity=".6">{lattice}</g>
- <path d="M872 344 L928 344 L934 352 L866 352 Z" fill="#8A431D"/>
-</g>
-<path d="M0 356 L1200 356 L1200 420 L0 420 Z" fill="url(#g-nile)"/>
-<g stroke="#61D8CB" stroke-linecap="round" opacity=".22">
- <path d="M80 384h90M260 398h60M520 388h120M760 402h70M930 384h110M1080 396h60" stroke-width="2"/>
- <path d="M884 364h32M890 372h20M893 380h14" stroke="#F7BE55" stroke-width="2"/>
- <path d="M200 364h100M230 372h40" stroke="#F7BE55" stroke-width="2"/>
-</g>
-<path d="M-20 372 C 220 356, 420 388, 640 370 S 1000 356, 1220 372" fill="none" stroke="#61D8CB" stroke-width="1.2" opacity=".35" stroke-dasharray="2 8"/>
-<g class="reqs">{reqs}</g>
-</svg>'''
-

@@ -53,7 +53,9 @@ $http->get('/events', $handler)->noTimeout();
 The server's write timeout (`$http->timeouts(write: 30)`) does not end a
 stream that is alive. It bounds each write of a stream instead: a client
 that reads, however slowly, stays, and one that stops reading for that long
-is dropped.
+is dropped. A server with no write timeout gives each write 60 seconds, so
+a client that stops reading never holds its handler, or in isolated and
+classic mode its PHP thread, for good.
 
 A server that stops does not wait for its streams, which have no end of
 their own. Each is refused its next `write()` or `send()` with
@@ -184,7 +186,9 @@ sets one.
   it with `header('X-Sendfile: ' . $path)`.
 - **`X-Accel-Redirect`.** Code written for nginx names a URL instead.
   `$http->sendfile($dir, '/protected')` maps `X-Accel-Redirect:
-  /protected/a/b.pdf` to `$dir/a/b.pdf`.
+  /protected/a/b.pdf` to `$dir/a/b.pdf`. A value with a `..` part is
+  answered with 404, as nginx does it: a name that PHP builds from a
+  client's words stays below the folder PHP put in front of it.
 - **Symfony and Laravel.** Their file responses (`BinaryFileResponse`,
   `response()->download()`, `response()->file()`) are sent by PHP in pieces
   by default, ranges included. Call
@@ -198,7 +202,8 @@ or to the proxy in front of Cairo, as before.
 
 ## A request body that is read as it arrives
 
-A request's body is read whole before its handler runs, 32 MiB at most.
+A request's body is read whole before its handler runs, `post_max_size` at
+most ([Request bodies](http-server.md#request-bodies-forms-and-uploads)).
 `->streamBody()` gives the handler the body as it arrives instead:
 
 ```php
@@ -214,9 +219,12 @@ $http->put('/videos/{id}', function (Request $req): Response {
 `read()` returns the next piece (64 KiB at most by default, 1 MiB at most)
 and `null` once the client has sent everything. It waits, its fiber only,
 while the client sends. On such a route `body()` is empty and a form is not
-parsed; neither the 32 MiB limit nor the server's read timeout applies, so
+parsed; neither `post_max_size`, the 60 seconds a body has to arrive nor the
+server's read timeout applies, so
 the handler decides how much it accepts and stops reading when it has
-enough.
+enough. A handler that answers before the client has sent everything ends
+the body there: what is left has a second to arrive, and the connection is
+closed when it takes longer.
 
 The handler may answer while it reads. Together with `Response::stream()`
 that is a conversation over one request, on HTTP/1 as well as HTTP/2:

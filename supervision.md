@@ -7,6 +7,27 @@ a fresh thread in its place; requests still waiting for that thread are served
 by the new one. A thread that keeps dying right after it starts stops the
 server instead of restarting forever.
 
+A request that does not fit in what the thread has left of `memory_limit`
+when it arrives (a large body, say) is no fatal error: that request alone
+gets a 500, and the thread goes on. A fatal error is what PHP code runs
+into afterwards.
+
+PHP 8.6 has a second limit, the hard one (`memory_hard_limit_percent`, twice
+`memory_limit` by default): past `memory_limit` the request gets its fatal
+error at PHP's next safe point, and an allocation that would pass the hard
+limit before that ends PHP's process at once, which under PHP-FPM is the
+process of one request. Under Cairo it is the same fatal error as above:
+it ends the thread that made the allocation, and the server serves on. PHP
+prints its own line to the server's output first, with the sizes:
+
+```
+Hard memory limit of 268435456 bytes exhausted (tried to allocate 1073741824 bytes) in /app/src/Report.php on line 41
+level=ERROR msg="PHP Fatal error:  Hard memory limit exhausted (PHP's own line before this one has the sizes): the PHP request ends, not the server in /app/src/Report.php on line 41"
+```
+
+A script run with `cairo php` ends there with status 137, as under PHP's own
+command line.
+
 To keep slow leaks in check, a request thread can be replaced on purpose:
 
 ```php
@@ -20,6 +41,18 @@ waits for that boot. Then new requests go to the new thread, and the old one
 finishes the requests it holds before it exits. No request fails. For the
 length of the boot the old thread serves past `maxRequests()`, and both
 threads hold their memory.
+
+An old thread lives for as long as its longest request: a WebSocket, or a
+stream that its client reads slowly, keeps it, with the memory the app had
+on it. So only as many replaced threads as the server has request threads
+(`--threads`) may still hold requests at a time. A thread that reaches its
+limit while that many are still finishing is not replaced yet: it serves
+on, the log says `php thread not recycled yet`, and it is replaced when one
+of them has ended. No request is cut short for it. If you see that line
+often, your longest requests outlive your limits: raise `maxRequests()`, or
+give long requests a deadline ([`Middleware::timeout()`](middleware.md)).
+A [reload](reload.md) is not counted: it replaces every thread at once, on
+purpose.
 
 The replacement reads the code that is on disk now. When that does not start
 (a parse error, an exception in `server.php`, or other servers and routes

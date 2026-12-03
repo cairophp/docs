@@ -57,7 +57,7 @@ has one hub.
 | `subscriptions()` | The subscription API and its events: who subscribes to what |
 | `compatibility(8)` | Also takes clients and tokens from before Mercure 1.0. See [Clients from before 1.0](#clients-from-before-10) |
 | `timeouts(heartbeat: 40, write: 600, dispatch: 5)` | Seconds: a comment to a quiet subscriber, how long a subscription lasts before the client connects again, and how long an update may take to reach a subscriber before it is dropped |
-| `limits(total:, perToken:, perClient:)` | How many subscriptions may be open at once. 0 is no limit |
+| `limits(total: 10000, perToken: 0, perClient: 0)` | How many subscriptions may be open at once: in all, with one token, and from one address. A hub takes 10,000 in all unless you say otherwise, and a subscriber past a limit gets 429. 0 is no limit. Behind a proxy every client has the proxy's address, so `perClient` counts them as one there |
 | `cookie($name)` | The name of the token cookie. The default, `__Secure-mercure_access_token`, travels over HTTPS only |
 | `debugger()` | The hub's debugging page at `/.well-known/mercure/debug/`. Not for production |
 

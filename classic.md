@@ -29,14 +29,18 @@ do in front of PHP-FPM:
 | `/wp-login.php` | the script `wp-login.php` |
 | `/index.php/some/path` | `index.php`, with `PATH_INFO` = `/some/path` |
 | `/wp-admin/` | `wp-admin/index.php` |
-| `/wp-admin` | a 301 to `/wp-admin/` |
+| `/wp-admin` | a 301 to `/wp-admin/`, on the same host whatever the path spelled before it |
 | `/wp-content/themes/x/style.css` | the file, served by Go (as `publicDir()`) |
 | `/2026/11/hello-world/`, any other path | the front controller `index.php` (WordPress' pretty links) |
 | `/.env`, `/.git/config`, any hidden path | the front controller: hidden files are never served |
+| `/wp-config.php.bak`, `/old.php5`, `/lib.inc` | the front controller: what holds PHP code is never served as a file (the [rule](frameworks.md) of `publicDir()`) |
 
 Without an `index.php` at the root, a path that names no script and no file
 is a 404. A PHP file is never sent as a file, and every lookup stays inside
-the directory, symlinks included.
+the directory, symlinks included. `$_SERVER['REQUEST_URI']` is the path as
+the client wrote it, and `SCRIPT_NAME`, `PATH_INFO` and `PHP_SELF` are
+decoded, as under PHP-FPM; a path with a control character in it (`%00`,
+`%0A`) is answered with 400.
 
 ## Every request is PHP's own
 
@@ -67,8 +71,7 @@ cookies into `_` (`a.b` is `$_COOKIE['a_b']`), and an output of more than
 on its thread, as a PHP-FPM worker does.
 
 An app that declares other routes beside `scripts()` runs server.php again
-before each request, and its scripts see what server.php set; their cookies
-keep their names as sent.
+before each request, and its scripts see what server.php set.
 
 ## Serving with no declaration
 
@@ -150,7 +153,9 @@ they would hold a PHP-FPM worker. The request's deadline
 that waits on a socket (PDO MySQL, streams) or in `sleep()`, which then throws
 `Cairo\Context\DeadlineExceeded`, so a stuck query does not keep its thread
 from the requests behind it. A wait inside curl or PDO PostgreSQL in the
-script itself is not cut short. Cairo's concurrency API still works there: `Cairo\async()` runs a
+script itself is not cut short. All of this holds in a fiber that the
+script or one of its libraries makes itself (`new Fiber`), and after a
+`Context::run()` on the script's own stack. Cairo's concurrency API still works there: `Cairo\async()` runs a
 function in a fiber of the request, whose waits overlap, and `await()`,
 channels, `select()`, `offload()` and `Cairo\sleep()` let those fibers run
 while the script waits ([Concurrency API](concurrency.md)).

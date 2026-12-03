@@ -17,6 +17,19 @@ stops; other fibers on the thread carry on. The same applies to its
 long call into C (one huge `preg_match()` or `sort()`) runs to its end
 before the check.
 
+The deadline holds whoever is still waiting for the answer. A client that
+leaves ends the request at once for everything that waits (those calls throw
+`Context\Canceled`), and code that never waits is stopped at the deadline
+as before.
+
+A fiber that the app or a library makes itself (`new Fiber`) belongs to the
+request whose code resumed it, as a function that code called would. It is
+stopped at that request's deadline in the same two steps, and the unwind
+goes on through the code that resumed it. Such a fiber is not one that
+Cairo's scheduler runs, so PHP's own waits in it (`sleep()`, a read from a
+stream, a query of PDO MySQL) wait with the thread, as they do under PHP.
+They end at the deadline too, with `Context\DeadlineExceeded`.
+
 A part of a request can get its own, shorter budget, as with Go's
 `context.WithTimeout`:
 
@@ -41,5 +54,34 @@ never waits. `$ctx->done()` is a channel that closes when the context ends,
 for `select()`. `$ctx->value('request_id')` reads values that Go middleware
 attached to the request. Values your own code stores use `Context::set()` and
 `Context::get()`.
+
+## Cleanup after the context has ended
+
+Once a request was canceled or has passed its deadline, every call that
+waits under its context throws at once. That is what ends the request
+quickly, and it also refuses the cleanup a `catch` or a `finally` wants to
+do on the way out: giving back a lock on another server, telling a peer
+goodbye. `withoutCancel($seconds)` returns a child context that does not
+end when the request does, as Go's `context.WithoutCancel()` does, with the
+time the cleanup may take:
+
+```php
+try {
+    $lock = $locks->take('report');
+    build($report);
+} finally {
+    // Still reaches the lock server after a deadline or a client that left.
+    $ctx->withoutCancel(2)->run(fn () => $lock->release());
+}
+```
+
+It ends `$seconds` from now and keeps the values of the context it came
+from. Those seconds are all that bounds the code under it: the deadline of
+the request stops nothing there, a loop included, so the time must be
+finite (`INF` throws a `ValueError`) and should be as short as the cleanup
+needs. It is for a short step on the way out, not a way around the
+deadline: the rest of the request's code is stopped as described above.
+`PDO::rollBack()` needs none: Cairo runs it this way by itself (see
+[A PDO transaction ends with its request](runtime-hooks.md#a-pdo-transaction-ends-with-its-request)).
 
 <!-- illustration: context -->

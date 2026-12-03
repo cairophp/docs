@@ -102,8 +102,9 @@ containers.
 Fiber mode is for apps whose code is fiber-safe: no request state in static
 properties. It is not for apps with sessions. Symfony's sessions are PHP's
 own (`session_start()`), which a whole thread shares, so two requests of one
-thread would share one session. Keep apps with sessions, such as one with a
-login form, in isolated mode.
+thread would share one session, so `session_start()` throws there. Keep apps
+with sessions, such as one with a login form, in isolated mode, where each
+request has [its own](isolated-mode.md#what-ends-with-a-request).
 
 `--watch` and the [reload signal](reload.md) work with the front controller:
 the app's directory is the one above `public/`.
@@ -128,15 +129,17 @@ $http->fallback($kernel);                // everything else
 ```
 
 Go serves the files; no PHP runs for them. Only GET and HEAD requests for
-regular files are served. PHP files (`index.php`) and hidden files and
-directories (`.env`, `.git/`) are never served as files: those paths go to the
-app. The one hidden directory served is a top-level `.well-known`
+regular files are served. PHP code and hidden files and directories (`.env`,
+`.git/`) are never served as files: those paths go to the app. PHP code is
+any file whose name ends in `.php`, `.phtml`, `.pht`, `.phar` or `.inc`, or
+has `.php` with more behind it (`config.php.bak`, `index.php~`, `page.php5`:
+what an editor or a deploy leaves of a script). The one hidden directory served is a top-level `.well-known`
 (`security.txt`, ACME challenges, app links). Paths cannot leave `$dir`, and
 symlinks that point outside it are not followed.
 
 `$http->static($prefix, $dir)` serves the files under `$dir` at `$prefix` by
 the same rules, and answers 404 for every other path under `$prefix`: no PHP
-file, no hidden file, nothing outside `$dir`, and no directory listing. A
+code, no hidden file, nothing outside `$dir`, and no directory listing. A
 directory is served by its `index.html` when it has one.
 
 ```php

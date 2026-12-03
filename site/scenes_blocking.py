@@ -236,7 +236,7 @@ CHILD = Scene(
 
 LOCK = Scene(
     id="nonblocking-lock",
-    title="A file lock: nothing to watch, so Go waits for it",
+    title="A file lock: nothing to watch, so the fiber asks again",
     code=[("server.php", "php", """$http->post('/report', function () {
     $f = fopen('/data/report.lock', 'c');
     flock($f, LOCK_EX);     // a cron job holds it
@@ -247,24 +247,24 @@ LOCK = Scene(
 """)],
     lanes=[Lane("t1", "PHP thread 1", "php"),
            Lane("park", "Parked on thread 1", "wait"),
-           Lane("go", "Go · a goroutine makes the call", "go")],
-    tokens=[Tok("A", "req A", 0), Tok("B", "req B", 1), Tok("L", "flock()", 6, True)],
+           Lane("file", "report.lock", "queue", "whoever holds the lock")],
+    tokens=[Tok("A", "req A", 0), Tok("B", "req B", 1), Tok("C", "cron job", 6, True)],
     marks=[Mark("free", "a free lock is taken at once", "t1", 2.8, "nile"),
            Mark("nofd", "no socket: an epoll cannot watch a lock", "park", 2.5, "gold"),
-           Mark("kernel", "sleeps in the kernel, off the PHP thread", "go", 2.9, "muted"),
+           Mark("again", "asks again after 1, 2, 4, 8, then every 16 ms", "park", 2.9, "muted"),
            Mark("got", "request A holds the lock", "t1", 2.2, "nile")],
     steps=[
         Step("`flock()` first asks for the lock without waiting. A lock that is free is taken at once, with no detour.",
              lines=["LOCK_EX"], clock="0 s", at={"A": ("t1", 0)}, show=("free",)),
-        Step("Here a cron job holds it. A lock is not a socket: the kernel has no way to tell an epoll that it has become free.",
-             lines=["LOCK_EX"], show=("nofd",)),
-        Step("So Cairo gives the call to Go. A goroutine waits in `flock()` on a copy of the file handle, and the fiber parks.",
-             lines=["LOCK_EX"], at={"A": ("park", 0), "L": ("go", 0, "wait")}, show=("kernel",)),
+        Step("Here a cron job holds it. A lock is not a socket: the kernel has no way to tell an epoll that it has become free, and no way to end a wait for it.",
+             lines=["LOCK_EX"], at={"C": ("file", 0, "wait")}, show=("nofd",)),
+        Step("So nothing waits in the kernel. The fiber parks for a moment and asks again, a little later each time.",
+             lines=["LOCK_EX"], at={"A": ("park", 0)}, show=("again",)),
         Step("The thread runs other requests in the meantime.",
              clock="1 s", at={"B": ("t1", 0)}),
-        Step("The cron job is done. The goroutine gets the lock and wakes the fiber, which now holds it and writes.",
-             lines=["writeReport"], clock="3 s", at={"B": ("t1", 4, "done"), "L": ("-",), "A": ("t1", 0)}, show=("got",)),
-        Step("`fsync()` and `fdatasync()` go the same way. A record lock of `fcntl()` belongs to the whole process and cannot be handed over, so for that one the fiber asks again every few milliseconds.",
+        Step("The cron job is done. The fiber's next try gets the lock, 16 ms later at most, and it writes.",
+             lines=["writeReport"], clock="3 s", at={"B": ("t1", 4, "done"), "C": ("-",), "A": ("t1", 0)}, show=("got",)),
+        Step("A record lock of `fcntl()` and a System V semaphore wait the same way, and a request that gives up at its deadline leaves nothing behind. `fsync()` and `fdatasync()` have nothing to ask again: Go makes those calls while the fiber waits.",
              lines=["return Response::text"], at={"A": ("t1", 3, "done")}),
     ],
 )
@@ -299,7 +299,7 @@ DEADLINE = Scene(
              lines=["catch (DeadlineExceeded)", "'later', 503"], at={"A": ("t1", 0)}, show=("throw",)),
         Step("Cairo also shuts the library's socket down. The server is still working on the old question, and its late answer would otherwise be read as the answer to the next call.",
              clock="0.8 s", at={"A": ("t1", 3, "done"), "R": ("srv", 1, "fail")}, show=("shut",)),
-        Step("So the connection's next call fails cleanly instead of returning someone else's data. A socket that your own PHP code reads (ext-sockets, a stream) is left open: you know what you asked.",
+        Step("So the connection's next call fails cleanly instead of returning someone else's data. The same holds for a stream, a database connection and a socket of ext-sockets: open a new one for what follows.",
              at={"R": ("-",)}),
     ],
 )
