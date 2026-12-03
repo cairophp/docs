@@ -161,12 +161,21 @@ final class Apps
   world too (register them before the first `World` is made). A static
   variable of a function (`static $x` in its body) and a global variable
   are not static properties: every world on the thread shares them.
-- What a class did to the thread and remembers in a static is the thread's,
-  not a world's: a stream wrapper it registered, an autoloader, an error
-  handler. A world that starts with that static as declared does it again,
-  and a second `stream_wrapper_register()` of the same protocol is a
-  warning. Do it once before the first `World` is made, so that every world
-  starts knowing it was done.
+- What code does to the thread is the thread's, not a world's: a file it
+  included, a function, a class or a constant it declared, a stream wrapper
+  it registered. Code that remembers in a static that it did so finds that
+  static as declared in the next world, and does it again. On a thread with
+  worlds three of these are then a success and nothing more, as long as the
+  name stands for the same class as before: `stream_wrapper_register()`,
+  `stream_filter_register()` and `class_alias()`. The others are not, and
+  PHP has no place where Cairo could make them so: a constant declared again
+  (`define()`, `const`) is a warning, `require` of a file that declares a
+  function is a fatal error, and `require_once` of a file that returns data
+  returns `true` the second time. Code that guards them by asking PHP
+  (`defined()`, `function_exists()`, `require_once` for declarations) runs
+  in any world; code that guards them with a static property does not. A
+  framework's runtime should try a second app before it serves in worlds:
+  the Laravel driver does (`php artisan cairo:check`).
 - An object that PHP's cycle collector frees later has its destructor run
   in whichever world runs then.
 - It needs PHP 8.2, and works in every mode: where a thread runs one
