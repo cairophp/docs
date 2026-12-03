@@ -45,7 +45,7 @@
     <div class="wrap">
       <p class="eyebrow">Start here</p>
       <h2>What are you bringing?</h2>
-      <p class="sub">Each path is a guide that starts from an empty folder, and every command in it was run on {{RELEASE}}.</p>
+      <p class="sub">Each path is a guide that starts from an empty folder, and every command in it was run on Cairo 0.11.</p>
       <div class="path-grid">
         <a class="path" href="docs.html#first-app"><span class="tag">New API</span><b>A JSON API in ten minutes</b><span>Routes, validation, a deadline, and fifty requests on one thread.</span><code>cairo serve server.php</code></a>
         <a class="path" href="docs.html#laravel"><span class="tag">Laravel</span><b>Your app through Octane</b><span>Isolated or fiber mode, <code>Octane::concurrently()</code> that really overlaps.</span><code>cairo php artisan octane:start --server=cairo</code></a>
@@ -169,8 +169,8 @@
     <div class="wrap prod-grid">
       <div>
         <p class="eyebrow">Production</p>
-        <h2>{{RELEASE}} is a security release.</h2>
-        <p>Requests reach PHP by PHP's own rules and within <code>php.ini</code>'s limits, nothing a request leaves on its thread reaches the next, and every write to a client has a bound in time. A few behaviours changed on the way: <a href="docs.html#upgrading">Upgrading to 0.11</a> lists them with what to do.</p>
+        <h2>{{RELEASE}} keeps requests apart, down to the transaction.</h2>
+        <p>Requests reach PHP by PHP's own rules and within <code>php.ini</code>'s limits, nothing a request leaves on its thread reaches the next, and a PDO transaction now ends with the request that began it. A few behaviours changed on the way: <a href="docs.html#upgrading">Upgrading to 0.12</a> lists them with what to do.</p>
       </div>
       <ul class="prod-list">
         <li><a href="docs.html#production"><b>Ship it</b><span>Docker, automatic HTTPS, limits, deploys that drop nothing</span></a></li>

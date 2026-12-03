@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.11.0, with the first
+Every class and function of Cairo's PHP API in v0.12.0, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.11.0 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.12.0 > api.md`.
 
 ## Cairo
 
@@ -94,6 +94,8 @@ Functions:
   Like withTimeout(), with an absolute time.
 - `withCancel(): self`  
   A child context that ends when cancel() is called on it, or when this one ends.
+- `withoutCancel(float $seconds): self`  
+  A child context that does not end when this one does, for the cleanup that must still reach a server after a request was canceled or passed its deadline: giving back a lock, telling a peer goodbye. It ends $seconds from now, and keeps this one's values. Go's context.WithoutCancel(), with the time the cleanup may take: `$ctx->withoutCancel(2)->run(fn () => $lock->release())`.
 - `cancel(): void`  
   End this context (and the ones derived from it): Cairo calls running under it throw Context\Canceled, and its done() channel closes. Only contexts made with withTimeout(), withDeadline() or withCancel() can be canceled.
 - `run(callable $fn): mixed`  
@@ -200,6 +202,18 @@ Functions:
 
 - `static register(string $class, string ...$properties): void`  
   Give each of $class's static $properties one value per request.
+
+### Cairo\World
+
+`class World`: Its own values for the static properties of the app's classes, for code that was written for one app per process. A framework's booted app keeps state in statics: its container, its facades, what its packages remember. A thread that runs several booted apps side by side, one for each request in flight, gives each app a world, and runs each request in the world of its app.
+
+- `__construct()`
+- `static keep(array $objects): int`  
+  One booted app for all the requests of a thread. From now on each world has its own values for the declared properties of $objects too, and starts with what they hold now, as it starts with what the statics held when the first World was made. A thread boots its app once, outside every world, keeps the app's objects, and runs each request in a world on that one app.
+- `__destruct()`
+- `run(callable $fn): mixed`  
+  Run $fn in this world and return what it returns. The code that called run() is back in its own world afterwards.
+- `__serialize(): array`
 
 ## Global functions
 
@@ -356,6 +370,8 @@ Functions:
   Serve the PHP scripts under $dir as a web server in front of PHP-FPM does, for apps that are a set of scripts (WordPress): /a/b.php runs b.php, /x.php/more runs x.php with PATH_INFO /more, a directory runs its index.php, and a path that names nothing runs $front, the front controller ($dir/index.php by default). The other files under $dir are served by Go, as publicDir() serves them; the source of a script never is, nor hidden files. Needs App::concurrency('classic'): each request has a PHP request of its own. The script sees the superglobals, php://input, echo and header() as under PHP-FPM.
 - `sendfile(string $dir, string $prefix = ''): static`  
   Let an answer name a file under $dir, which Go then sends in its place: Response::file(), or the header X-Sendfile with the file's path, as code written for Apache sets it. Symfony's and Laravel's file responses do after BinaryFileResponse::trustXSendfileTypeHeader(). With $prefix, the header X-Accel-Redirect and a URL path under it name the file too, as code written for nginx has it. Go sends the file with ranges and If-Modified-Since while the PHP thread goes on; a path cannot leave $dir, symlinks included.
+- `compress(array $encodings = [], int $minBytes = 1024, array $types = [], array $levels = []): static`  
+  Compress the answers for the clients that accept it (Accept-Encoding). Go does it, for everything this server answers: the routes, the files of static(), publicDir() and sendfile(), and a stream piece by piece, each flush() ending one.
 - `maxBodies(int $bytes): static`  
   How many bytes of request bodies the server holds at once for PHP, in memory and as uploaded files: 256 MiB unless this says otherwise. A request that would pass it is answered 503 with Retry-After, so what clients send in parallel cannot grow the process or fill the disk without bound. One request's body is limited by php.ini's post_max_size, and a form by upload_max_filesize, max_file_uploads, max_input_vars, max_multipart_body_parts and file_uploads, as under PHP-FPM; its files are kept under upload_tmp_dir, in a directory that only the server can read.
 - `use(\Cairo\Middleware $middleware): static`  
