@@ -76,10 +76,12 @@ try {
 ```
 
 It ends `$seconds` from now and keeps the values of the context it came
-from. It is for a short step on the way out, not a way around the deadline:
-code that runs past its request's deadline is still stopped as described
-above, so keep the cleanup to one call. `PDO::rollBack()` needs none: Cairo
-runs it this way by itself (see
+from. Those seconds are all that bounds the code under it: the deadline of
+the request stops nothing there, a loop included, so the time must be
+finite (`INF` throws a `ValueError`) and should be as short as the cleanup
+needs. It is for a short step on the way out, not a way around the
+deadline: the rest of the request's code is stopped as described above.
+`PDO::rollBack()` needs none: Cairo runs it this way by itself (see
 [A PDO transaction ends with its request](runtime-hooks.md#a-pdo-transaction-ends-with-its-request)).
 
 <!-- illustration: context -->

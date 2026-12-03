@@ -71,7 +71,24 @@ So Cairo ends a transaction with the request that began it:
   under PHP-FPM.
 
 This holds for every PDO driver, and for the tasks of a request (`async()`)
-as for the request itself. What it does not cover:
+as for the request itself. Where no request is what ends the code, what
+does end it ends its transactions:
+
+- An [`offload()`](concurrency.md) job runs on a thread that runs the jobs of
+  every request. A transaction that a job left open on a connection its
+  thread keeps is rolled back when the job ends (`an offload job ended
+  with a PDO transaction open: rolled back`).
+- A task that outlives its request, which one under
+  [`withoutCancel()`](context.md#cleanup-after-the-context-has-ended) does,
+  has its transactions for itself: the end of the request leaves them
+  alone, and one that the task left open is rolled back when the task
+  ends.
+
+A connection that is back in its [`Cairo\Pool`](pools.md) is no longer its
+last request's: the end of that request does not touch a transaction that
+the next one began on it.
+
+What it does not cover:
 
 - A transaction begun with SQL (`$pdo->exec('BEGIN')`) is not seen. Use
   `beginTransaction()`.
