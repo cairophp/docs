@@ -190,6 +190,74 @@ world it ran before moves nothing, and a server that makes no `World` pays
 nothing: `sleep(0)` and `async()` cost the same as before on it.
 `examples/worlds` has a framework in miniature with its pool of booted apps.
 
+### One booted app for all the requests of a thread
+
+A booted app for each request in flight costs the app's memory for each of
+them: 64 requests waiting on a database on one thread are 64 booted apps.
+`World::keep()` has the worlds share ONE app. The thread boots its app once,
+outside every world, and keeps the app's objects: from then on a world has
+its own values for their declared properties as well as for the statics.
+
+```php
+use Cairo\World;
+
+$kernel = bootTheFramework();            // once, outside every world
+World::keep(objectsOf($kernel));         // every object the app leads to
+
+/** The thread's worlds. A request in flight has one to itself. */
+final class Worlds
+{
+    /** @var list<World> */
+    private array $idle = [];
+
+    public function handle(Kernel $kernel, Request $req): Response
+    {
+        $world = array_pop($this->idle) ?? new World();
+        try {
+            return $world->run(fn () => $kernel->handle($req));
+        } finally {
+            $this->idle[] = $world;
+        }
+    }
+}
+```
+
+- A world starts with every kept object as it was when it was kept, and
+  with every static as above. What a request sets in the app's objects (the
+  user it signed in, the route it matched, the locale it chose) is in its
+  world only, and the requests beside it find the app as it was booted, or
+  as the last request of their world left it. A new `World` for each
+  request starts each one from the booted app; a world that is used again
+  is what a worker process is between its requests.
+- Hand `keep()` every object that the app leads to, through properties,
+  arrays and statics, as `reach()` in the example below collects them. An
+  object that is left out is one object for all requests, with what the
+  last of them set.
+- What is no declared property stays one for the thread, in every world: a
+  dynamic property, what PHP's own collections hold (`ArrayObject`,
+  `SplObjectStorage`, a `WeakMap`), a static variable of a function, a
+  global. Keep what must be the thread's there, or in an object that is not
+  kept: a connection pool, a cache, the list of idle worlds itself.
+- An object that a request makes is that request's, as ever. A kept object
+  can point to it: the property that does is the world's.
+- Objects of PHP's own classes, enum cases and lazy objects are left as
+  they are. A class of the app that extends one of PHP's has its declared
+  properties in the world and what PHP holds for it (the entries of an
+  `ArrayObject`) shared.
+- A kept object lives as long as its thread, and is not kept twice. Objects
+  that the thread makes later, outside every world, can be kept then: the
+  worlds that have run already start with what those hold.
+- `keep()` is for the code outside every world, which booted the app:
+  inside a world it throws an `Error`. It returns how many values a world
+  has now, statics and properties together.
+
+A switch between two worlds moves every one of those values, the kept
+properties at the same cost as the statics: entering a world and leaving it
+again took 1.1 µs with 300 values, 3.5 µs with 1,000 and 10 µs with 3,000
+(PHP 8.6, two moves each). A Laravel app with 46 packages has about 3,100.
+`examples/worlds/shared.php` has an app in miniature that is booted once and
+served in a world for each request in flight.
+
 ## Laravel
 
 [cairophp/octane](https://github.com/cairophp/octane) runs Laravel Octane in
