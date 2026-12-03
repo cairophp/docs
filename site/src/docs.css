@@ -1,8 +1,8 @@
-/* Docs: flat. A top bar with the two tabs (Guides, Reference), the tab's pages on the left, the page, and "on this page" on the right. Light and dark. No shadows, no gradients: lines and one accent. */
+/* Docs: flat. A top bar with the two tabs (Guides, Reference), the tab's pages on the left, the page, and "on this page" on the right. Light and dark. No shadows, no gradients: lines and one accent, the sand of the logo. */
 :root {
   --bg: #FFFFFF; --bg2: #F6F6F3; --card: #FFFFFF; --line: #E6E5E0; --line2: #D3D2CB;
   --ink: #17171C; --muted: #55555F; --dim: #8A8A93;
-  --accent: #0B7A6F; --accent-bg: #E5F3F1; --gold: #C77A0A; --tip-bg: #F2F8F7;
+  --sand: #EBA94A; --accent: #A3620A; --accent-bg: #FBF1E1; --gold: #C77A0A; --tip-bg: #FCF6EC;
   --mark: rgba(199, 122, 10, 0.25); --inline-bg: #F1F0EC; --inline-ink: #2A2A33;
   --code-bg: #F7F7F4; --code-line: #E6E5E0; --code-ink: #1E1E26; --code-muted: #8A8A93; --code-kw: #A2470A; --code-str: #0B7A6F; --code-fn: #3F48B8; --code-var: #9B2C5A;
   --sans: "Geist", "Segoe UI", system-ui, sans-serif;
@@ -12,14 +12,14 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #111114; --bg2: #18181C; --card: #18181C; --line: #26262C; --line2: #34343C;
   --ink: #ECECEF; --muted: #A5A5AF; --dim: #74747E;
-  --accent: #4FD1C1; --accent-bg: rgba(79, 209, 193, 0.1); --gold: #F2B451; --tip-bg: rgba(79, 209, 193, 0.06);
+  --sand: #EBA94A; --accent: #F2B451; --accent-bg: rgba(242, 180, 81, 0.1); --gold: #F2B451; --tip-bg: rgba(242, 180, 81, 0.06);
   --mark: rgba(242, 180, 81, 0.3); --inline-bg: #222228; --inline-ink: #E4E4EA;
   --code-bg: #18181C; --code-line: #26262C; --code-ink: #E4E4EA; --code-muted: #74747E; --code-kw: #F2B451; --code-str: #6FDCCD; --code-fn: #A9B4FF; --code-var: #F59AB8;
   color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #111114; --bg2: #18181C; --card: #18181C; --line: #26262C; --line2: #34343C;
   --ink: #ECECEF; --muted: #A5A5AF; --dim: #74747E;
-  --accent: #4FD1C1; --accent-bg: rgba(79, 209, 193, 0.1); --gold: #F2B451; --tip-bg: rgba(79, 209, 193, 0.06);
+  --sand: #EBA94A; --accent: #F2B451; --accent-bg: rgba(242, 180, 81, 0.1); --gold: #F2B451; --tip-bg: rgba(242, 180, 81, 0.06);
   --mark: rgba(242, 180, 81, 0.3); --inline-bg: #222228; --inline-ink: #E4E4EA;
   --code-bg: #18181C; --code-line: #26262C; --code-ink: #E4E4EA; --code-muted: #74747E; --code-kw: #F2B451; --code-str: #6FDCCD; --code-fn: #A9B4FF; --code-var: #F59AB8;
   color-scheme: dark }
@@ -43,7 +43,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .tabs { display: flex; align-self: stretch; gap: 0.2rem; }
 .tab { display: flex; align-items: center; padding: 0 0.8rem; color: var(--muted); font-weight: 500; font-size: 0.94rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tab:hover { color: var(--ink); text-decoration: none; }
-.tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--sand); }
 .search-btn { display: flex; align-items: center; gap: 0.55rem; margin-left: auto; width: 15rem; font: 0.88rem var(--sans); color: var(--dim); background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; cursor: pointer; }
 .search-btn:hover { border-color: var(--line2); color: var(--muted); }
 .search-btn svg { width: 15px; height: 15px; }
@@ -74,7 +74,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .toc a { display: block; padding: 0.2rem 0 0.2rem 0.85rem; margin-left: -1px; border-left: 1px solid transparent; color: var(--muted); line-height: 1.4; }
 .toc a.l3 { padding-left: 1.6rem; }
 .toc a:hover { color: var(--ink); text-decoration: none; }
-.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc a.on { color: var(--accent); border-left-color: var(--sand); }
 .toc .edit { display: inline-flex; gap: 0.4rem; align-items: center; margin-top: 1.3rem; color: var(--muted); font-size: 0.8rem; }
 .toc .edit svg { width: 13px; height: 13px; }
 
@@ -105,7 +105,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .page th, .page td { padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .page thead th { background: var(--bg2); font-weight: 600; font-size: 0.8rem; }
 .page tbody tr:last-child td { border-bottom: 0; }
-.page blockquote { margin: 1.2rem 0; padding: 0.8rem 1rem; border-left: 3px solid var(--accent); background: var(--tip-bg); border-radius: 0 8px 8px 0; }
+.page blockquote { margin: 1.2rem 0; padding: 0.8rem 1rem; border-left: 3px solid var(--sand); background: var(--tip-bg); border-radius: 0 8px 8px 0; }
 .page blockquote p:last-child { margin: 0; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 3.5rem; }
 .pager a { display: flex; flex-direction: column; gap: 0.1rem; border: 1px solid var(--line); border-radius: 8px; padding: 0.85rem 1rem; color: var(--ink); font-weight: 550; }
