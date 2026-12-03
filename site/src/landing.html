@@ -7,6 +7,7 @@
       <a href="#benchmarks">Benchmarks</a>
     </nav>
     <a class="gh" href="https://github.com/cairophp/cairo" aria-label="Cairo on GitHub">{{ICON_GITHUB}}<span>GitHub</span></a>
+    <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch light and dark">{{ICON_THEME}}</button>
   </div>
 </header>
 
@@ -206,3 +207,15 @@
     </nav>
   </div>
 </footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  try { var t = localStorage.getItem('cairo-theme'); if (t) root.setAttribute('data-theme', t); } catch (e) {}
+  document.getElementById('theme-btn').addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('cairo-theme', next); } catch (e) {}
+  });
+})();
+</script>

@@ -357,7 +357,7 @@ def build_landing() -> str:
     parts = {
         "LOGO": lg, "CARDS": art.cards_html(), "RELEASE": RELEASE,
         "HERO_BG": " ".join(re.sub(r"<!--.*?-->", "", (SRC / "hero-bg.svg").read_text(), flags=re.S).split()),
-        "ICON_GITHUB": art.icon("github"), "ICON_ARROW": art.icon("arrow"),
+        "ICON_GITHUB": art.icon("github"), "ICON_ARROW": art.icon("arrow"), "ICON_THEME": art.icon("theme"),
         "INSTALL_BIN": panel(INSTALL_BIN, "sh"), "CODE_HERO": panel(CODE_HERO, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),

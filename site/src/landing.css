@@ -1,4 +1,4 @@
-/* Landing: flat and light. White paper, thin lines, the sand of the logo as the brand colour (deep sand for text, sand for fills); type does the work (Geist), code shows what Cairo is. No shadows, no gradients. */
+/* Landing: flat, light or dark (the visitor's system, or the switch the docs share). White paper, thin lines, the sand of the logo as the brand colour (deep sand for text, sand for fills); type does the work (Geist), code shows what Cairo is. No shadows, no gradients. */
 :root {
   --bg: #FFFFFF; --bg2: #F6F6F3; --line: #E6E5E0; --line2: #D3D2CB;
   --ink: #17171C; --muted: #55555F; --dim: #8A8A93;
@@ -9,6 +9,20 @@
   --mono: "Geist Mono", ui-monospace, Menlo, monospace;
   color-scheme: light;
 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111114; --bg2: #18181C; --line: #26262C; --line2: #34343C;
+  --ink: #ECECEF; --muted: #A5A5AF; --dim: #74747E;
+  --sand: #EBA94A; --accent: #F2B451; --accent-bg: rgba(242, 180, 81, 0.1); --gold: #F2B451; --gold-bg: rgba(242, 180, 81, 0.1);
+  --code-bg: #18181C; --code-ink: #E4E4EA; --code-muted: #74747E; --code-kw: #F2B451; --code-str: #6FDCCD; --code-fn: #A9B4FF; --code-var: #F59AB8;
+  --term-bg: #0A0A0C; --term-ink: #E4E4EA;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111114; --bg2: #18181C; --line: #26262C; --line2: #34343C;
+  --ink: #ECECEF; --muted: #A5A5AF; --dim: #74747E;
+  --sand: #EBA94A; --accent: #F2B451; --accent-bg: rgba(242, 180, 81, 0.1); --gold: #F2B451; --gold-bg: rgba(242, 180, 81, 0.1);
+  --code-bg: #18181C; --code-ink: #E4E4EA; --code-muted: #74747E; --code-kw: #F2B451; --code-str: #6FDCCD; --code-fn: #A9B4FF; --code-var: #F59AB8;
+  --term-bg: #0A0A0C; --term-ink: #E4E4EA;
+  color-scheme: dark }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
@@ -38,13 +52,16 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .gh { margin-left: auto; display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink); border: 1px solid var(--line2); font-size: 0.9rem; font-weight: 500; padding: 0.4rem 0.85rem; border-radius: 8px; }
 .gh:hover { text-decoration: none; border-color: var(--ink); }
 .gh svg { width: 17px; height: 17px; }
+.icon-btn { display: grid; place-items: center; width: 36px; height: 36px; margin-left: -1.2rem; border-radius: 8px; border: 1px solid var(--line2); background: var(--bg); color: var(--muted); cursor: pointer; }
+.icon-btn:hover { color: var(--ink); border-color: var(--ink); }
+.icon-btn svg { width: 17px; height: 17px; }
 
 /* buttons */
 .cta { display: flex; flex-wrap: wrap; gap: 0.7rem; }
 .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.2rem; border-radius: 8px; font-weight: 550; font-size: 0.98rem; border: 1px solid transparent; }
 .btn:hover { text-decoration: none; }
 .btn svg { width: 17px; height: 17px; }
-.btn-main { background: var(--ink); color: #fff; }
+.btn-main { background: var(--ink); color: var(--bg); }
 .btn-main:hover { background: var(--accent); }
 .btn-line { color: var(--ink); border-color: var(--line2); background: var(--bg); }
 .btn-line:hover { border-color: var(--ink); }
@@ -63,6 +80,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 @keyframes drift { from { transform: translateX(-60px); } to { transform: translateX(60px); } }
 @keyframes breathe { from { transform: scale(0.97); opacity: 0.85; } to { transform: scale(1.03); opacity: 1; } }
 @media (max-width: 900px) { .hero-bg { bottom: auto; height: 560px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero-bg { opacity: 0.22; } }
+:root[data-theme="dark"] .hero-bg { opacity: 0.22; }
 @media (prefers-reduced-motion: reduce) { .hero-bg * { animation: none !important; } }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3rem; align-items: center; }
 .pill { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0.25rem 0.8rem 0.25rem 0.3rem; margin-bottom: 1.4rem; }
