@@ -83,8 +83,8 @@ share:
 
 | Level with no line of yours | Extensions |
 |---|---|
-| [A gate for each connection](#a-gate-for-each-connection) | sockets, ftp, ldap, gearman, pecl_http, and PDO's dblib, odbc, sqlsrv and firebird drivers |
-| [Taking turns](#taking-turns) | memcached, mongodb, ssh2, sqlsrv, odbc, amqp, imap, oci8, PDO's oci driver, snmp, grpc, smbclient, gnupg |
+| [A gate for each connection](#a-gate-for-each-connection) | sockets, ftp, ldap, gearman, pecl_http, memcached, mongodb, ssh2, sqlsrv, odbc, amqp, and PDO's dblib, odbc, sqlsrv and firebird drivers |
+| [Taking turns](#taking-turns) | imap, oci8, PDO's oci driver, snmp, grpc, smbclient, gnupg |
 
 So a request that waits inside memcached, or in a query through
 `pdo_sqlsrv`, does not hold up the other requests of its thread, with
@@ -201,15 +201,28 @@ Five requests that each fetch a file over ftp, on a connection of their
 own, took 1.5 s between them with this level and 7.6 s taking turns
 ([measured](extension-levels.md#a-gate-for-each-connection-measured)).
 
-This level is right for an extension whose every object is one connection.
-Cairo does not see what two objects have in common. So an extension takes
-turns when it:
+A library often puts several objects on one connection: a statement and
+its result, a channel and its queue, an sftp resource beside its session.
+Two fibers on two of them would be inside one connection at once, so Cairo
+remembers which connection a thing belongs to, and a call on any of them
+waits at that connection's gate. It knows this without a list of each
+extension's functions, by three rules:
 
-- puts several objects on one connection: a statement or a result beside
-  its connection, a channel, an sftp resource, the objects of one
-  persistent id;
-- keeps something for the whole thread, or a lock across its wait on
-  connections of their own.
+- What a call on a connection returns belongs to that connection, when it
+  is an object of the extension or a resource: `odbc_prepare($conn, ...)`
+  returns a statement of `$conn`.
+- An object that is constructed from another object of the extension
+  belongs to that one's connection: `new AMQPChannel($connection)`, and
+  `new AMQPQueue($channel)` after it.
+- `Memcached` objects made with the same persistent id are one connection,
+  and so are `MongoDB\Driver\Manager` objects made with the same URI,
+  unless `disableClientPersistence` gives one a client of its own.
+
+A tie that is wrong makes a thing take turns with a connection that is not
+its own: slower, never two fibers inside one connection. What the rules
+miss is a library that shares a connection in a way no call shows. Such an
+extension takes turns, and so does one that keeps something for the whole
+thread, or a lock across its wait on connections of their own.
 
 ### Concurrent
 
@@ -271,7 +284,7 @@ time.
 | Calls into the extension on one thread | one after the other | together on connections of their own, one after the other on the same one | together |
 | Five requests that each wait 0.3 s in it | 1.5 s | 0.3 s with a connection each | 0.3 s |
 | A connection that requests share | works | works | fails: with an error at best, with a frozen thread at worst |
-| What you must know about the extension | nothing | that each of its objects is one connection, and that it keeps nothing of the thread across a wait | that it keeps no lock, and nothing of the thread, across a wait |
+| What you must know about the extension | nothing | that it keeps nothing of the thread across a wait, and shares a connection only [in a way Cairo sees](#a-gate-for-each-connection) | that it keeps no lock, and nothing of the thread, across a wait |
 | Connections you need | one for a thread is enough | one for a thread works, one for each request in flight is what makes it faster | one for each request in flight |
 
 For an extension that Cairo lists by itself, that choice is made: it has
