@@ -3,9 +3,13 @@
 PDO, curl, PHP's streams and `sleep()` wait on the fiber in every Cairo
 build: while one request waits, the others on its thread run. A C extension
 that opens its own sockets (ext-sockets, memcached, amqp, the MongoDB
-driver) waits in its own C code, and by default that wait holds the whole
-thread. You will see it happen, find it with the blocking detector, and fix
-it with one line, first the safe way and then the fast way.
+driver) waits in its own C code, and that wait holds the whole thread
+unless the extension is on Cairo's list. Cairo lists
+[the ones it has measured](../nonblocking.md#extensions-that-are-listed-once-they-are-loaded)
+by itself once they are loaded. An extension it does not know, one of your
+company's for instance, is yours to list. Here ext-sockets plays that part:
+you will see it block, find it with the blocking detector, and fix it with
+one line, first the safe way and then the fast ways.
 
 **You need:** Cairo ([Your first app](first-app.md) installs it) and
 Python 3, for a small service to talk to. The `sockets` extension is in the
@@ -61,7 +65,8 @@ function stock(string $sku): string
     return trim((string) $line);
 }
 
-$app = (new App())->threads(1)->detectBlocking(0.1);
+$app = (new App())->threads(1)->detectBlocking(0.1)
+    ->blocking(['sockets']);   // off Cairo's list, as an extension it does not know
 
 $http = $app->http(':8080');
 $http->get('/', fn (): Response => Response::text("ok\n"));
@@ -71,7 +76,9 @@ $http->get('/stock/{sku}', fn (Request $req): Response =>
 return $app;
 ```
 
-One thread, so the effect is plain. Send ten stock requests at once, and
+ext-sockets is on Cairo's list, and `blocking()` takes it off: its waits
+hold the thread as those of an unknown extension do. One thread, so the
+effect is plain. Send ten stock requests at once, and
 one to `/` while they run:
 
 ```sh
@@ -95,6 +102,8 @@ waited in. The second gives the line of your code. Run your test suite or
 a load test with `detectBlocking()` on, and every such call shows up.
 
 ## 3. List the extension: taking turns
+
+In place of the `blocking()` line:
 
 ```php
 $app = (new App())->threads(1)->detectBlocking(0.1)
@@ -134,12 +143,31 @@ The ten requests now take 0.52 seconds together, on one thread.
   answer for the common ones: memcached, redis, amqp, mongodb, ldap, ssh2
   and more.
 
-## 5. In your app
+## 5. A gate for each connection: fast, and safe on a shared one
 
+```php
+$app = (new App())->threads(1)->detectBlocking(0.1)
+    ->nonBlocking(['sockets'], perConnection: true);
+```
+
+The ten requests take about half a second here too. The fibers take turns
+on each socket instead of in the whole extension, so requests with a socket
+of their own overlap, and two fibers that use one socket each get their own
+answer where `concurrent: true` fails. It asks one thing of the extension:
+that each of its objects is one connection.
+
+This is the level ext-sockets has on Cairo's list. Take the line out, and
+the `blocking()` line too, and the app behaves the same.
+
+## 6. In your app
+
+- An extension that Cairo lists needs nothing: it has the fastest level
+  that was measured right.
 - Turn on `detectBlocking()` in development and in load tests, read the
   `extension=` of each line, and list those extensions.
-- Start each one taking turns. Move one to `concurrent: true` when its
-  connections are per request and the levels page says it can.
+- Start each one taking turns. Move one to `perConnection: true` or
+  `concurrent: true` when its connections are per request and you have
+  [tested it](../extension-levels.md#testing-an-extension-yourself).
 - Functions of PHP's own that wait (`stream_select()`, `exec()`, `flock()`,
   `mail()`, DNS lookups) need no line: they are on the list already.
 - An extension that is not in the binary (phpredis, imagick, mongodb)

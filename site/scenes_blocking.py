@@ -71,7 +71,7 @@ KINDS = Scene(
 sleep(1); $pdo->query(SQL); curl_exec($ch);
 
 // 2. a wait inside a C extension
-$memcached->get('key');
+$client->get('key');
 
 // 3. no wait at all: the CPU works
 password_hash($secret, PASSWORD_BCRYPT, ['cost' => 14]);
@@ -88,10 +88,10 @@ password_hash($secret, PASSWORD_BCRYPT, ['cost' => 14]);
     steps=[
         Step("A waits in a function that Cairo hooks: `sleep()`, streams, curl, PDO MySQL and PostgreSQL. Its fiber parks and the thread is free. There is nothing for you to do.",
              lines=["sleep(1)"], at={"A": ("park", 0)}, show=("hooked",)),
-        Step("B waits inside a C extension that opens its own sockets. Cairo has no hook for it, so by default its wait blocks and holds the thread.",
-             lines=["$memcached->get"], at={"B": ("t1", 0, "block")}, show=("blocks",), held=("t1",)),
-        Step("Name the extension once, with `$app->nonBlocking(['memcached'])`, and the same wait parks the fiber like a hooked one.",
-             lines=["$memcached->get"], at={"B": ("park", 1)}, show=("listed",)),
+        Step("B waits inside a C extension that opens its own sockets. The ones Cairo has measured (memcached, amqp, the MongoDB driver) are on its list once they are loaded. This one is not, so its wait blocks and holds the thread.",
+             lines=["$client->get"], at={"B": ("t1", 0, "block")}, show=("blocks",), held=("t1",)),
+        Step("Name the extension once, with `$app->nonBlocking([...])`, and the same wait parks the fiber like a hooked one.",
+             lines=["$client->get"], at={"B": ("park", 1)}, show=("listed",)),
         Step("C does not wait at all: it computes. A fiber that never waits never gives its thread up, and no hook can change that.",
              lines=["password_hash"], at={"C": ("t1", 0)}, show=("busy",), held=("t1",)),
         Step("Send such work to `offload()`. It runs on threads of its own, and the request's fiber parks until the result is back.",
@@ -308,7 +308,7 @@ FIND = Scene(
     id="nonblocking-find",
     title="Finding the call that blocks, and listing it",
     code=[("server.php", "php", """$app->detectBlocking(0.1);
-$app->nonBlocking(['sockets']);      // added in step 5
+$app->blocking(['sockets']);         // taken out in step 5
 
 $http->get('/feed', function () use ($sock) {
     socket_write($sock, "next\\n");
@@ -324,16 +324,16 @@ $http->get('/feed', function () use ($sock) {
            Mark("line", "function=socket_read extension=sockets", "log", 2.3, "gold"),
            Mark("fix", "listed: the wait parks", "park", 2.6, "nile")],
     steps=[
-        Step("`socket_read()` waits for its peer. ext-sockets is not on the list yet, so the wait holds the thread.",
+        Step("`socket_read()` waits for its peer. `blocking()` took ext-sockets off Cairo's list here, so it stands for an extension that is not listed: the wait holds the thread.",
              lines=["socket_read"], clock="0 ms", at={"A": ("t1", 0, "block")}, held=("t1",)),
         Step("B arrives for the same thread and has to wait behind it.",
              clock="50 ms", at={"B": ("t1", 1, "queued")}, held=("t1",)),
         Step("Go sees the thread busy past the threshold. The time went by inside one of the C library's waiting calls, so Cairo knows which PHP function made it.",
              lines=["detectBlocking(0.1)"], clock="100 ms", show=("over",), held=("t1",), lit=("go",)),
-        Step("The log names the function, its extension and the call. The extension's name is what goes in `nonBlocking()`.",
+        Step("The log names the function, its extension and the call. For an extension of your own, that name is what goes in `nonBlocking()`.",
              clock="300 ms", at={"A": ("go", 0, "done"), "B": ("go", 1, "done")}, show=("line",)),
-        Step("With `'sockets'` listed, the same read parks its fiber and B runs at once. Nothing is logged, because nothing held the thread.",
-             lines=["nonBlocking(['sockets'])"], clock="0 ms", at={"A": ("park", 0), "B": ("t1", 0)}, show=("fix",)),
+        Step("With ext-sockets on the list again, the same read parks its fiber and B runs at once. Nothing is logged, because nothing held the thread.",
+             lines=["blocking(['sockets'])"], clock="0 ms", at={"A": ("park", 0), "B": ("t1", 0)}, show=("fix",)),
     ],
 )
 
