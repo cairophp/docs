@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.12.1, with the first
+Every class and function of Cairo's PHP API in v0.13.0, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.12.1 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.13.0 > api.md`.
 
 ## Cairo
 
@@ -56,8 +56,10 @@ Functions:
   Things to reset after every request in isolated mode: objects with a reset() method (Cairo\Resettable, Symfony's ResetInterface) or callables. Use it for services that keep per-request state.
 - `hooks(int $flags): static`  
   Which blocking PHP functions suspend the fiber instead of blocking the thread: Hook::ALL (the default), Hook::NONE, or Hook::* flags.
-- `nonBlocking(array $extensions, bool $concurrent = false, int $max = 0): static`  
+- `nonBlocking(array $extensions, bool $concurrent = false, int $max = 0, bool $perConnection = false): static`  
   Make the waits of more extensions suspend the fiber instead of blocking the thread: their poll(), select(), recv(), read(), connect() and waitpid() calls, file locks and syncs. An entry is an extension's name ("memcached"), one of its functions ("sockets:socket_read", "redis:Redis::get") or a PDO driver ("pdo:sqlite").
+- `blocking(array $extensions): static`  
+  Leave the waits of these extensions to block the thread, as PHP's own do: each entry (named as for nonBlocking()) is on no list, neither the one of loaded extensions nor Cairo's own nor nonBlocking()'s. For a library that misbehaves when its waits suspend the fiber. Hook::LOADED turns the whole list of loaded extensions off: hooks(Hook::ALL & ~Hook::LOADED).
 - `http(string $listen): Http\Server`
 - `grpc(string $listen): Grpc\Server`
 
@@ -156,7 +158,9 @@ Functions:
   PDO pgsql: libpq's waits for the server (queries, connects, COPY, large objects, getNotify()) suspend the fiber
 - `const EXTENSIONS = 64`  
   the waits of what is on Cairo's list and App::nonBlocking()'s: poll, select, recv, read, connect, waitpid, file locks, ... suspend the fiber
-- `const ALL = self::SLEEP | self::SOCKETS | self::CONNECT | self::DNS | self::CURL | self::PGSQL | self::EXTENSIONS`
+- `const LOADED = 128`  
+  with EXTENSIONS: the loaded extensions that are known to hold the thread are on the list with no line of the app (App::nonBlocking() says which)
+- `const ALL = self::SLEEP | self::SOCKETS | self::CONNECT | self::DNS | self::CURL | self::PGSQL | self::EXTENSIONS | self::LOADED`
 
 ### Cairo\Middleware
 
