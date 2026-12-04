@@ -9,7 +9,8 @@ every change.
 
 First, the versions: the image tag `ghcr.io/cairophp/cairo:0.12`, the stubs
 `cairophp/stubs:^0.12` ([Stability](stability.md) says why to pin the
-minor version).
+minor version). Take the newest patch release, 0.12.1: it has a fix for
+requests that are stopped at their deadline, and nothing to change for it.
 
 ## From 0.11
 

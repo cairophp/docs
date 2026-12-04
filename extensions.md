@@ -48,7 +48,7 @@ threads load the same.
 
 | Tag | What it follows |
 |---|---|
-| `0.12.0-php8.4-trixie` | That release with PHP 8.4, never moved |
+| `0.12.1-php8.4-trixie` | That release with PHP 8.4, never moved |
 | `0.12-php8.4-trixie` | The newest `0.12.x` with PHP 8.4 |
 | `php8.4-trixie` | The newest release with PHP 8.4 |
 | `0.12-trixie`, `trixie` | The same, with the newest PHP |
