@@ -39,7 +39,8 @@ blocking call stalls only its own request, as under PHP-FPM.
 |---|---|---|---|
 | Waits in a function Cairo hooks | `sleep()`, streams, curl, PDO MySQL and PostgreSQL, DNS | The fiber waits, the thread is free | Nothing |
 | Waits in a function on Cairo's own list | `shell_exec()`, `proc_open()` pipes, `stream_select()`, `flock()`, `fsync()` | The fiber waits, the thread is free | Nothing |
-| Waits inside a C extension | memcached, amqp, the MongoDB driver, ext-sockets, a PDO driver such as dblib | Blocks the thread | Name it in [`nonBlocking()`](nonblocking.md) |
+| Waits inside a C extension that Cairo lists | memcached, amqp, the MongoDB driver, ext-sockets, a PDO driver such as dblib | The fiber waits, the thread is free | Nothing |
+| Waits inside another C extension | one of your own, a PECL extension that Cairo has not measured | Blocks the thread | Name it in [`nonBlocking()`](nonblocking.md) |
 | Computes | a long loop, `password_hash()`, image work | Holds the thread | Send it to [`offload()`](concurrency.md) |
 
 ## 4. Waits that Cairo hooks
@@ -56,15 +57,17 @@ An extension such as memcached brings a C library that opens its own
 sockets and waits on them by calling the operating system's C library.
 Cairo cannot hook every such library, so it defines those waiting calls
 itself and decides, call by call, whether the fiber can wait in the
-thread's place. One line names the extension:
+thread's place. The extensions that Cairo has measured are
+[on its list](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)
+once they are loaded. For another, one line names it:
 
 ```php
-$app->nonBlocking(['memcached']);
+$app->nonBlocking(['myextension']);
 ```
 
 <!-- illustration: nonblocking-how -->
 
-### Taking turns, the default
+### Taking turns
 
 A C library was written for a world where its calls block, so on one thread
 it never saw a second call begin before the first had returned. Taking turns
@@ -72,14 +75,25 @@ keeps that true.
 
 <!-- illustration: nonblocking-turns -->
 
+### A gate for each connection
+
+With `perConnection: true` the fibers take turns on each connection
+instead of in the whole extension. Requests with a connection of their own
+wait at the same time, and a connection that requests share still sees one
+call at a time. It suits an extension whose every object is one connection,
+and it is the level Cairo gives such an extension by itself.
+
 ### Concurrent, when you know the extension
 
 <!-- illustration: nonblocking-concurrent -->
 
-### What the two levels cost, side by side
+### What the levels cost, side by side
 
-Both levels free the thread. They differ only in whether calls into that
-one extension can overlap on a thread.
+Every level frees the thread. They differ only in whether calls into that
+one extension can overlap on a thread. The picture shows the two ends:
+taking turns and `concurrent: true`. A gate for each connection is as fast
+as the second with a connection for each request, and as safe as the first
+on a shared one.
 
 <!-- illustration: levels-compare -->
 
@@ -100,8 +114,8 @@ each other.
 
 <!-- illustration: levels-mixed -->
 
-[Extensions and other waits without a hook](nonblocking.md#which-of-the-two-to-choose)
-has the table of both levels and the rule of thumb, and
+[Extensions and other waits without a hook](nonblocking.md#which-level-to-choose)
+has the table of the levels and the rule of thumb, and
 [Which level each extension can take](extension-levels.md) lists PHP's
 extensions.
 
@@ -144,8 +158,12 @@ thread, and for a C extension it names the function to list.
 ## The short version
 
 - A request that waits in PHP's own functions never blocks its thread.
-- A C extension with its own sockets blocks until you name it in
-  `nonBlocking()`. Named, it takes turns, which is safe for any extension.
+- A C extension with its own sockets that Cairo has measured does not
+  block either: it is listed once it is loaded. Another blocks until you
+  name it in `nonBlocking()`. Named, it takes turns, which is safe for any
+  extension.
+- `perConnection: true` lets requests with a connection of their own
+  overlap, for an extension whose every object is one connection.
 - `concurrent: true` is a promise about the extension: no lock across a
   wait, and a connection for each fiber. It is faster only where calls into
   that extension wait long and many requests make them.

@@ -26,7 +26,10 @@ level=WARN msg="a blocking call held the PHP thread" function=socket_read extens
 ```
 
 Listing that extension with [`nonBlocking()`](nonblocking.md) makes its
-waits suspend only the fiber. The line is logged once a minute for each
+waits suspend only the fiber. The extensions that Cairo
+[lists by itself](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)
+do not show up here, unless [`blocking()`](nonblocking.md#turning-it-off)
+took them off the list. The line is logged once a minute for each
 function.
 
 Calls Cairo hooks (`sleep()`, `usleep()`, curl, sockets, PDO pgsql and so on)

@@ -1,17 +1,23 @@
 # Which level each extension can take
 
-An extension that waits on sockets of its own needs an entry in
-[`nonBlocking()`](nonblocking.md), and an entry has one of two levels: it
-takes turns, or it is `concurrent: true`. This page goes through PHP's
-extensions and says for each one whether it needs an entry, and whether
-that entry can be concurrent.
+An extension that waits on sockets of its own holds its PHP thread unless
+it is on [the list](nonblocking.md). Cairo lists the ones on this page by
+itself once they are loaded, and `nonBlocking()` lists any other, or gives
+one another level. An entry has one of three levels: it takes turns, it has
+a gate for each connection (`perConnection: true`), or it is
+`concurrent: true`. This page goes through PHP's extensions and says for
+each one which level it has with no line of yours, and which levels it can
+take.
 
 The short version:
 
+- **With no line of yours, an extension has the fastest level that was
+  measured right**, on connections of their own and on one that fibers
+  share. There is nothing to choose.
 - **Taking turns is the safe answer** for every extension that an entry
-  helps at all. When in doubt, leave it there.
-- **`concurrent: true` is a yes only where a table says so and says
-  "measured".** For anything else,
+  helps at all. When in doubt about one of your own, leave it there.
+- **`perConnection: true` and `concurrent: true` are a yes only where a
+  table says so and says "measured".** For anything else,
   [test it](extension-levels.md#testing-an-extension-yourself) before you
   rely on it.
 - At the concurrent level **each fiber needs a connection of its own**,
@@ -37,6 +43,10 @@ pdo_sqlsrv 5.13.3 (Microsoft's ODBC driver 18.7), oci8 3.4.1 and
 pdo_oci 1.2.0 (Instant Client 21). odbc ran with MariaDB's driver 3.1 and
 with Microsoft's.
 
+The level of a gate for each connection, and the list of loaded
+extensions, were measured the same way on Cairo 0.12 with a build of that
+change, with the same servers and extensions.
+
 A row that says **not run** names an extension that was left out, and
 [why](extension-levels.md#extensions-that-were-not-run).
 
@@ -47,14 +57,14 @@ them at the same time from the start.
 
 | Extension | Waits through | Fibers at once | Found by |
 |---|---|---|---|
-| PHP's streams: `file_get_contents()` and `fopen()` over HTTP, `fsockopen()`, `stream_socket_client()` | the streams hook | yes, a socket for each fiber | measured |
+| PHP's streams: `file_get_contents()` and `fopen()` over HTTP, `fsockopen()`, `stream_socket_client()` | the streams hook | yes, each fiber on a socket of its own | measured |
 | dom, simplexml loading a URL (`DOMDocument::load()`, `simplexml_load_file()`) | PHP's streams | yes | measured |
 | soap | PHP's streams | yes | measured |
-| curl | the curl hook | yes, a handle for each fiber | measured |
-| oauth, solr | libcurl, through the curl hook | yes, an object for each fiber | measured |
-| mysqli, PDO MySQL | mysqlnd, on PHP's streams | yes, a connection for each fiber | measured |
-| pgsql, PDO PostgreSQL | the libpq hook | yes, a connection for each fiber | measured |
-| redis (phpredis) | PHP's streams | yes, a connection for each fiber | measured |
+| curl | the curl hook | yes, each fiber on a handle of its own | measured |
+| oauth, solr | libcurl, through the curl hook | yes, each fiber on an object of its own | measured |
+| mysqli, PDO MySQL | mysqlnd, on PHP's streams | yes, each fiber on a connection of its own | measured |
+| pgsql, PDO PostgreSQL | the libpq hook | yes, each fiber on a connection of its own | measured |
+| redis (phpredis) | PHP's streams | yes, each fiber on a connection of its own | measured |
 | `shell_exec()`, `exec()`, `system()`, `proc_open()` with its pipes | Cairo's own list | yes | measured |
 | `gethostbyname()`, `gethostbynamel()` | the DNS hook | yes | measured |
 | `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | Cairo's own list | yes | measured |
@@ -100,32 +110,82 @@ $app->nonBlocking(['redis']);   // or 'pdo:mysql', 'mysqli', 'pdo:pgsql', 'pgsql
 Requests that share a connection share its transaction too. Taking turns
 orders their calls and nothing more.
 
-## Extensions that need an entry
+## Extensions with waits of their own
 
-| Extension | Entry | Taking turns | `concurrent: true` | Found by |
-|---|---|---|---|---|
-| sockets | `'sockets'` | yes | **yes**, a socket for each fiber | measured, and in Cairo's own tests |
-| ftp | `'ftp'` | yes | **yes**, a connection for each fiber | measured |
-| ldap | `'ldap'` | yes | **yes**, a connection for each fiber | measured |
-| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | yes | **yes**, a connection for each fiber | measured |
-| dba | `'dba'` | yes | **yes**, a handle for each fiber | measured |
-| snmp | `'snmp'` | yes | **no** | measured |
-| odbc | `'odbc'` | yes | **yes**, a connection for each fiber | measured |
-| sqlsrv | `'sqlsrv'` | yes | **yes**, a connection for each fiber | measured |
-| PDO dblib | `'pdo:dblib'` | yes | **yes**, a connection for each fiber | measured |
-| PDO ODBC, PDO sqlsrv, PDO Firebird | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'` | yes | **yes**, a connection for each fiber | measured |
-| PDO OCI | `'pdo:oci'` | yes | yes, [16 fibers at once](nonblocking.md#concurrent-with-a-limit) on a thread | measured |
-| oci8 | `'oci8'` | yes, but for the goodbye | **no** | measured |
-| memcached | `'memcached'` | yes | **yes**, a `Memcached` object for each fiber | measured |
-| gearman | `'gearman'` | yes | **yes**, a client for each fiber | measured |
-| amqp | `'amqp'` | yes | **yes**, a connection for each fiber | measured |
-| mongodb | `'mongodb'` | yes | not with the driver's shared client, which is its default | measured |
-| ssh2 | `'ssh2'` | in part: reading a command's output holds the thread | **yes**, a connection for each fiber | measured |
-| imap | `'imap'` | yes | passed with a connection for each fiber, but read the note | measured |
-| pecl_http | `'http'` | **do not load it**: read the note | **do not load it** | measured |
-| grpc (PECL) | `'grpc'` | yes | **no** | measured |
-| smbclient | `'smbclient'` | yes | **no** | measured |
-| gnupg | `'gnupg'` | yes | **no** | measured |
+"With no line" is the level Cairo gives the extension once it is loaded.
+The three columns after it say which levels it can take in an entry of
+yours. At the concurrent level the yes always means: with each fiber on a
+connection (a socket, a handle, an object) of its own.
+
+| Extension | Entry | With no line | Taking turns | `perConnection: true` | `concurrent: true` | Found by |
+|---|---|---|---|---|---|---|
+| sockets | `'sockets'` | a gate for each connection | yes | **yes** | **yes** | measured, and in Cairo's own tests |
+| ftp | `'ftp'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| ldap | `'ldap'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | not listed | yes | PDO SQLite: yes, no faster. sqlite3: **no**, a result is an object of its own | **yes** | measured |
+| dba | `'dba'` | not listed | yes | yes, no faster | **yes** | measured |
+| snmp | `'snmp'` | takes turns | yes | **no** | **no** | measured |
+| odbc | `'odbc'` | takes turns | yes | **no**: a statement is a resource of its own | **yes** | measured |
+| sqlsrv | `'sqlsrv'` | takes turns | yes | **no**: a statement is a resource of its own | **yes** | measured |
+| PDO dblib | `'pdo:dblib'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| PDO ODBC, PDO sqlsrv, PDO Firebird | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| PDO OCI | `'pdo:oci'` | takes turns | yes | **no** | yes, [16 fibers at once](nonblocking.md#concurrent-with-a-limit) on a thread | measured |
+| oci8 | `'oci8'` | takes turns | yes, but for the goodbye | **no** | **no** | measured |
+| memcached | `'memcached'` | takes turns | yes | **no** where objects have a persistent id | **yes**, a `Memcached` object for each fiber | measured |
+| gearman | `'gearman'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| amqp | `'amqp'` | takes turns | yes | **no**: a channel is an object of its own | **yes** | measured |
+| mongodb | `'mongodb'` | takes turns | yes | **no** with the driver's shared client | not with the driver's shared client, which is its default | measured |
+| ssh2 | `'ssh2'` | takes turns | in part: reading a command's output holds the thread | **no**: an sftp resource is its session's connection | **yes** | measured |
+| imap | `'imap'` | takes turns | yes | passed, but read the note | passed with a connection for each fiber, but read the note | measured |
+| pecl_http | `'http'` | a gate for each connection | **do not load it**: read the note | **do not load it** | **do not load it** | measured |
+| grpc (PECL) | `'grpc'` | takes turns | yes | **no** | **no** | measured |
+| smbclient | `'smbclient'` | takes turns | yes | **no** | **no** | measured |
+| gnupg | `'gnupg'` | takes turns | yes | **no** | **no** | measured |
+
+### A gate for each connection, measured
+
+One PHP thread, and every question is answered after 0.3 s. Times in ms for
+five fibers with a connection each / five fibers on one connection that
+they share / forty fibers at once with a connection each. "Over 60 s" is a
+run that was given up.
+
+| Extension | Not listed | Taking turns | A gate for each connection |
+|---|---|---|---|
+| sockets | 1,517 / 1,807 / 12,252 | 1,528 / 1,809 / 12,233 | 306 / 1,807 / 387 |
+| ftp | 7,569 / 2,117 / over 60 s | 7,567 / 2,117 / over 60 s | 1,524 / 2,116 / 1,560 |
+| ldap | 3,035 / 1,813 / 24,355 | 3,031 / 1,814 / 24,352 | 617 / 1,813 / 666 |
+| gearman | 3,053 / 1,821 / 24,400 | 3,047 / 1,817 / 24,375 | 614 / 1,819 / 662 |
+| pecl_http | 1,541 / 1,860 / 13,532 | 1,542 / 1,814 / 12,292 | 552 / 1,818 / 371 |
+| PDO dblib | 9,153 / 3,628 / over 60 s | 9,139 / 3,637 / over 60 s | 1,854 / 3,630 / 1,945 |
+| PDO ODBC (MariaDB) | 13,574 / 3,617 / over 60 s | 13,564 / 3,622 / over 60 s | 2,711 / 3,616 / 2,816 |
+| PDO ODBC (SQL Server) | 9,191 / 3,635 / over 60 s | 9,197 / 3,636 / over 60 s | 1,835 / 3,632 / 1,965 |
+| PDO sqlsrv | 3,029 / 3,635 / 24,201 | 3,032 / 3,633 / 24,266 | 1,843 / 3,632 / 1,938 |
+| PDO Firebird | 15,453 / 5,421 / over 60 s | 15,173 / 5,418 / over 60 s | 3,061 / 5,418 / 3,288 |
+
+Every answer in the table was right. Not listed, the thread stood still for
+the whole of each time. Listed at either level it served other requests
+meanwhile. With a connection for each fiber, a gate for each connection was
+as fast as the concurrent level, and on a shared connection it was right
+where the concurrent level failed.
+
+The other extensions take turns with no line, because a gate for each
+connection was not right for them:
+
+- **odbc, sqlsrv, amqp, ssh2.** Several things are one connection: a
+  statement beside its connection, a channel and a queue, an sftp resource
+  beside its session. Cairo's gate is the thing a call is made on, so two
+  fibers on two of them were inside one connection at once: the requests
+  hung, or got wrong answers.
+- **memcached and mongodb.** `Memcached` objects with the same persistent
+  id, and `Manager` objects with the same URI, are one connection. With
+  objects of their own they passed.
+- **snmp, oci8, grpc, smbclient, gnupg.** They keep something for the
+  whole thread, or a lock across the wait, so they fail as at the
+  concurrent level.
+- **PDO OCI.** Forty fibers that connected at once ended the server
+  process, as too many statements at once
+  [do](nonblocking.md#concurrent-with-a-limit).
+- **imap.** It passed, and takes turns all the same: read its note below.
 
 What stands behind each row:
 
@@ -372,6 +432,6 @@ things:
 
 Run it many times, and with the calls your app really makes. A test that
 passes is evidence and not proof: a lock that the library takes on a rare
-path will not show. That is why taking turns is the default, and why an
-entry can name [one function](nonblocking.md#one-function-at-a-level-of-its-own)
+path will not show. That is why an entry takes turns unless it says otherwise, and why it
+can name [one function](nonblocking.md#one-function-at-a-level-of-its-own)
 that you have tested while the rest of its extension takes turns.

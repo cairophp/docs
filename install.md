@@ -73,10 +73,12 @@ the stubs package ([IDE and static analysis](ide.md)).
   them, or on per-request singletons, with `->concurrency('isolated')`.
 - **Blocking extensions.** The runtime hooks cover sleep, PHP streams and
   sockets, DNS, curl, `pgsql:`, `stream_select()`, child processes and file
-  locks. A C extension that opens its own sockets (memcached, amqp, the
-  MongoDB driver, ext-sockets) blocks the whole thread until the app lists
-  it with [`nonBlocking()`](nonblocking.md); `App::detectBlocking()` names
-  the ones that do.
+  locks, and the C extensions that Cairo
+  [lists once they are loaded](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)
+  (memcached, amqp, the MongoDB driver, ext-sockets and more). Another C
+  extension that opens its own sockets blocks the whole thread until the
+  app lists it with [`nonBlocking()`](nonblocking.md);
+  `App::detectBlocking()` names the ones that do.
 - **Extensions.** The default release binary has a fixed set of extensions
   ([Building](building.md)) and cannot load others (`dl()` is off). For
   phpredis, imagick, mongodb and other PECL extensions, use the glibc binary

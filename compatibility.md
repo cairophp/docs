@@ -45,9 +45,12 @@ an issue in cairophp/cairo.
   `$app->detectLeaks()` while you try it: it names the statics that change
   between requests ([Isolated mode](isolated-mode.md), [Fiber-local
   state](request-local.md)).
-- A C extension that opens its own sockets blocks the thread in fiber mode:
-  `$app->detectBlocking()` names it ([Blocking detector](blocking.md)), and
-  `$app->nonBlocking()` makes its waits suspend only the fiber
+- A C extension that opens its own sockets blocks the thread in fiber mode
+  unless it is on Cairo's list. The common ones (memcached, mongodb, amqp,
+  the ODBC and SQL Server drivers and more) are listed once they are
+  loaded. For another, `$app->detectBlocking()` names it
+  ([Blocking detector](blocking.md)), and `$app->nonBlocking()` makes its
+  waits suspend only the fiber
   ([Extensions and other waits without a hook](nonblocking.md)).
 - Run its console with the same binary: `cairo php bin/console` or
   `cairo php artisan` ([PHP command line](cli.md)).

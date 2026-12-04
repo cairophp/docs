@@ -18,9 +18,11 @@ own. Pick a static binary of your own when it must be one file with no libc.
 
 Whichever you use, an extension must build for the PHP version (a PECL
 release says which it supports) and be thread-safe: Cairo runs PHP in
-threads. An extension that opens its own sockets (memcached, the MongoDB
-driver) blocks the PHP thread while it waits, in fiber mode, until the app
-lists it with [`nonBlocking()`](nonblocking.md).
+threads. An extension that opens its own sockets blocks the PHP thread
+while it waits, in fiber mode, unless it is on Cairo's list. The common
+ones (memcached, the MongoDB driver, amqp and more) are
+[listed once they are loaded](nonblocking.md#extensions-that-are-listed-once-they-are-loaded),
+and the app lists any other with [`nonBlocking()`](nonblocking.md).
 [Which level each extension can take](extension-levels.md) goes through
 them one by one.
 

@@ -5,7 +5,9 @@ PostgreSQL. Other things wait too: `stream_select()`, a child process, a
 file lock, and every C extension that opens its own sockets (memcached,
 amqp, the MongoDB driver, ext-sockets).
 
-Cairo handles those with one mechanism instead of a hook for each. It
+Cairo handles those with one mechanism instead of a hook for each, and
+with no line in your app for PHP's own functions and for the extensions it
+has measured. It
 defines the C library's waiting calls itself (`poll`, `select`, `recv`,
 `send`, `read`, `write`, `connect`, `accept`, `epoll_wait`, `waitpid`, the
 sleeps, `flock`, `fsync`, the waiting locks of `fcntl` and `lockf`, and the
@@ -72,11 +74,60 @@ second finish in about a second.
 
 <!-- illustration: nonblocking-lock -->
 
+## Extensions that are listed once they are loaded
+
+An extension that was measured to hold the thread needs no line either.
+When it is loaded, Cairo lists it, at the level it was measured right at,
+with fibers on connections of their own and on one connection that they
+share:
+
+| Level with no line of yours | Extensions |
+|---|---|
+| [A gate for each connection](#a-gate-for-each-connection) | sockets, ftp, ldap, gearman, pecl_http, and PDO's dblib, odbc, sqlsrv and firebird drivers |
+| [Taking turns](#taking-turns) | memcached, mongodb, ssh2, sqlsrv, odbc, amqp, imap, oci8, PDO's oci driver, snmp, grpc, smbclient, gnupg |
+
+So a request that waits inside memcached, or in a query through
+`pdo_sqlsrv`, does not hold up the other requests of its thread, with
+nothing in `server.php`. An extension that is not on the list, one of your
+own for instance, blocks the thread as before until
+[you list it](#listing-an-extension).
+
+- **A line of yours comes over it.** `nonBlocking(['memcached'],
+  concurrent: true)` gives memcached that level, whatever Cairo's list
+  says.
+- **Cairo's own [hooks](runtime-hooks.md) are not part of it.** Sleeps,
+  streams, curl, PDO MySQL and PDO PostgreSQL wait as they did.
+- **SQLite and dba are not on it.** Their waits are for a file: the disk,
+  and a lock that another connection holds. No level made them faster. List
+  them [yourself](extension-levels.md#extensions-with-waits-of-their-own)
+  where a lock is held for long.
+- **[`blocking()`](#turning-it-off) takes an extension off**, and its waits
+  hold the thread again.
+
+Up to Cairo 0.12 no extension was listed until the app listed it.
+
+### What changes for an app that never listed them
+
+One call is still whole: no two fibers are inside one connection at once,
+and each call gets its own answer. Two things are new for a connection that
+requests share, such as a client that a framework keeps in a static:
+
+- **The calls of two requests can alternate on it.** While a request waits
+  for something else between two of its calls, another request's call goes
+  in. A sequence that must not be interrupted (a transaction, a pipeline)
+  needs a connection of its own: take it from a [pool](pools.md).
+- **A request's deadline ends a wait inside the extension, and
+  [closes that connection](#the-calls-stay-what-they-were).** The client
+  must reconnect after a call that failed, as with PDO.
+
 ## Listing an extension
 
 ```php
 $app->nonBlocking(['memcached', 'sockets']);
 ```
+
+A line of your own lists an extension that Cairo does not list, or gives
+one that it does another level.
 
 An entry is an extension's name, one of its functions
 (`'sockets:socket_read'`, `'redis:Redis::get'`), or a PDO driver
@@ -102,9 +153,10 @@ A class of yours that extends a class of a listed extension
 (`class Cache extends Memcached`) is listed with it: the methods it inherits
 wait on the fiber too.
 
-### Taking turns, the default
+### Taking turns
 
-The fibers of a thread take turns in a listed extension. While one waits
+This is the level of an entry that says nothing else. The fibers of a
+thread take turns in the extension. While one waits
 inside it, another fiber that calls the extension waits for the first to
 come out. Every other request on the thread keeps running.
 
@@ -118,6 +170,46 @@ Five requests that each wait 0.3 s in it take 1.5 s between them, while a
 request that does not use the extension is answered at once.
 
 <!-- illustration: nonblocking-turns -->
+
+An extension that calls your code back holds its turn while the callback
+runs: the handler of `AMQPQueue::consume()` or `GearmanWorker::work()`, a
+user function of SQLite. A task that the callback starts and waits for can
+still call the extension. Such a call goes in beside the one that waits for
+its callback, and its own waits hold the thread, as with no entry. Up to
+Cairo 0.12 it waited for a turn that only the callback's return gave, until
+the request's deadline.
+
+### A gate for each connection
+
+```php
+$app->nonBlocking(['ftp'], perConnection: true);
+```
+
+The fibers of a thread take turns on each connection instead of in the
+whole extension. A call waits only for the fiber that is inside a call on
+the same connection. Fibers on connections of their own wait at the same
+time, and a connection that requests share keeps working: each call gets
+its own answer.
+
+The connection is the object a method is called on, or the first argument
+of a function when that is an object or a resource (`ftp_get($ftp, ...)`,
+`socket_read($socket, ...)`). A PDO statement's connection is its `PDO`
+object. A call on no connection, the one that connects for instance, waits
+for nobody.
+
+Five requests that each fetch a file over ftp, on a connection of their
+own, took 1.5 s between them with this level and 7.6 s taking turns
+([measured](extension-levels.md#a-gate-for-each-connection-measured)).
+
+This level is right for an extension whose every object is one connection.
+Cairo does not see what two objects have in common. So an extension takes
+turns when it:
+
+- puts several objects on one connection: a statement or a result beside
+  its connection, a channel, an sftp resource, the objects of one
+  persistent id;
+- keeps something for the whole thread, or a lock across its wait on
+  connections of their own.
 
 ### Concurrent
 
@@ -162,25 +254,29 @@ Six requests that each wait 0.3 s take 0.9 s with `max: 2`: two at a time.
 A limit counts fibers, not connections: a [pool](pools.md) bounds how many
 connections a thread opens, and the limit how many calls are under way.
 
-### Which of the two to choose
+### Which level to choose
 
-Both levels free the thread. A request that waits inside a listed extension
-never holds up a request that does not use it, whichever level the
-extension has. The levels differ in one thing only: whether two calls into
-**the same extension** on **the same PHP thread** can wait at the same
+Every level frees the thread. A request that waits inside a listed
+extension never holds up a request that does not use it, whichever level
+the extension has. The levels differ in one thing only: whether two calls
+into **the same extension** on **the same PHP thread** can wait at the same
 time.
 
 <!-- illustration: levels-compare -->
 
-| | Taking turns | `concurrent: true` |
-|---|---|---|
-| The thread while a call waits | free | free |
-| Requests that do not use the extension | run at once | run at once |
-| Calls into the extension on one thread | one after the other | together |
-| Five requests that each wait 0.3 s in it | 1.5 s | 0.3 s |
-| A connection that requests share | works | fails: with an error at best, with a frozen thread at worst |
-| What you must know about the extension | nothing | that it keeps no lock, and nothing of the thread, across a wait |
-| Connections you need | one for a thread is enough | one for each request in flight |
+| | Taking turns | `perConnection: true` | `concurrent: true` |
+|---|---|---|---|
+| The thread while a call waits | free | free | free |
+| Requests that do not use the extension | run at once | run at once | run at once |
+| Calls into the extension on one thread | one after the other | together on connections of their own, one after the other on the same one | together |
+| Five requests that each wait 0.3 s in it | 1.5 s | 0.3 s with a connection each | 0.3 s |
+| A connection that requests share | works | works | fails: with an error at best, with a frozen thread at worst |
+| What you must know about the extension | nothing | that each of its objects is one connection, and that it keeps nothing of the thread across a wait | that it keeps no lock, and nothing of the thread, across a wait |
+| Connections you need | one for a thread is enough | one for a thread works, one for each request in flight is what makes it faster | one for each request in flight |
+
+For an extension that Cairo lists by itself, that choice is made: it has
+the fastest level that was measured right. The rest of this section is for
+an entry of your own, and for the extensions that take turns.
 
 A way to think about taking turns: it is what PHP-FPM gives an extension.
 An FPM worker serves one request at a time, so the extension sees one call
@@ -212,7 +308,8 @@ needs more room, and there are two ways to give it:
 
 - **More PHP threads.** Each thread has a gate of its own, so 8 threads make
   8 calls at a time. This needs no knowledge of the extension.
-- **`concurrent: true`**, for an extension that can take it.
+- **`perConnection: true` or `concurrent: true`**, for an extension that
+  can take it, with a connection for each request.
 
 [Which level each extension can take](extension-levels.md) lists PHP's
 extensions with what was measured for each.
@@ -310,11 +407,32 @@ logged with the function and the extension that made it:
 level=WARN msg="a blocking call held the PHP thread" function=socket_read extension=sockets call=recv ms=302
 ```
 
-That name is what goes in `nonBlocking()`.
+That name is what goes in `nonBlocking()`. ext-sockets stands in here for
+an extension that is not on the list: Cairo lists it by itself, so it shows
+up only where [`blocking()`](#turning-it-off) took it off.
 
 <!-- illustration: nonblocking-find -->
 
 ## Turning it off
+
+One extension, or one entry:
+
+```php
+$app->blocking(['memcached', 'pdo:odbc']);
+```
+
+Its waits hold the thread as PHP's own do, whoever listed it: Cairo, or a
+`nonBlocking()` line. A name takes the same forms as in `nonBlocking()`.
+
+Every extension that Cairo lists by itself, so that only your own
+`nonBlocking()` lines count, as up to Cairo 0.12:
+
+```php
+$app->hooks(Hook::ALL & ~Hook::LOADED);
+```
+
+The whole mechanism, PHP's own functions from
+[the first table](#what-needs-no-line-in-your-app) included:
 
 ```php
 $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
@@ -326,6 +444,9 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
   (`uri:file:///...`, `pdo.dsn.name`) blocks while it connects: Cairo reads
   the driver from the DSN's own prefix. Its queries do not block.
 - A deadline keeps running while a fiber waits for its turn.
+- A fiber that waited for its turn before an extension called your code
+  back waits until that call has returned. Only a call that arrives while
+  the callback runs goes in beside it.
 - An object of a listed extension that waits when PHP frees it (a
   connection that says goodbye to its server) waits on the fiber when the
   entry names the extension. One that PHP's garbage collector frees waits
@@ -341,7 +462,7 @@ $app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
   and written with PHP's stream functions. `fread()`, `fgets()`,
   `fwrite()`, `stream_get_contents()` and `file_put_contents()` wait on
   the fiber where the extension is `concurrent: true`, and with the thread
-  where it takes turns.
+  where it takes turns or has a gate for each connection.
 - With `opcache.protect_memory` on (a debugging setting), a class of yours
   that extends a class of a listed extension keeps the blocking calls for
   the methods it inherits.

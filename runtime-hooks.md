@@ -15,7 +15,9 @@ threads, fibers your own code creates) the original functions run.
 | `Hook::DNS` | `gethostbyname()`, `gethostbynamel()` | Go's resolver |
 | `Hook::CURL` | `curl_exec()`, `curl_multi_select()` (Guzzle's multi handler) | libcurl still does the transfer; only its socket waits become waits of the fiber, so `curl_getinfo()`, `curl_error()` and callbacks are unchanged. Connections are kept alive per handle, and a new handle takes over those of a closed one on the same thread. `curl_multi_select()` sees descriptors above 1023 only with libcurl 8.8 or later (the static binary has it); with older libcurl it polls those every 100 ms |
 | `Hook::PGSQL` | PDO `pgsql:` queries | libpq's waits; see [PostgreSQL](postgresql.md) |
-| `Hook::EXTENSIONS` | `stream_select()`, child processes and their pipes, `flock()`, `fsync()`, the lookups of DNS records, `mail()`, System V semaphores and message queues, and the C extensions an app lists with `nonBlocking()` | the C library's waiting calls, by the PHP function that runs; see [Extensions and other waits without a hook](nonblocking.md) |
+| `Hook::EXTENSIONS` | `stream_select()`, child processes and their pipes, `flock()`, `fsync()`, the lookups of DNS records, `mail()`, System V semaphores and message queues, and the C extensions an app lists with `nonBlocking()` or Cairo lists itself | the C library's waiting calls, by the PHP function that runs; see [Extensions and other waits without a hook](nonblocking.md) |
+
+| `Hook::LOADED` | the C extensions that Cairo lists once they are loaded: memcached, mongodb, amqp, ext-sockets and [the others](nonblocking.md#extensions-that-are-listed-once-they-are-loaded) | part of what `Hook::EXTENSIONS` does, so it needs that flag; without `Hook::LOADED` only the app's own `nonBlocking()` entries are listed |
 
 <!-- illustration: hooks -->
 
