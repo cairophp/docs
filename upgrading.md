@@ -1,18 +1,43 @@
-# Upgrading to 0.12
+# Upgrading to 0.13
 
-0.12 runs a framework's booted app in fiber mode (`Cairo\World`), compresses
-answers (`$http->compress()`), and ends a PDO transaction with the request
-that began it. A few behaviours change on the way. This page lists them by
-what your app does, with what to change; the
+0.13 makes the C extensions that were measured to hold a PHP thread
+non-blocking with no line in `server.php`: memcached, mongodb, amqp, ldap,
+the ODBC and SQL Server drivers and more are listed once they are loaded
+([Extensions and other waits without a hook](nonblocking.md)). For an app
+that loads one of them and never listed it, a few behaviours change. This
+page lists them by what your app does, with what to change; the
 [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) has
 every change.
 
-First, the versions: the image tag `ghcr.io/cairophp/cairo:0.12`, the stubs
-`cairophp/stubs:^0.12` ([Stability](stability.md) says why to pin the
-minor version). Take the newest patch release, 0.12.1: it has a fix for
-requests that are stopped at their deadline, and nothing to change for it.
+First, the versions: the image tag `ghcr.io/cairophp/cairo:0.13`, the stubs
+`cairophp/stubs:^0.13` ([Stability](stability.md) says why to pin the
+minor version).
+
+## From 0.12
+
+Nothing changes for an app that loads none of the extensions in
+[the list](nonblocking.md#extensions-that-are-listed-once-they-are-loaded),
+or that already lists the ones it loads with `nonBlocking()`: an entry of
+the app's keeps its level.
+
+| What changed | What to do |
+|---|---|
+| A loaded extension of the list is non-blocking without `nonBlocking()`: while one request waits inside it, other requests run on the thread, where the wait held the thread before. One call is still whole: fibers take turns in the extension, or on each connection | Nothing, for an app whose requests each have a connection of their own. `->blocking(['memcached'])` keeps an extension as it was, and `->hooks(Hook::ALL & ~Hook::LOADED)` all of them ([Turning it off](nonblocking.md#turning-it-off)) |
+| On a connection that requests share (a client kept in a static), the calls of two requests can alternate | Give a sequence that must not be interrupted (a transaction) a connection of its own, from a [`Cairo\Pool`](pools.md) |
+| A request's deadline ends a wait inside such an extension and cuts that connection, as it does for PDO | Reconnect after a call that failed at a deadline, or take connections from a pool, which drops the one that was cut |
+| `Hook::LOADED` is the list as a whole, and it is in `Hook::ALL` | An app that passes its own flags to `hooks()` adds `Hook::LOADED` (with `Hook::EXTENSIONS`) to get the list |
+| The handler of `AMQPQueue::consume()` or `GearmanWorker::work()`, or a user function of SQLite, in an extension that takes turns no longer waits for its own return when it awaits a task that calls the extension | Nothing |
+
+New and optional: `nonBlocking([...], perConnection: true)` is a level
+between taking turns and `concurrent: true`
+([A gate for each connection](nonblocking.md#a-gate-for-each-connection)),
+for an extension of your own list whose requests each have a connection.
 
 ## From 0.11
+
+0.12 ran a framework's booted app in fiber mode (`Cairo\World`), compressed
+answers (`$http->compress()`), and ended a PDO transaction with the request
+that began it.
 
 | What changed | What to do |
 |---|---|
