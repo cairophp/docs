@@ -80,8 +80,9 @@ keeps that true.
 With `perConnection: true` the fibers take turns on each connection
 instead of in the whole extension. Requests with a connection of their own
 wait at the same time, and a connection that requests share still sees one
-call at a time. It suits an extension whose every object is one connection,
-and it is the level Cairo gives such an extension by itself.
+call at a time. Objects that are one connection (a statement and its
+result, a channel and its queue) share its gate. It is the level Cairo
+gives an extension by itself wherever it was measured right.
 
 ### Concurrent, when you know the extension
 
@@ -163,7 +164,7 @@ thread, and for a C extension it names the function to list.
   name it in `nonBlocking()`. Named, it takes turns, which is safe for any
   extension.
 - `perConnection: true` lets requests with a connection of their own
-  overlap, for an extension whose every object is one connection.
+  overlap, for an extension that keeps nothing for the whole thread.
 - `concurrent: true` is a promise about the extension: no lock across a
   wait, and a connection for each fiber. It is faster only where calls into
   that extension wait long and many requests make them.

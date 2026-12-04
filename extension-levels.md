@@ -122,20 +122,20 @@ connection (a socket, a handle, an object) of its own.
 | sockets | `'sockets'` | a gate for each connection | yes | **yes** | **yes** | measured, and in Cairo's own tests |
 | ftp | `'ftp'` | a gate for each connection | yes | **yes** | **yes** | measured |
 | ldap | `'ldap'` | a gate for each connection | yes | **yes** | **yes** | measured |
-| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | not listed | yes | PDO SQLite: yes, no faster. sqlite3: **no**, a result is an object of its own | **yes** | measured |
+| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | not listed | yes | PDO SQLite: yes, no faster. sqlite3: not measured since a result shares its connection's gate | **yes** | measured |
 | dba | `'dba'` | not listed | yes | yes, no faster | **yes** | measured |
 | snmp | `'snmp'` | takes turns | yes | **no** | **no** | measured |
-| odbc | `'odbc'` | takes turns | yes | **no**: a statement is a resource of its own | **yes** | measured |
-| sqlsrv | `'sqlsrv'` | takes turns | yes | **no**: a statement is a resource of its own | **yes** | measured |
+| odbc | `'odbc'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| sqlsrv | `'sqlsrv'` | a gate for each connection | yes | **yes** | **yes** | measured |
 | PDO dblib | `'pdo:dblib'` | a gate for each connection | yes | **yes** | **yes** | measured |
 | PDO ODBC, PDO sqlsrv, PDO Firebird | `'pdo:odbc'`, `'pdo:sqlsrv'`, `'pdo:firebird'` | a gate for each connection | yes | **yes** | **yes** | measured |
 | PDO OCI | `'pdo:oci'` | takes turns | yes | **no** | yes, [16 fibers at once](nonblocking.md#concurrent-with-a-limit) on a thread | measured |
 | oci8 | `'oci8'` | takes turns | yes, but for the goodbye | **no** | **no** | measured |
-| memcached | `'memcached'` | takes turns | yes | **no** where objects have a persistent id | **yes**, a `Memcached` object for each fiber | measured |
+| memcached | `'memcached'` | a gate for each connection | yes | **yes** | **yes**, a `Memcached` object for each fiber | measured |
 | gearman | `'gearman'` | a gate for each connection | yes | **yes** | **yes** | measured |
-| amqp | `'amqp'` | takes turns | yes | **no**: a channel is an object of its own | **yes** | measured |
-| mongodb | `'mongodb'` | takes turns | yes | **no** with the driver's shared client | not with the driver's shared client, which is its default | measured |
-| ssh2 | `'ssh2'` | takes turns | in part: reading a command's output holds the thread | **no**: an sftp resource is its session's connection | **yes** | measured |
+| amqp | `'amqp'` | a gate for each connection | yes | **yes** | **yes** | measured |
+| mongodb | `'mongodb'` | a gate for each connection | yes | **yes**: managers of one URI take turns with each other | not with the driver's shared client, which is its default | measured |
+| ssh2 | `'ssh2'` | a gate for each connection | in part: reading a command's output holds the thread | in part, as taking turns | **yes** | measured |
 | imap | `'imap'` | takes turns | yes | passed, but read the note | passed with a connection for each fiber, but read the note | measured |
 | pecl_http | `'http'` | a gate for each connection | **do not load it**: read the note | **do not load it** | **do not load it** | measured |
 | grpc (PECL) | `'grpc'` | takes turns | yes | **no** | **no** | measured |
@@ -161,6 +161,13 @@ run that was given up.
 | PDO ODBC (SQL Server) | 9,191 / 3,635 / over 60 s | 9,197 / 3,636 / over 60 s | 1,835 / 3,632 / 1,965 |
 | PDO sqlsrv | 3,029 / 3,635 / 24,201 | 3,032 / 3,633 / 24,266 | 1,843 / 3,632 / 1,938 |
 | PDO Firebird | 15,453 / 5,421 / over 60 s | 15,173 / 5,418 / over 60 s | 3,061 / 5,418 / 3,288 |
+| memcached | 1,530 / 1,814 / 12,250 | 1,530 / 1,812 / 12,238 | 315 / 1,814 / 385 |
+| mongodb (`disableClientPersistence`) | 4,551 / 2,124 / 37,443 | 4,551 / 2,119 / 36,485 | 921 / 2,124 / 1,025 |
+| sqlsrv | 1,508 / 1,807 / 12,080 | 1,515 / 1,815 / 12,149 | 1,556 / 1,817 / 1,688 |
+| odbc (MariaDB) | 10,577 / 1,817 / over 60 s | 10,645 / 1,810 / over 60 s | 2,126 / 1,815 / 2,206 |
+| odbc (SQL Server) | 10,706 / 3,638 / over 60 s | 10,726 / 3,634 / over 60 s | 2,163 / 3,637 / 2,311 |
+| amqp | 12,122 / 7,249 / over 60 s | 12,099 / 7,249 / over 60 s | 2,437 / 7,264 / 2,526 |
+| ssh2 | 2,349 / 2,053 / 22,639 | 2,289 / 2,050 / 20,296 | 1,252 / 2,063 / 3,728 |
 
 Every answer in the table was right. Not listed, the thread stood still for
 the whole of each time. Listed at either level it served other requests
@@ -168,17 +175,40 @@ meanwhile. With a connection for each fiber, a gate for each connection was
 as fast as the concurrent level, and on a shared connection it was right
 where the concurrent level failed.
 
+sqlsrv gains only with more than five fibers. ssh2 stays behind the
+concurrent level (0.5 s for five), because reading a command's output
+holds the thread at this level as it does taking turns.
+
+### Several things on one connection
+
+In six of these extensions several things are one connection: a statement
+beside its connection (odbc, sqlsrv), a channel and its queue (amqp), an
+sftp resource beside its session (ssh2), the `Memcached` objects of one
+persistent id, the `Manager` objects of one URI (mongodb). Cairo
+[ties each to its connection](nonblocking.md#a-gate-for-each-connection),
+and a call on any of them waits at that connection's gate.
+
+Measured with five fibers on one connection, three runs each on a fresh
+server: five `Memcached` objects with one persistent id, five `Manager`
+objects with one URI, a channel for each fiber on one `AMQPConnection`, a
+queue for each fiber on one channel, prepare, execute and fetch on one odbc
+connection and on one sqlsrv connection, a session with its sftp resource.
+Every fiber got its own answer in every run, in the time that taking turns
+takes, and the thread served other requests meanwhile. With the tie
+switched off the same cases hung or answered wrong.
+
+The tie costs nothing where connections are separate. Five different
+persistent ids, and five different URIs, ran at the same time. A cursor
+over six batches on a shared `Manager` came back whole for each of five
+fibers. 50,000 statements, channels and cursors made and freed in one
+request left memory flat.
+
+Two `Manager` objects with the same URI and different options take turns
+with each other: the URI is all that Cairo compares.
+
 The other extensions take turns with no line, because a gate for each
 connection was not right for them:
 
-- **odbc, sqlsrv, amqp, ssh2.** Several things are one connection: a
-  statement beside its connection, a channel and a queue, an sftp resource
-  beside its session. Cairo's gate is the thing a call is made on, so two
-  fibers on two of them were inside one connection at once: the requests
-  hung, or got wrong answers.
-- **memcached and mongodb.** `Memcached` objects with the same persistent
-  id, and `Manager` objects with the same URI, are one connection. With
-  objects of their own they passed.
 - **snmp, oci8, grpc, smbclient, gnupg.** They keep something for the
   whole thread, or a lock across the wait, so they fail as at the
   concurrent level.

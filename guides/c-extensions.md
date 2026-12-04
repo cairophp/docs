@@ -154,7 +154,8 @@ The ten requests take about half a second here too. The fibers take turns
 on each socket instead of in the whole extension, so requests with a socket
 of their own overlap, and two fibers that use one socket each get their own
 answer where `concurrent: true` fails. It asks one thing of the extension:
-that each of its objects is one connection.
+that it keeps nothing for the whole thread across a wait. Cairo sees for
+itself [which of its objects are one connection](../nonblocking.md#a-gate-for-each-connection).
 
 This is the level ext-sockets has on Cairo's list. Take the line out, and
 the `blocking()` line too, and the app behaves the same.
