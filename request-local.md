@@ -174,8 +174,9 @@ final class Apps
   returns `true` the second time. Code that guards them by asking PHP
   (`defined()`, `function_exists()`, `require_once` for declarations) runs
   in any world; code that guards them with a static property does not. A
-  framework's runtime should try a second app before it serves in worlds:
-  the Laravel driver does (`php artisan cairo:check`).
+  runtime that boots one app for a thread and gives each request a world
+  on it (below) boots nothing twice, and only what a request itself does
+  this way is left to guard.
 - An object that PHP's cycle collector frees later has its destructor run
   in whichever world runs then.
 - It needs PHP 8.2, and works in every mode: where a thread runs one
@@ -260,9 +261,12 @@ served in a world for each request in flight.
 
 ## Laravel
 
-[cairophp/octane](https://github.com/cairophp/octane) runs Laravel Octane in
-fiber mode: each request in flight gets its own booted app, and the statics
-an app sets (the facade root, Eloquent's booted models, the closures service
-providers set while the app boots) are registered and kept per app. Run it
-with `php artisan octane:cairo --mode=fibers --detect-leaks` to check your
-app's packages.
+[cairophp/laravel](https://github.com/cairophp/laravel) serves a Laravel app
+this way: a thread boots one app, keeps the objects it is made of
+(`World::keep()`), and runs each request in a new world on it, so nothing of
+Laravel or of a package is registered or reset. `php artisan cairo:serve`
+starts it, and [cairophp/octane](https://github.com/cairophp/octane) uses it
+for Octane's fiber mode (`php artisan octane:cairo --mode=fibers`). Run your
+tests against either with `--leaks` (`--detect-leaks` under Octane) to see
+what your app's requests still share. The guide:
+[A Laravel app on Cairo](guides/laravel.md).

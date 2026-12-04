@@ -4,8 +4,8 @@ Laravel runs on Cairo through [Laravel Octane](https://laravel.com/docs/octane)
 and the `cairophp/laravel-octane` driver, like it runs on FrankenPHP, Swoole
 or RoadRunner: your app boots once per thread and serves many requests. You
 will serve a new Laravel app, make a page call two services at once with
-`Octane::concurrently()`, try fiber mode, and run the queue worker and the
-scheduler on the same binary.
+`Octane::concurrently()`, try fiber mode, serve the app without Octane, and
+run the queue worker and the scheduler on the same binary.
 
 **You need:** Cairo ([Your first app](first-app.md) installs it) and
 Composer. The binary is PHP's command line too, with the `pcntl` extension
@@ -94,34 +94,73 @@ and container, so a closure may use anything the request can.
 
 In isolated mode a thread that waits on a slow query does nothing else
 meanwhile. In **fiber mode** each thread runs several requests at once
-(`--concurrency`, 8 by default), each with a booted app of its own, and
-while one waits the others run. Octane's `octane:start` has no option for
-it, so the driver's own command starts the server:
+(`--concurrency`, 8 by default), and while one waits the others run. A
+thread still boots your app once. Each request runs in a world of its own on
+that app: it starts with the app as boot left it, as under PHP-FPM, and what
+it did to the app is gone when it ends, so there is nothing to reset between
+two requests. Octane's `octane:start` has no option for it, so the driver's
+own command starts the server:
 
 ```sh
-cairo php artisan octane:cairo --mode=fibers --workers=4 --concurrency=16 --detect-leaks
+cairo php artisan octane:cairo --mode=fibers --workers=4 --concurrency=16
 ```
 
 With one thread (`--workers=1`), 16 requests to `/slow` at once take half
 a second instead of five.
 
 It pays off when requests mostly wait: on a page with two queries and two
-200 ms calls to another service, 4 threads of 16 served 150 requests a
-second where 40 isolated workers served 95, in less memory. When requests
-mostly compute, it gains nothing. Each app in flight holds its own
-database connections, so `--workers` times `--concurrency` must stay under
-your database's connection limit.
+200 ms calls to another service, 4 threads of 16 served 151 requests a
+second where 40 isolated workers served 95, in 168 MB instead of 267 MB.
+When requests mostly compute, it gains nothing. A request takes its database
+connection from a pool of its thread, so `--workers` times `--concurrency`
+connections are the most the server opens to your database.
 
-Fiber mode is new: run your test suite and a load that runs requests side
-by side with `--detect-leaks` on first. It logs every static property a
-request changed that is not kept per request, which is where state leaks
-from one request to another; register such a static with
-`Cairo\RequestLocal`. Output a request `echo`es instead of returning a
-response is not supported in this mode. The driver's
-[README](https://github.com/cairophp/octane) has the measurements and how
-to choose `--concurrency`.
+What differs from isolated mode:
 
-## 5. Reload, queues and the scheduler
+- A request may take `max_execution_time` of `config/octane.php` (30
+  seconds). Past them its client gets a `504` and that request is stopped,
+  and the requests beside it go on.
+- What PHP has once for a thread is shared by its requests: a function's
+  `static` variable, a global variable, the time zone, an `ini_set()`. Run
+  your test suite against the server with `--detect-leaks` on first: it logs
+  what a request left for the others.
+- Code that includes a file inside a request and remembers that in a static
+  property includes it again in the next request, whose world starts
+  without that memory: guard such a file with `require_once` or
+  `function_exists()`.
+- Output a request `echo`es instead of returning a response goes to the
+  server's output, not to its client.
+
+This is the driver from 0.4 on, with Cairo 0.12.1. Fiber mode is served by
+[cairophp/laravel](https://github.com/cairophp/laravel), which the driver
+installs; the driver's [README](https://github.com/cairophp/octane) has the
+measurements and how to choose `--concurrency`.
+
+## 5. Without Octane
+
+An app that uses nothing of Octane's own API can leave Octane out.
+`cairophp/laravel` alone serves it the way fiber mode does, with a
+`server.php` that is yours to add routes and servers to:
+
+```sh
+composer require cairophp/laravel
+cairo php artisan cairo:install     # writes server.php and config/cairo.php
+cairo php artisan cairo:serve
+```
+
+```
+   INFO  Server running on http://127.0.0.1:8000 (one app for each thread, a new world for each request).
+```
+
+`cairo:serve` takes `--threads`, `--in-flight` (the requests a thread runs
+at once), `--timeout`, `--watch` and more; `cairo:reload`, `cairo:stop` and
+`cairo:status` go with it. A container can run `cairo serve server.php`
+itself, with no artisan in between. Packages that follow requests by
+Octane's events (Laravel Telescope, for one) keep working: the runtime fires
+them. Its [README](https://github.com/cairophp/laravel) has the settings,
+the connection pools and what stays shared between requests.
+
+## 6. Reload, queues and the scheduler
 
 ```sh
 cairo php artisan octane:start --server=cairo --watch     # development: reload on change
@@ -154,5 +193,6 @@ see [Docker: Laravel in the image](../docker.md#laravel-in-the-image).
 
 - Ship it: [Docker](../docker.md#laravel-in-the-image), [Ship it](production.md).
 - The details: [cairophp/octane](https://github.com/cairophp/octane),
+  [cairophp/laravel](https://github.com/cairophp/laravel),
   [Frameworks](../frameworks.md), [Isolated mode](../isolated-mode.md),
   [Request-local statics](../request-local.md#laravel).
