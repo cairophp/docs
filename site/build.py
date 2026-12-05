@@ -6,6 +6,7 @@ Usage: python3 build.py DOCS_CHECKOUT
 Reads the Markdown pages of cairophp/docs and src/, and writes two copies:
   out/pages/     full HTML documents for GitHub Pages
   out/artifact/  the same, with index.html as a body fragment for a claude.ai Artifact
+  how-cairo-works.html (src/how-cairo-works.html, copied as it is) is in both
 The logo is src/logos/cairo.svg, and the favicon src/logos/favicon.svg.
 Needs mistune 3 and Pygments.
 """
@@ -32,7 +33,7 @@ import scenes_modes
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-RELEASE = "v0.13.0"
+RELEASE = "v0.13.1"
 SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES + scenes_levels.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -428,6 +429,8 @@ def main():
         (out / "docs.html").write_text(head("Cairo Docs", "Documentation for Cairo, the PHP application server in one Go binary.", docs_css, False) + docs_body + end)
         for n in ("cairo", "favicon"):
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
+        # The animated explainer is a page of its own, complete as it is.
+        (out / "how-cairo-works.html").write_text((SRC / "how-cairo-works.html").read_text())
     print("built", ROOT / "out")
 
 

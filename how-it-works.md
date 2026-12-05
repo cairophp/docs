@@ -1,5 +1,10 @@
 # How it works
 
+[How Cairo works, animated](https://cairophp.github.io/docs/how-cairo-works.html)
+follows a request through the whole process step by step, with the file
+behind each step: the start-up, the crossings between Go and PHP, the three
+modes and the non-blocking layers. This page is the short version.
+
 <!-- illustration: journey -->
 
 1. **Declare.** `cairo serve server.php` runs the file once. `App`, `http()`,
@@ -23,7 +28,10 @@
    - **What Cairo does in Go runs there for the length of the operation**:
      the gRPC client, `Cairo\Net`, DNS, connects and TLS. The operation gets
      a goroutine and the request's `context.Context`, narrowed to the deadline of the context that asked,
-     and its result wakes the fiber.
+     and its result wakes the fiber. The goroutine that finished an operation
+     looks out for the thread's next one for 20 µs before it sleeps, so a
+     fiber that calls Go again finds it awake: such a call costs about 2 µs
+     on top of its own work, where two sleeping sides cost about 50.
    - `Cairo\async()` starts a child fiber on the same thread, with a child
      context. Both are PHP alone: Go has no goroutine and no context for a
      fiber.

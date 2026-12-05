@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Cairo works</title>
+<meta name="description" content="Cairo, the PHP application server in one Go binary, explained from its code: start-up, a request's life, how Go and PHP talk, the three modes and non-blocking I/O.">
+<link rel="icon" href="https://cairophp.github.io/docs/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering explainer Mohamed can answer questions from, every claim tied to a file
+   IDEA the Cairo docs site's own look (flat, lines not shadows, sand brand) drawn as a live process map
+   PICTURE one process map, Go on the left, C queues in the middle, PHP threads on the right, with tokens travelling it
+   COLOUR white or ink ground; Go's cyan, PHP's indigo, Cairo's sand for messages, red for a blocked thread
+   TYPE Geist for text, Geist Mono for code and file names
+   LAYOUT map with its parts list beside it; each chapter a diagram with a step caption beside it; stacks under 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFFFF,#111114);--bg2:light-dark(#F6F6F3,#18181C);--line:light-dark(#E6E5E0,#26262C);--line2:light-dark(#D3D2CB,#3A3A43);
+--ink:light-dark(#17171C,#ECECEF);--muted:light-dark(#55555F,#A5A5AF);--dim:light-dark(#8A8A93,#74747E);
+--sand:#EBA94A;--accent:light-dark(#A3620A,#F2B451);--accent-bg:light-dark(#FBF1E1,#2A2216);
+--go:light-dark(#00799A,#4FD1EE);--go-bg:light-dark(#E4F5FA,#0F242B);
+--php:light-dark(#4F55A6,#AEB3F5);--php-bg:light-dark(#EEEFF9,#1B1C2E);
+--bad:light-dark(#C8323A,#FF7A7A);--bad-bg:light-dark(#FCEBEC,#2E1618);
+--code-bg:light-dark(#F7F7F4,#18181C);
+--sans:"Geist","Segoe UI",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{overflow-wrap:anywhere;background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:700}
+h3{font-size:20px;font-weight:600;letter-spacing:-.01em}
+p{margin:0 0 12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding-block:clamp(32px,4.5vw,64px);border-top:1px solid var(--line)}
+.band.alt{background:var(--bg2)}
+.lead{font-size:17.5px;color:var(--muted);max-width:68ch}
+.hero .lead{margin:0}
+.top{display:flex;align-items:center;gap:12px;padding:18px 0 0}
+.top svg{width:34px;height:34px;color:var(--ink)}
+.top span{font-weight:600}
+.top .home{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
+.top .lnk{color:var(--muted);text-decoration:none;font-size:14px}
+.top .lnk:hover{color:var(--ink)}
+@media(max-width:560px){.top small{display:none}}
+.top small{color:var(--dim);font-family:var(--mono);font-size:13px;margin-left:auto}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.toc a{flex:none;color:var(--muted);text-decoration:none;font-size:14px;padding:12px 10px;border-bottom:2px solid transparent}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--ink);border-color:var(--sand)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 40px;padding:18px 0 6px;align-items:end}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+.hero h1{max-width:20ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:8px}
+.figs div{padding:12px 14px 12px 0;border-right:1px solid var(--line)}
+.figs div:last-child{border-right:0}
+.figs b{display:block;font-size:24px;letter-spacing:-.02em;white-space:nowrap}
+.figs span{font-size:13px;color:var(--muted);display:block;line-height:1.35}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:20px}
+@media(min-width:1000px){.stage{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+.dg{min-width:700px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:6px}
+.dg svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.panel{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg);display:flex;flex-direction:column;gap:10px}
+.panel .k{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.panel h3{font-size:21px}
+.panel .t{font-size:15.5px}
+.panel .t p{margin:0 0 8px}
+.files{font-family:var(--mono);font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;padding-top:6px}
+button{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.dots{display:flex;gap:5px;flex-wrap:wrap;width:100%}
+.dots i{width:22px;height:6px;border-radius:3px;background:var(--line2);cursor:pointer}
+.dots i.on{background:var(--sand)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:13.5px}
+.parts button{text-align:left;min-height:36px;display:flex;gap:7px;align-items:center;padding:5px 8px;line-height:1.2}
+.parts button i{width:10px;height:10px;border-radius:3px;flex:none}
+/* svg */
+.zone rect{stroke:none}
+.zone.go rect{fill:var(--go-bg)}.zone.c rect{fill:var(--accent-bg)}.zone.php rect{fill:var(--php-bg)}
+.zone text{font-size:15px;font-weight:600;letter-spacing:.01em}
+.zone.go text{fill:var(--go)}.zone.c text{fill:var(--accent)}.zone.php text{fill:var(--php)}
+.frame{fill:none;stroke:var(--line2);stroke-dasharray:4 4}
+.frame-l{font-size:14px;fill:var(--php);font-weight:500}
+.n rect,.n circle{fill:var(--bg);stroke:var(--line2);stroke-width:1.2;transition:opacity .25s,stroke .25s,fill .25s}
+.n text{font-size:16.5px;font-weight:600;fill:var(--ink)}
+.n text.s{font-size:13.5px;font-weight:400;fill:var(--muted)}
+.n{cursor:pointer;transition:opacity .25s}
+.n.go rect{stroke:var(--go)}.n.php rect,.n.php circle{stroke:var(--php)}.n.c rect{stroke:var(--accent)}.n.bad rect{stroke:var(--bad)}
+.n.on rect,.n.on circle{stroke-width:2.4}
+.n.go.on rect{fill:var(--go-bg)}.n.php.on rect,.n.php.on circle{fill:var(--php-bg)}.n.c.on rect{fill:var(--accent-bg)}.n.bad.on rect{fill:var(--bad-bg)}
+svg.focus .n:not(.on){opacity:.38}
+.r{fill:none;stroke:var(--line2);stroke-width:1.4;stroke-dasharray:3 4}
+.r.hot{stroke:var(--sand);stroke-width:2.4;stroke-dasharray:none}
+.r.hot.go{stroke:var(--go)}.r.hot.php{stroke:var(--php)}.r.hot.bad{stroke:var(--bad)}
+.tok rect{fill:var(--sand);stroke:var(--bg);stroke-width:2}
+.tok circle{fill:var(--sand);stroke:var(--bg);stroke-width:2}.tok.go circle{fill:var(--go)}.tok.php circle{fill:var(--php)}.tok.bad circle{fill:var(--bad)}
+.tok text{font:600 13px var(--mono);fill:#17171C;text-anchor:middle}
+.tok.go rect{fill:var(--go)}.tok.php rect{fill:var(--php)}.tok.bad rect{fill:var(--bad)}
+.tok.go text,.tok.php text,.tok.bad text{fill:var(--bg)}
+.lbl{font-size:13.5px;fill:var(--muted)}
+.zone.plain rect{fill:var(--bg2)}.zone.plain text{fill:var(--muted)}
+.hint{display:none;font-size:13px;color:var(--dim);margin:6px 0 0}
+@media(max-width:760px){.hint{display:block}}
+/* timelines */
+.tlb{position:relative;margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.tlb h4{margin:0 0 2px;font-size:16px;padding-right:110px}
+.tlb .rp{position:absolute;top:12px;right:12px;min-height:34px;padding:4px 12px}
+.tlb .v{font-size:14px;color:var(--muted);margin-bottom:8px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr);align-items:center;gap:10px;font-size:13px}
+.row>span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk{position:relative;height:26px;border-bottom:1px solid var(--line)}
+.seg{position:absolute;top:4px;bottom:4px;min-width:3px;border-radius:4px;transform-origin:left;font-size:11.5px;line-height:18px;padding:0 5px;white-space:nowrap;overflow:hidden;color:#17171C}
+.play .seg{animation:grow var(--d) linear var(--dl) both}
+@keyframes grow{from{transform:scaleX(0);opacity:.2}to{transform:scaleX(1);opacity:1}}
+.seg.run{background:var(--c)}
+.seg.wait{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 45%,transparent) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1.5px var(--c);color:var(--ink)}
+.seg.held{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 45%,transparent) 0 4px,transparent 4px 8px);box-shadow:inset 0 0 0 1.5px var(--c);color:var(--ink)}
+.seg.queue{background:none;border:1.5px dotted var(--dim);color:var(--muted)}
+.seg.gate{background:none;border:1.5px dashed var(--c);color:var(--ink)}
+.seg.block{background:var(--bad);color:#fff}
+.seg.boot{background:var(--sand)}
+.axis{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;font-size:12px;color:var(--dim)}
+.axis div{position:relative;height:18px}
+.axis b{position:absolute;font-weight:400;transform:translateX(-50%)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:10px}
+.key i{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+/* text sections */
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:24px}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:22px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.card h3{font-size:17px;margin-bottom:6px}
+.card p{font-size:15px;margin:0 0 8px}
+.card .files{margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13.5px;color:var(--muted)}
+pre{overflow-x:auto;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font:13.5px/1.6 var(--mono);margin:0}
+pre .c{color:var(--dim)}
+pre .k{color:var(--accent)}
+.strip{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-family:var(--mono);font-size:12.5px;margin-top:10px}
+.strip div{padding:8px 10px;border-right:1px solid var(--line);white-space:nowrap}
+.strip div:last-child{flex:1;border-right:0;background:var(--accent-bg);white-space:normal}
+.strip small{display:block;color:var(--dim);font-size:11.5px}
+.world{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px;font-size:14px}
+.world div{border:1px solid var(--line2);border-radius:10px;padding:10px;transition:background .3s,border-color .3s}
+.world div.on{border-color:var(--php);background:var(--php-bg)}
+.world .slot{font-family:var(--mono);font-size:13px}
+.qa{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin-top:20px}
+@media(min-width:900px){.qa{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px}}
+.qa div{border-top:1px solid var(--line);padding:16px 0}
+.qa h3{font-size:17px;margin-bottom:6px}
+.qa p{font-size:15.5px;margin:0}
+footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){.row,.axis{grid-template-columns:6.5em minmax(0,1fr)}table{font-size:13.5px}th,td{padding:7px 5px}.figs div{border-right:0;border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.play .seg{animation:none}.n,.n rect{transition:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <a class="home" href="https://cairophp.github.io/docs/" aria-label="Cairo: home"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M79.73 23.23 A40 40 0 1 0 79.73 76.77 L67.84 66.06 A24 24 0 1 1 67.84 33.94 Z" fill="currentColor"/><path d="M50 35 L64.5 60 L35.5 60 Z" fill="#EBA94A"/></svg><span>Cairo</span></a>
+    <a class="lnk" href="https://cairophp.github.io/docs/docs.html">Docs</a><a class="lnk" href="https://github.com/cairophp/cairo">GitHub</a><small>read from main at v0.13.1</small>
+  </div>
+  <div class="hero">
+    <h1>How Cairo works, from the code</h1>
+    <p class="lead">One Go binary with a thread-safe PHP inside it. Go does all the networking. Your PHP runs in fibers on a few PHP threads. The two sides pass messages through lock-free queues in C, so a PHP thread hands Go an answer without calling into Go. Click any part of the map, or follow a request through it in the chapters below.</p>
+  </div>
+</header>
+<nav class="toc" aria-label="Chapters"><div class="wrap">
+  <a href="#map">The map</a><a href="#boot">Start-up</a><a href="#life">A request's life</a><a href="#msgs">Go ↔ PHP messages</a><a href="#conc">Concurrency</a><a href="#nb">Non-blocking I/O</a><a href="#faq">Questions you will get</a>
+</div></nav>
+
+<section class="wrap" id="map" style="padding-top:18px">
+  <div class="stage">
+    <div class="scroll"><div class="dg" id="heroDg"></div></div>
+    <div class="panel" id="heroPanel" aria-live="polite"></div>
+  </div>
+  <div class="figs">
+    <div><b>1 per CPU</b><span>request threads and offload threads, by default (<code>threads('auto')</code>)</span></div>
+    <div><b>4,096</b><span>events an inbox holds before dispatch waits</span></div>
+    <div><b>64</b><span>idle fibers a thread keeps for its next requests</span></div>
+    <div><b>256</b><span>idle goroutines a thread keeps for operations</span></div>
+    <div><b>32 KiB</b><span>body size from which an answer is lent, not copied</span></div>
+    <div><b>50 ms</b><span>how often a request past its deadline interrupts its thread</span></div>
+  </div>
+</section>
+
+<section class="band" id="boot"><div class="wrap">
+  <h2>Start-up: PHP declares, Go serves</h2>
+  <p class="lead">Your <code>server.php</code> runs before anything listens. It returns an <code>App</code> that says which servers, routes and settings exist; Go builds the servers from that, then starts the PHP threads that will run your handlers.</p>
+  <div id="bootP"></div>
+</div></section>
+
+<section class="band alt" id="life"><div class="wrap">
+  <h2>A request's life, step by step</h2>
+  <p class="lead">Follow request A from the client's socket to its answer. Switch to the second track to see what happens when a request runs past its deadline.</p>
+  <div class="tabs" id="lifeTabs"></div>
+  <div id="lifeP"></div>
+</div></section>
+
+<section class="band" id="msgs"><div class="wrap">
+  <h2>How Go and PHP talk</h2>
+  <p class="lead">There are six ways something crosses between the two runtimes. Only one of them is a call from PHP into Go, and it happens only when a fiber asks Go to do I/O for it. Everything else is a message in a queue, a wait that never leaves the PHP thread, or a flag the PHP VM checks.</p>
+  <div id="msgP"></div>
+  <div class="two">
+    <div>
+      <h3>The six crossings</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>Direction</th><th>How</th><th>Go code on the PHP thread?</th></tr></thead>
+        <tbody>
+          <tr><td>Go → PHP</td><td>Event pushed onto the thread's inbox: a request, an operation's result, <code>cancel</code>, <code>retire</code>, <code>shutdown</code></td><td>No</td></tr>
+          <tr><td>PHP → Go</td><td>Answer or thread news pushed onto the one outbox; the collector goroutine takes them</td><td>No</td></tr>
+          <tr><td>PHP asks Go</td><td><code>Go::call()</code> → <code>cairo_fiber_call()</code> → cgo <code>goFiberCall</code>: submits and returns an id at once</td><td>Yes, briefly: the one cgo call</td></tr>
+          <tr><td>Inside PHP</td><td>Sleeps, channels, <code>select()</code>, sockets: parked in C, woken by the thread's own loop</td><td>No Go at all</td></tr>
+          <tr><td>PHP → PHP</td><td><code>offload()</code> job straight into an offload thread's inbox, result straight back</td><td>No Go at all</td></tr>
+          <tr><td>Go nudges PHP</td><td>A write into the thread's VM interrupt flag (deadline, blocking detector, signals)</td><td>No</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>What a message is</h3>
+      <p>Both directions use one C struct, allocated by the sender and freed by the receiver. The one exception is the message each mailbox owns for a short operation result: it is known by its address alone, lent to one sender at a time, and never freed. Senders push it onto a stack with one compare-and-swap; the receiver takes the whole stack with one atomic exchange and turns it around, oldest first. No lock, no Go channel.</p>
+      <div class="strip" role="img" aria-label="Layout of cairo_msg: next, id, tid, kind, len, blen, then the data">
+        <div>next<small>8 B</small></div><div>id<small>call or fiber</small></div><div>tid<small>sender</small></div><div>kind<small>event type</small></div><div>len<small>event</small></div><div>blen<small>body</small></div><div>data[]<small>tagged binary event (wire), then the raw body</small></div>
+      </div>
+      <p style="margin-top:12px">The event is encoded straight from Go values into <code>internal/wire</code>'s tagged binary format, and <code>wire.c</code> decodes it into a PHP array. A request body is never encoded: it rides as raw bytes behind the event (<code>wire.TailEvent</code>). On the way back, a body of 32 KiB or more stays in C memory and the HTTP server writes it from there, then frees it.</p>
+      <p class="files">internal/core/queue.h · loop.c (inbox) · outbox.c · wire.c · internal/wire/ · dispatch.go (lendMin)</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="conc"><div class="wrap">
+  <h2>Concurrency: threads, fibers and three modes</h2>
+  <p class="lead">A request thread is a real system thread with its own copy of PHP's globals (ZTS). In the default fiber mode it runs many requests at once, each in a fiber, switching whenever a fiber waits. Isolated and classic mode trade that for PHP-FPM's model, one request per thread at a time. Below: three requests on <b>one</b> thread, each doing 0.1 s of PHP, waiting 1 s on the database, then 0.1 s more.</p>
+  <div id="modes"></div>
+  <div class="key" id="modeKey"></div>
+  <div class="cards">
+    <div class="card"><h3>Fiber mode (default)</h3><p>Dispatch sends each request to the thread with the fewest calls in flight, skipping one that has run one fiber for more than 5 ms. The thread's loop resumes ready fibers, then takes events, and sleeps on a futex (or in its epoll when fibers wait on sockets) when there is nothing to run.</p><p class="files">dispatch.go (leastBusy) · loop.c · php/scheduler.php</p></div>
+    <div class="card"><h3>Isolated mode</h3><p>One request at a time per thread, for code that keeps request state in globals or singletons. Requests wait in one queue in C, and the thread that answers takes the next request in the same call, so no trip through Go. Superglobals are filled for each request and cleared after it.</p><p class="files">isolated.c · isolated.go · scheduler.php (endAlone)</p></div>
+    <div class="card"><h3>Classic mode</h3><p>Isolated, plus a fresh PHP request for every HTTP request, as under PHP-FPM, on the same system thread and on the thread's own stack, not a fiber. What a request defines is gone for the next one. A folder or a plain file with no <code>server.php</code> is served as PHP's own SAPI request, in C, with no Cairo PHP around the script.</p><p class="files">classic.c · cserve.c · plain_request.c · php/scripts.php</p></div>
+  </div>
+  <h3 style="margin-top:36px">What each request keeps for itself on a shared thread</h3>
+  <div class="cards">
+    <div class="card"><h3>Its Context</h3><p>Made from the request's id and Go's deadline. <code>withTimeout()</code>, <code>withCancel()</code> and <code>withoutCancel()</code> are PHP only; <code>cancel()</code> ends the Go operations running under it (<code>cairo_op_cancel</code>). <code>Context::current()</code> is a method written in C that reads the context off the running fiber.</p><p class="files">internal/core/php/context.php · fibers.c · operation.go</p></div>
+    <div class="card"><h3>Its statics (RequestLocal)</h3><p>A registered static property is a slot: the running request's value sits in it, the others wait in their stores, and a fiber switch moves the values. A switch inside one request costs a comparison.</p><p class="files">fiber_local.c · php/request_local.php</p></div>
+    <div class="card"><h3>Its output buffers</h3><p>In fiber mode each fiber carries its own stack of <code>ob_start()</code> buffers; a fiber that switches away with a buffer open takes it along.</p><p class="files">fiber_output.c</p></div>
+    <div class="card"><h3>CPU work goes elsewhere</h3><p><code>offload()</code> serializes a job into the inbox of the offload thread with the least to do; its fiber parks, and the result comes straight back into the request thread's inbox. Two thread wake-ups, no Go.</p><p class="files">offload.c · php/offload.php</p></div>
+    <div class="card"><h3>A deadline that is kept</h3><p>When Go's context ends, Go sends a <code>cancel</code> event that ends the request's waits. Past the deadline it interrupts the thread every 50 ms, and PHP throws at its next safe point, even inside a loop that never waits.</p><p class="files">dispatch.go (abandon) · interrupt_throw.c · cairo.c</p></div>
+    <div class="card"><h3>A thread that dies is replaced</h3><p>A fatal error ends the thread's PHP request, and with it every fiber on that thread. The supervisor answers those requests with an error and starts a new thread under the same id and inbox. <code>maxRequests()</code> and <code>maxMemory()</code> recycle a thread without cutting any request.</p><p class="files">supervise.go · drain.go</p></div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Worlds: several booted apps on one thread</h3>
+      <p>Frameworks keep their state in static properties: the container, facades, config. A <code>Cairo\World</code> is one set of values for every static property of the app's classes. PHP tells Cairo about each class it links, so no list is needed. When the scheduler switches to a fiber of another world, the values move zval by zval. A switch to the scheduler's own loop moves nothing, so a thread that goes on in the same world pays nothing.</p>
+      <p>The Laravel runtime boots one app per thread, keeps it with <code>World::keep()</code>, and runs each request in a new world on top of it.</p>
+      <p class="files">worlds.c · world_repeats.c · internal/core/php/world.php · cairophp/laravel</p>
+    </div>
+    <div>
+      <div class="world" id="world"></div>
+      <div class="ctrl" id="worldCtrl"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="nb"><div class="wrap">
+  <h2>Non-blocking I/O: three layers and a gate</h2>
+  <p class="lead">A wait must suspend only its fiber. Cairo gets there three ways: its own hooks on what PHP uses most, libc's waiting calls defined inside the binary for every other extension, and a goroutine for the waits that have no descriptor. Pick a call to see which way it goes.</p>
+  <div id="nbP"></div>
+  <h3 style="margin-top:36px">The gate: how fibers share one extension</h3>
+  <p class="lead" style="font-size:16px">Freeing the thread is not enough: many C libraries assume one call at a time on a connection, or on a whole thread. So a listed extension has a level. Below: one thread, fibers F1 and F2 on connection 1, F3 on connection 2, each call waiting 0.4 s in the library, and F4, a different request, that needs the thread at 0.1 s.</p>
+  <div id="gates"></div>
+  <div class="key" id="gateKey"></div>
+  <div class="two">
+    <div>
+      <h3>Who is on the list, at what level</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>List</th><th>Entries</th><th>Level</th></tr></thead>
+        <tbody>
+          <tr><td>Reviewed functions of PHP's own (<code>DEFAULT</code>)</td><td><code>stream_select</code>, <code>proc_close</code>, <code>exec</code> and its kin, <code>fread</code>/<code>fwrite</code> on pipes, <code>flock</code>, <code>fsync</code>, <code>mail</code>, the DNS functions, System V semaphores and queues: 28 in all</td><td>Concurrent</td></tr>
+          <tr><td>Loaded extensions measured to hold the thread (<code>LOADED</code>)</td><td>sockets, ftp, ldap, gearman, http, memcached, mongodb, ssh2, amqp, sqlsrv, odbc, PDO dblib, odbc, sqlsrv, firebird</td><td>Per connection</td></tr>
+          <tr><td></td><td>imap, oci8, PDO oci, snmp, grpc, smbclient, gnupg</td><td>Turns</td></tr>
+          <tr><td>Your <code>nonBlocking()</code> lines</td><td>Any extension, function or method; it overrides the two lists above</td><td>You choose</td></tr>
+        </tbody>
+      </table></div>
+      <p class="files">php/nonblocking.php (DEFAULT, LOADED) · internal/core/php/app.php</p>
+    </div>
+    <div>
+      <h3>Configuring it</h3>
+<pre><span class="c">// a loaded extension from LOADED needs no line at all</span>
+$app->nonBlocking(['rdkafka']);                     <span class="c">// takes turns</span>
+$app->nonBlocking(['ldap'], perConnection: true);
+$app->nonBlocking(['pdo:oci'], concurrent: true, max: 16);
+$app->blocking(['snmp']);                           <span class="c">// leave it blocking</span>
+$app->hooks(Hook::ALL & ~Hook::LOADED);             <span class="c">// no LOADED list</span>
+$app->detectBlocking(0.1);  <span class="c">// name any call that holds a thread 100 ms</span></pre>
+      <p style="margin-top:12px">How a call finds its entry costs one load: a listed PHP function carries a mark in one of its reserved pointers, and the binary's <code>recv()</code> or <code>poll()</code> reads the function that is running now. Every call from anywhere else goes straight to the kernel.</p>
+      <p class="files">internal/sapi/nonblock.c (nb_listed) · nonblock_sockets.c · nonblock_each.c · nonblock_roots.c</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="faq"><div class="wrap">
+  <h2>Questions you will get, and the answers</h2>
+  <div class="qa">
+    <div><h3>Is this FrankenPHP, Swoole or RoadRunner?</h3><p>None of them. Like FrankenPHP it embeds PHP in Go, but with its own SAPI and no Caddy; Go's net/http and grpc-go serve. Like Swoole it runs requests in coroutines with hooked I/O, but on stock thread-safe PHP 8 fibers, with no extension to install. Unlike RoadRunner there are no worker processes and no pipe between Go and PHP: they share one process and memory.</p></div>
+    <div><h3>Does every request get a goroutine?</h3><p>The connection does, from net/http, and it waits in <code>Dispatch</code> for PHP's answer. The PHP side has no goroutine per fiber: a goroutine exists only while an operation that a fiber asked for runs, and the thread keeps up to 256 of them idle for reuse.</p></div>
+    <div><h3>How many requests can one thread hold?</h3><p>As many as fit in memory while they wait: each is a fiber, and an inbox takes 4,096 events before dispatch waits. The end-to-end tests run 50 requests that each wait 1 s on one PHP thread and require them to finish in about 1 s.</p></div>
+    <div><h3>What does a CPU-heavy handler do to the others?</h3><p>It holds its thread: fibers only switch when one waits. Dispatch stops sending new requests to a thread that has run one fiber for over 5 ms. The fix is <code>offload()</code>, and <code>heavyRoutes()</code> logs which routes need it.</p></div>
+    <div><h3>What if a handler loops forever?</h3><p>Give requests a deadline with <code>Middleware::timeout()</code> (a gRPC client may send its own). At the deadline Go answers the client with 504, sends the thread a <code>cancel</code>, and interrupts it every 50 ms. PHP throws at its next safe point, past every <code>catch</code> and <code>finally</code>; destructors still run.</p></div>
+    <div><h3>Is my code safe? Can requests see each other's state?</h3><p>In fiber mode, requests on a thread share its globals and statics, so request state belongs on <code>Request</code> and <code>Context</code>, or in <code>RequestLocal</code>. Code that cannot change goes behind <code>concurrency('isolated')</code> or <code>'classic'</code>. Frameworks get worlds.</p></div>
+    <div><h3>What happens on a fatal error?</h3><p>In fiber mode it ends the thread's PHP request, so the other requests on that thread fail too. The supervisor answers them with an error and starts a replacement thread with the same inbox. In isolated and classic mode only the one request was there.</p></div>
+    <div><h3>What about extensions with their own sockets?</h3><p>The binary defines libc's <code>poll</code>, <code>recv</code>, <code>send</code>, <code>connect</code> and the rest. When the running PHP function belongs to a listed extension, a call that would block parks the fiber instead. Twenty-two extensions and PDO drivers that were measured are listed automatically when loaded; anything else is one <code>nonBlocking()</code> line, and <code>detectBlocking()</code> finds what is missing.</p></div>
+    <div><h3>Why queues in C instead of calling Go?</h3><p>A call into Go needs one of Go's processors and wakes Go's scheduler. With the queues a thread hands over an answer with one malloc and one CAS, and goes on. Moving isolated mode's queue into C removed a trip through Go that was 13% of a real request's CPU time.</p></div>
+    <div><h3>What does a call into Go cost?</h3><p>On the PHP thread itself (<code>Go::callNow</code>, for what never waits) about 0.4 µs. From a fiber, an operation that may wait costs about 2 µs with both sides awake: the goroutine watches for the thread's next call for 20 µs, and a short result comes back with no allocation. The first call after a pause still pays two thread wake-ups. Measured on one cloud machine with 4 CPUs; an operation that really waits takes far longer than any of this.</p></div>
+    <div><h3>Does Go's context reach PHP?</h3><p>Yes. The request's deadline becomes the <code>Context</code>'s, every operation runs under the request's <code>context.Context</code>, and a cancel in PHP ends the Go operation. Answered requests keep running deferred work with only the scope PHP gave them.</p></div>
+    <div><h3>Memory leaks in a long-running thread?</h3><p><code>maxRequests()</code> and <code>maxMemory()</code> recycle a thread: the replacement boots first, takes the slot, and the old one finishes what it holds. At most as many threads drain at a time as the pool has.</p></div>
+    <div><h3>Laravel and Symfony?</h3><p>Laravel runs through the <code>cairophp/laravel</code> runtime (one booted app per thread, a world per request) or the Octane driver; Symfony through <code>cairophp/symfony-runtime</code>. Plain scripts such as WordPress run in classic mode.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">Every statement on this page was read from <a href="https://github.com/cairophp/cairo">cairophp/cairo</a> at v0.13.1 (commit 907f518); file names under each step point to the code. The timelines are drawn to explain behaviour, not measured.</div></footer>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- the process map ---------- */
+const MAP={vb:'0 0 1000 560',
+zones:[{x:130,y:12,w:300,h:536,c:'go',l:'Go runtime'},{x:446,y:12,w:158,h:536,c:'c',l:'C queues'},{x:620,y:12,w:372,h:536,c:'php',l:'PHP threads (ZTS)'}],
+frames:[{x:636,y:46,w:340,h:244,l:'Request thread 1'},{x:648,y:146,w:316,h:132,l:'Fibers'}],
+nodes:{
+cli:{x:14,y:186,w:100,h:76,l:'Clients',s:'HTTP · gRPC',c:'plain'},
+srv:{x:150,y:52,w:260,h:58,l:'net/http · grpc-go',s:'a goroutine per connection',c:'go'},
+rt:{x:150,y:128,w:260,h:50,l:'Router · middleware',s:'request → wire event',c:'go'},
+dsp:{x:150,y:196,w:260,h:62,l:'Dispatch',s:'picks a thread, then waits',c:'go'},
+ops:{x:150,y:316,w:260,h:58,l:'Operation goroutines',s:'Go::call, under request ctx',c:'go'},
+col:{x:150,y:452,w:260,h:58,l:'Collector',s:'one goroutine, all answers',c:'go'},
+ib1:{x:462,y:194,w:126,h:46,l:'Inbox 1',c:'c'},
+ib2:{x:462,y:250,w:126,h:34,l:'Inbox 2…',c:'c'},
+ibo:{x:462,y:336,w:126,h:40,l:'Offload inbox',c:'c'},
+obx:{x:462,y:452,w:126,h:58,l:'Outbox',s:'threads → Go',c:'c'},
+lp:{x:652,y:78,w:140,h:52,l:'Loop',s:'runs, takes, sleeps',c:'php'},
+ep:{x:808,y:78,w:152,h:52,l:'epoll · timers',s:'parked fibers',c:'php'},
+t2:{x:636,y:304,w:340,h:48,l:'Request threads 2…N',s:'each: loop, inbox, epoll, fibers',c:'php'},
+off:{x:636,y:366,w:340,h:50,l:'Offload threads',s:'offload() jobs, CPU work',c:'php'},
+boot:{x:636,y:452,w:340,h:58,l:'Boot thread',s:'runs server.php once to declare',c:'php'}},
+fibers:[{id:'fA',x:690,l:'A',s:'req A'},{id:'fB',x:755,l:'B',s:'req B'},{id:'fC',x:820,l:'C',s:'req C'},{id:'fD',x:885,l:'t',s:'A’s task'}],
+paths:{
+in:'M114 210 L132 210 L132 81 L150 81',
+rt:'M280 110 L280 196',
+push:'M410 216 L462 216',
+take:'M588 216 L612 216 L612 104 L652 104',
+start:'M672 130 L672 212 L674 212',
+park:'M690 196 L690 160 L884 160 L884 130',
+wake:'M808 104 L792 104',
+op:'M690 228 L690 294 L436 294 L436 345 L410 345',
+opres:'M410 330 L448 330 L448 230 L462 230',
+ans:'M690 228 L690 300 L616 300 L616 481 L588 481',
+col:'M462 481 L410 481',
+rep:'M150 481 L140 481 L140 248 L150 248',
+out:'M150 232 L114 232',
+off1:'M901 212 L984 212 L984 434 L600 434 L600 356 L588 356',
+off2:'M588 368 L626 368 L626 391 L636 391',
+off3:'M636 404 L608 404 L608 232 L588 232',
+decl:'M806 510 L806 532 L144 532 L144 96 L150 96',
+ready:'M652 120 L628 120 L628 296 L616 296 L616 481 L588 481'}};
+
+const INFO={
+cli:['Clients','Anything that speaks HTTP/1.1, HTTP/2 or gRPC to the ports server.php declared. TLS ends in Go, from certificate files or ACME.','internal/servertls/'],
+srv:['Go servers','Go’s own net/http and grpc-go, built from what server.php declared. Each connection gets a goroutine from Go; Cairo adds none. Static files, the response cache, compression, metrics and the WebSocket protocol are all here, in Go.','internal/httpserver/ · internal/grpcserver/'],
+rt:['Router and middleware','The route is matched in Go and the middleware you declared runs in Go. What reaches PHP is an event: method, path, headers, route parameters and the body, encoded straight into Cairo’s binary wire format.','internal/httpserver/server.go (AppendWire) · internal/middleware/'],
+dsp:['Dispatch','Picks the request thread with the fewest calls in flight, passing over one that has run one fiber for more than 5 ms, and preferring one that is awake and back within 50 µs (waking a thread costs about 10 µs). Then the goroutine only waits for the answer on a channel.','internal/core/dispatch.go'],
+ops:['Operation goroutines','When a fiber asks Go for I/O (a gRPC client call, a dial, a DNS lookup, a stream write) the operation runs on a goroutine under the request’s context.Context. A goroutine that finished waits for the thread’s next operation instead of ending, up to 256 per thread, and before it sleeps it watches a slot of the thread for 20 µs: a fiber’s next call finds it awake, where two sleeping sides paid two thread wake-ups (a lone call went from about 50 µs to 2).','internal/core/operation.go · opworker.go · opwatch.go · goops.go'],
+col:['Collector','One goroutine for the whole process. It takes every message the PHP threads left in the outbox: answers, “I have booted”, “I have ended”, and hands each answer to the goroutine waiting in Dispatch.','internal/core/outbox.go (collect)'],
+ib1:['A thread’s inbox','A lock-free stack in C, one per PHP thread: any goroutine pushes with one compare-and-swap, the thread takes everything at once. The sender wakes the thread only if it sleeps: a futex, or the thread’s eventfd when it sleeps in its epoll.','internal/core/queue.h · loop.c · mailbox.go'],
+ib2:['Every thread has one','Each request thread and each offload thread has its own inbox and its own mailbox of counters that Go and C both read without a call: how many events were queued and taken, since when the thread runs PHP. It also owns one message, in static memory, that a short operation result crosses in.','internal/core/mailbox.go · loop.c (owns)'],
+ibo:['Offload inboxes','A request thread puts an offload() job straight into the inbox of the offload thread with the least to do. Go is not involved.','internal/core/offload.c'],
+obx:['The outbox','One lock-free queue that every PHP thread shares for what it has for Go. A thread writes the eventfd only when the collector is asleep, so under load an answer costs one malloc and one CAS.','internal/core/outbox.c'],
+lp:['The thread’s loop','Written in PHP (Scheduler::run) with the heavy parts in C: resume the fibers that are ready, take the events from the inbox, and when there is nothing to do, sleep, all without calling Go. After handing Go something it watches its inbox for 6 µs before sleeping.','internal/core/php/scheduler.php · loop.c · fibers.c'],
+ep:['epoll and timers','Each PHP thread has its own epoll. A fiber that waits on a socket, a sleep, a channel or a lock is parked here, in C, on its own stack. The loop wakes it when its socket is ready or its time is up. No goroutine is involved.','internal/core/sockets.c · parked.c · php/waits.php'],
+fib:['Fibers','Every request starts in a fiber; async() tasks are fibers too. Fibers of one thread take turns: one runs until it waits, then the loop runs the next. A request’s Context, its RequestLocal statics, its output buffers and its world travel with its fibers.','fibers.c · fiber_local.c · fiber_output.c · worlds.c'],
+t2:['More request threads','threads(’auto’) starts one per CPU. Each is a C pthread with its own PHP globals (ZTS), its own loop, inbox and epoll. Go raises GOMAXPROCS by the number of PHP threads so a thread that calls into Go finds a free processor.','internal/core/engine.go (Start)'],
+off:['Offload threads','PHP threads for CPU work, one per CPU by default. A job runs from start to end on one of them, so the request threads keep switching fibers meanwhile.','internal/core/offload.c · php/offload.php'],
+boot:['The boot thread','Starts PHP, runs server.php once to collect the declaration (the declare phase) and, at the very end, shuts PHP down. PHP needs both on the same system thread.','internal/core/engine.go (bootThread) · internal/spec/']};
+
+const nodeSvg=(id,n)=>{const two=!!n.s;return `<g class="n ${n.c}" data-id="${id}" tabindex="0" role="button" aria-label="${n.l}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/><text x="${n.x+12}" y="${two?n.y+23:n.y+n.h/2+5}">${n.l}</text>${two?`<text class="s" x="${n.x+12}" y="${n.y+41}">${n.s}</text>`:''}</g>`};
+function mapSvg(){
+  const z=MAP.zones.map(z=>`<g class="zone ${z.c}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="10"/><text x="${z.x+12}" y="${z.y+24}">${z.l}</text></g>`).join('');
+  const f=MAP.frames.map((f,i)=>`<g class="n php${i?' fibs':''}" ${i?'data-id="fib"':''}><rect class="frame" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="8" style="fill:none"/></g><text class="frame-l" x="${f.x+f.w-10}" y="${f.y+(i?18:22)}" text-anchor="end">${f.l}</text>`).join('');
+  const p=Object.entries(MAP.paths).map(([k,d])=>`<path class="r" data-p="${k}" d="${d}"/>`).join('');
+  const n=Object.entries(MAP.nodes).map(([k,v])=>nodeSvg(k,v)).join('');
+  const fb=MAP.fibers.map(b=>`<g class="n php" data-id="${b.id}" tabindex="0" role="button" aria-label="fiber ${b.s}"><circle cx="${b.x}" cy="212" r="16"/><text x="${b.x}" y="217" text-anchor="middle">${b.l}</text></g><text class="lbl" x="${b.x}" y="250" text-anchor="middle">${b.s}</text>`).join('');
+  return `<svg viewBox="${MAP.vb}" role="img" aria-label="Cairo's process: Go servers and goroutines on the left, lock-free C queues in the middle, PHP threads with their loops, epolls and fibers on the right">${z}${p}${f}${n}${fb}<g class="toks"></g></svg>`;
+}
+
+/* ---------- the non-blocking map ---------- */
+const NB={vb:'0 0 1000 560',
+zones:[{x:4,y:12,w:256,h:536,c:'php',l:'A PHP call in a fiber'},{x:284,y:12,w:316,h:536,c:'c',l:'Where Cairo catches the wait'},{x:624,y:12,w:372,h:536,c:'plain',l:'What the wait becomes'}],
+frames:[{x:296,y:44,w:292,h:234,l:'Cairo’s own hooks'},{x:296,y:300,w:292,h:150,l:'libc calls defined in the binary'}],
+nodes:{
+c1:{x:16,y:46,w:232,h:42,l:'sleep(1)',c:'php'},
+c2:{x:16,y:100,w:232,h:42,l:'PDO MySQL query',c:'php'},
+c3:{x:16,y:154,w:232,h:42,l:'curl_exec()',c:'php'},
+c4:{x:16,y:208,w:232,h:42,l:'PDO pgsql query',c:'php'},
+c5:{x:16,y:262,w:232,h:42,l:'connect · DNS · TLS',c:'php'},
+c6:{x:16,y:316,w:232,h:42,l:'Memcached::get()',c:'php'},
+c7:{x:16,y:370,w:232,h:42,l:'flock($f, LOCK_EX)',c:'php'},
+c8:{x:16,y:424,w:232,h:42,l:'fsync($f)',c:'php'},
+c9:{x:16,y:478,w:232,h:42,l:'an unlisted extension',c:'php'},
+h1:{x:308,y:70,w:268,h:34,l:'sleep() → a timer in C',c:'c'},
+h2:{x:308,y:110,w:268,h:34,l:'PHP stream transports',c:'c'},
+h3:{x:308,y:150,w:268,h:34,l:'curl_easy_perform()',c:'c'},
+h4:{x:308,y:190,w:268,h:34,l:'libpq’s poll()',c:'c'},
+h5:{x:308,y:230,w:268,h:34,l:'Go: dial, DNS, TLS',c:'c'},
+q:{x:308,y:326,w:268,h:50,l:'Function listed?',s:'a mark on the running function',c:'c'},
+g:{x:308,y:388,w:268,h:50,l:'Its gate, if it has one',s:'turns · per connection · max N',c:'c'},
+sys:{x:308,y:472,w:268,h:42,l:'Not listed: plain syscall',c:'bad'},
+o1:{x:640,y:46,w:340,h:76,l:'Fiber parks on the thread',s:'on its epoll or a timer, in C',c:'php'},
+o2:{x:640,y:150,w:340,h:64,l:'A goroutine does the wait',s:'a Go operation; the fiber parks',c:'go'},
+o3:{x:640,y:242,w:340,h:64,l:'Fiber asks again later',s:'after 1, 2, 4, 8, then every 16 ms',c:'php'},
+o4:{x:640,y:452,w:340,h:76,l:'The thread blocks',s:'every fiber on it waits',c:'bad'}},
+routes:{c1:['h1','o1'],c2:['h2','o1'],c3:['h3','o1'],c4:['h4','o1'],c5:['h5','o2'],c6:['q','g','o1'],c7:['q','o3'],c8:['q','o2'],c9:['q','sys','o4']}};
+NB.nodes.o1.s2='the thread runs other fibers';
+function nbPath(from,via){
+  const N=NB.nodes,a=N[from];let x=a.x+a.w,y=a.y+a.h/2,d=`M${x} ${y}`;
+  via.forEach((id,i)=>{const b=N[id],ty=b.y+b.h/2;
+    if(i>0&&N[via[i-1]].x===b.x){d+=` L${b.x-7} ${y} L${b.x-7} ${ty} L${b.x} ${ty}`;y=ty;if(i<via.length-1)d+=` L${b.x+b.w} ${ty}`;return}
+    const lane=b.x<600?272+(+from.slice(1))*2:612;d+=` L${lane} ${y} L${lane} ${ty} L${b.x} ${ty}`;x=b.x+b.w;y=ty;
+    if(i<via.length-1&&N[via[i+1]].x!==b.x)d+=` L${x} ${ty}`;});
+  return d;}
+function nbSvg(){
+  const z=NB.zones.map(z=>`<g class="zone ${z.c}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="10"/><text x="${z.x+12}" y="${z.y+24}">${z.l}</text></g>`).join('');
+  const f=NB.frames.map(f=>`<rect class="frame" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="8"/><text class="frame-l" x="${f.x+10}" y="${f.y+16}">${f.l}</text>`).join('');
+  const p=Object.entries(NB.routes).map(([k,v])=>`<path class="r" data-p="${k}" d="${nbPath(k,v)}"/>`).join('');
+  const n=Object.entries(NB.nodes).map(([k,v])=>nodeSvg(k,v)+(v.s2?`<text class="lbl" x="${v.x+12}" y="${v.y+60}">${v.s2}</text>`:'')).join('');
+  return `<svg viewBox="${NB.vb}" role="img" aria-label="Nine PHP calls and the layer of Cairo that catches each wait: Cairo's hooks, libc calls defined in the binary with a gate, or the plain system call">${z}${f}${p}${n}<g class="toks"></g></svg>`;
+}
+
+/* ---------- tokens ---------- */
+function runToks(svg,toks,state,done){
+  const layer=svg.querySelector('.toks');layer.innerHTML='';const my=++state.run;let i=0;
+  const next=()=>{if(my!==state.run)return;if(i>=toks.length){done&&done();return}
+    const t=toks[i++],p=svg.querySelector(`[data-p="${t.p}"]`);if(!p){next();return}
+    const g=document.createElementNS(NS,'g');g.setAttribute('class','tok '+(t.c||''));const w=t.l.length*7.4+18;
+    g.innerHTML=`<rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text y="4">${t.l}</text>`;
+    const L=p.getTotalLength(),p0=p.getPointAtLength(t.rev?L:0);g.setAttribute('transform',`translate(${p0.x},${p0.y})`);layer.appendChild(g);
+    const L2=L,dur=reduce?0:Math.min(1800,Math.max(650,L*2.6)),t0=performance.now();
+    const f=now=>{if(my!==state.run){g.remove();return}const k=dur?Math.min(1,(now-t0)/dur):1,e=k<.5?2*k*k:1-((-2*k+2)**2)/2;
+      const pt=p.getPointAtLength((t.rev?1-e:e)*L);g.setAttribute('transform',`translate(${pt.x},${pt.y})`);
+      if(k<1)requestAnimationFrame(f);else{if(i<toks.length)g.remove();else g.innerHTML='<circle r="7"/>';next()}};
+    requestAnimationFrame(f)};
+  next();}
+function light(svg,on,hot){
+  svg.classList.toggle('focus',!!(on&&on.length));
+  svg.querySelectorAll('.n').forEach(n=>n.classList.toggle('on',!!on&&on.includes(n.dataset.id)));
+  svg.querySelectorAll('.r').forEach(r=>{const h=hot.find(t=>t.p===r.dataset.p);r.setAttribute('class','r'+(h?' hot '+(h.c||''):''))});}
+
+/* ---------- a step player ---------- */
+function player(host,svgFn,tracks,tabsHost){
+  host.innerHTML=`<div class="stage"><div><div class="scroll"><div class="dg">${svgFn()}</div></div><p class="hint">Scroll the drawing sideways to see all of it.</p></div><div class="panel"><div class="k"></div><h3></h3><div class="t"></div><div class="files"></div><div class="ctrl"><button class="prev" aria-label="Previous step">←</button><button class="pri pl">▶ Play</button><button class="next" aria-label="Next step">→</button><div class="dots"></div></div></div></div>`;
+  const svg=host.querySelector('svg'),P=host.querySelector('.panel'),st={run:0,i:0,timer:0,playing:false};
+  let steps=tracks[0].steps;
+  const show=i=>{st.i=i;const s=steps[i];clearTimeout(st.timer);
+    P.querySelector('.k').textContent=`Step ${i+1} of ${steps.length}`;P.querySelector('h3').textContent=s.n;
+    P.querySelector('.t').innerHTML=s.t;P.querySelector('.files').textContent=s.f||'';
+    P.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',j===i));
+    light(svg,s.on,s.tok||[]);
+    runToks(svg,s.tok||[],st,()=>{if(st.playing){st.timer=setTimeout(()=>{if(st.i<steps.length-1)show(st.i+1);else stop()},2600)}});};
+  const stop=()=>{st.playing=false;P.querySelector('.pl').textContent='▶ Play'};
+  const setTrack=k=>{steps=tracks[k].steps;P.querySelector('.dots').innerHTML=steps.map((_,j)=>`<i data-j="${j}" title="Step ${j+1}"></i>`).join('');stop();show(0);
+    if(tabsHost)tabsHost.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===k))};
+  P.querySelector('.prev').onclick=()=>{stop();show(Math.max(0,st.i-1))};
+  P.querySelector('.next').onclick=()=>{stop();show(Math.min(steps.length-1,st.i+1))};
+  P.querySelector('.pl').onclick=()=>{if(st.playing){stop();return}st.playing=true;P.querySelector('.pl').textContent='❚❚ Pause';show(st.i>=steps.length-1?0:st.i)};
+  P.querySelector('.dots').onclick=e=>{const j=e.target.dataset.j;if(j!==undefined){stop();show(+j)}};
+  host.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){stop();show(Math.min(steps.length-1,st.i+1))}if(e.key==='ArrowLeft'){stop();show(Math.max(0,st.i-1))}});
+  svg.addEventListener('click',e=>{const n=e.target.closest('.n');const id=n&&n.dataset.id;const k=steps.findIndex(s=>s.on&&s.on[0]===id);if(k>=0){stop();show(k)}});
+  if(tabsHost){tabsHost.innerHTML=tracks.map((t,j)=>`<button aria-pressed="${!j}">${t.name}</button>`).join('');tabsHost.querySelectorAll('button').forEach((b,j)=>b.onclick=()=>setTrack(j))}
+  setTrack(0);
+}
+
+/* ---------- the hero: a map to click, with a request going round ---------- */
+{
+  const host=document.getElementById('heroDg'),panel=document.getElementById('heroPanel');
+  host.innerHTML=mapSvg();const svg=host.querySelector('svg'),st={run:0};
+  const intro=`<div class="k">The map</div><h3>One process, three parts</h3><div class="t"><p><b style="color:var(--go)">Go</b> owns the network: it accepts connections, routes, runs middleware and every I/O a fiber asks it for.</p><p><b style="color:var(--accent)">C queues</b> carry messages between the two without locks and without calling into Go.</p><p><b style="color:var(--php)">PHP threads</b> run your code: each has a loop, its own epoll, and many fibers.</p></div><div class="parts">${Object.keys(INFO).map(k=>`<button data-k="${k}"><i style="background:var(--${['ib1','ib2','ibo','obx'].includes(k)?'sand':['lp','ep','fib','t2','off','boot'].includes(k)?'php':k==='cli'?'dim':'go'})"></i>${INFO[k][0]}</button>`).join('')}</div>`;
+  const pick=k=>{const v=INFO[k];if(!v)return;panel.innerHTML=`<div class="k">Part of the map</div><h3>${v[0]}</h3><div class="t"><p>${v[1]}</p></div><div class="files">${v[2]}</div><div class="ctrl"><button class="back">← All parts</button></div>`;
+    panel.querySelector('.back').onclick=()=>{panel.innerHTML=intro;bind();light(svg,[],[])};light(svg,[k==='fib'?'fA':k,...(k==='fib'?['fB','fC','fD','fib']:[])],[])};
+  const bind=()=>panel.querySelectorAll('.parts button').forEach(b=>b.onclick=()=>pick(b.dataset.k));
+  panel.innerHTML=intro;bind();
+  svg.addEventListener('click',e=>{const n=e.target.closest('.n');if(!n)return;let k=n.dataset.id;if(/^f[A-D]$/.test(k))k='fib';pick(k)});
+  svg.addEventListener('keydown',e=>{if(e.key==='Enter'){const n=e.target.closest('.n');if(n){let k=n.dataset.id;if(/^f[A-D]$/.test(k))k='fib';pick(k)}}});
+  const loop=[[{p:'in',l:'GET /a'},{p:'rt',l:'event',c:'go'},{p:'push',l:'msg'},{p:'take',l:'msg'},{p:'start',l:'A',c:'php'},{p:'park',l:'waits',c:'php'}],
+              [{p:'wake',l:'ready',c:'php'},{p:'start',l:'A',c:'php'},{p:'ans',l:'answer'},{p:'col',l:'answer'},{p:'rep',l:'reply',c:'go'},{p:'out',l:'200'}]];
+  let li=0,vis=true;
+  const tick=()=>{if(!vis||reduce)return;runToks(svg,loop[li],st,()=>setTimeout(()=>{li=(li+1)%loop.length;tick()},li?1600:500))};
+  new IntersectionObserver(es=>{const was=vis;vis=es[0].isIntersecting;if(vis&&!was)tick();if(!vis)st.run++}).observe(host);
+  tick();
+}
+
+/* ---------- start-up ---------- */
+player(document.getElementById('bootP'),mapSvg,[{name:'Start-up',steps:[
+{n:'cairo serve server.php',on:['boot'],t:'<p>Go starts and writes the PHP files embedded in the binary (the core’s and every extension’s) into one directory. Then it starts PHP on a <b>boot thread</b>, through Cairo’s own SAPI, compiled into the binary.</p>',f:'cmd/cairo · internal/core/engine.go (Start, writeRuntime) · cairo.c'},
+{n:'The declare phase',on:['boot'],tok:[{p:'decl',l:'declaration',c:'php'}],t:'<p>The boot thread runs <code>server.php</code> once. The <code>App</code> it returns describes servers, routes, threads, the concurrency mode and every extension setting, and goes to Go as the declaration. No request is served by this run.</p>',f:'internal/core/php/app.php · internal/spec/ · goCairoSpec'},
+{n:'Go builds the servers',on:['srv','rt'],t:'<p>Go reads its part of the declaration: listen addresses, routes, middleware, TLS, the gRPC services from your .proto. It raises GOMAXPROCS by the number of PHP threads and sets GOGC to 400, because request data lives in PHP and Go’s own heap stays small.</p>',f:'internal/httpserver/declaration.go · internal/grpcserver/ · engine.go'},
+{n:'PHP threads start',on:['lp','t2','off','fA','fB','fC','fD','ep'],t:'<p>Cairo starts the request threads and the offload threads as C pthreads, one per CPU each unless you set a number. Every thread runs <code>runtime.php</code> and then <code>server.php</code> itself, so it holds its own copy of your app and its classes, then comes to its loop.</p>',f:'engine.go (startThread) · internal/core/php/runtime.php · cairo.c'},
+{n:'"I am ready", through the outbox',on:['lp','obx','col'],tok:[{p:'ready',l:'ready'},{p:'col',l:'ready'}],t:'<p>The first time a thread reaches its loop it leaves a <code>READY</code> message in the outbox. Once every thread has, the servers start listening, so the first request never waits for a boot.</p>',f:'loop.c (at_loop) · outbox.c (cairo_outbox_ready) · outbox.go'},
+{n:'Kept alive by a supervisor',on:['t2','dsp'],t:'<p>A thread that dies of a fatal error is replaced under the same id and inbox. A thread that reaches <code>maxRequests()</code> or <code>maxMemory()</code> gets a replacement that boots first and takes its slot. A reload (<code>--watch</code> or SIGUSR1) replaces threads a quarter at a time after one trial thread proves the new code starts.</p>',f:'supervise.go · drain.go · reload.go'}]}]);
+
+/* ---------- a request's life ---------- */
+player(document.getElementById('lifeP'),mapSvg,[
+{name:'A normal request',steps:[
+{n:'A request arrives',on:['cli','srv'],tok:[{p:'in',l:'GET /a'}],t:'<p>Go’s net/http (or grpc-go for gRPC) reads the request on the connection’s goroutine. TLS and HTTP/2 are Go’s; PHP never sees a socket of the client.</p>',f:'internal/httpserver/server.go'},
+{n:'Routed, then encoded',on:['rt'],tok:[{p:'rt',l:'event',c:'go'}],t:'<p>The router picks the route and Go middleware runs. The request becomes an <b>event</b>: type, id, deadline, route, method, path, query, headers, params, remote address, encoded straight into the tagged binary wire format. The body goes behind it as raw bytes.</p>',f:'server.go (fill, AppendWire) · internal/wire/'},
+{n:'Dispatch picks a thread',on:['dsp','ib1'],t:'<p>Fewest calls in flight wins, among threads that have not been stuck in one fiber for 5 ms. A thread that is running PHP right now and will be back within 50 µs goes first, because waking a sleeping one costs about 10 µs on two cores.</p>',f:'internal/core/dispatch.go (leastBusy, acquire)'},
+{n:'Pushed into the inbox',on:['dsp','ib1'],tok:[{p:'push',l:'msg'}],t:'<p>The call goes into the thread’s table, the event is copied into one C message and pushed onto the inbox with one compare-and-swap. If the thread sleeps, the sender wakes it: a futex, or its eventfd when it sleeps in epoll. The goroutine now only waits on a channel.</p>',f:'dispatch.go (begin) · loop.c (cairo_inbox_call, cairo_inbox_queue)'},
+{n:'The thread takes it',on:['ib1','lp'],tok:[{p:'take',l:'msg'}],t:'<p>The thread’s loop takes the whole inbox with one atomic exchange, oldest first, and <code>wire.c</code> decodes the event into a PHP array. No call into Go happened on either side.</p>',f:'loop.c (cairo_next_event) · wire.c'},
+{n:'A fiber for request A',on:['lp','fA'],tok:[{p:'start',l:'A',c:'php'}],t:'<p>The scheduler makes the request’s <code>Context</code> (its id and Go’s deadline) and starts the request in a fiber, reusing an idle one when the thread has one. The fiber builds <code>Http\\Request</code> and calls your handler with it and the Context.</p>',f:'php/scheduler.php (start, startFiber) · fibers.c · php/http_answer.php'},
+{n:'A waits on the database',on:['fA','ep','fB'],tok:[{p:'park',l:'socket',c:'php'}],t:'<p>PDO MySQL reads through a PHP stream whose read Cairo hooked: the socket is armed in the thread’s epoll and fiber A parks. The loop moves on and runs B and C. No goroutine waits for A.</p>',f:'internal/sapi/socket_hook.c · php/waits.php · sockets.c'},
+{n:'Or A asks Go for something',on:['fA','ops'],tok:[{p:'op',l:'Go::call',c:'go'}],t:'<p>A gRPC client call, a dial, a DNS lookup: <code>Go::call()</code> crosses into Go once (<code>goFiberCall</code>), which starts the operation on a goroutine under the request’s <code>context.Context</code> and returns its id at once. The fiber suspends.</p>',f:'internal/core/php/go.php · waitops.go · operation.go (submit)'},
+{n:'The result comes back as an event',on:['ops','ib1','lp'],tok:[{p:'opres',l:'io',c:'go'},{p:'take',l:'io'}],t:'<p>The goroutine pushes an <code>io</code> event with the result into the same inbox. If the request’s context ended first, the event carries <code>deadline_exceeded</code> or <code>canceled</code>, and PHP throws the matching exception.</p>',f:'operation.go (runOp, perform) · scheduler.php (waitIO)'},
+{n:'A resumes',on:['ep','lp','fA'],tok:[{p:'wake',l:'ready',c:'php'},{p:'start',l:'A',c:'php'}],t:'<p>The socket became readable (or the <code>io</code> event arrived): the loop resumes fiber A where it suspended. To your code, the query simply returned.</p>',f:'loop.c · fibers.c (cairo_run_ready)'},
+{n:'A answers',on:['fA','obx'],tok:[{p:'ans',l:'answer'}],t:'<p>Your handler returns a <code>Response</code>. Status and headers are encoded in C in the HTTP server’s own format, the body follows as bytes, and <code>cairo_answer()</code> pushes it all onto the shared outbox. The thread goes straight on with its other fibers.</p>',f:'internal/sapi/http_answer.c · outbox.c (cairo_answer)'},
+{n:'The collector hands it over',on:['obx','col','dsp'],tok:[{p:'col',l:'answer'},{p:'rep',l:'reply',c:'go'}],t:'<p>The collector goroutine takes the outbox, finds the call in the thread’s table and sends the reply on the channel the request’s goroutine waits on. A body of 32 KiB or more is lent: Go reads it in C memory, no copy.</p>',f:'internal/core/outbox.go (collect, answer)'},
+{n:'Written to the client',on:['dsp','srv','cli'],tok:[{p:'out',l:'200 OK'}],t:'<p>The request’s goroutine decodes status and headers, compresses if declared, writes, and frees a lent body. In PHP the request’s context ends, its parked waits end, its RequestLocal values go, and the fiber goes idle for the next request.</p>',f:'server.go (callPHP, write) · scheduler.php (serve)'}]},
+{name:'Past its deadline',steps:[
+{n:'A runs too long',on:['fA','lp'],t:'<p>Request A has a deadline: <code>Middleware::timeout()</code> gave it one, or a gRPC client sent one. Its handler is stuck in a loop that never waits. Its thread runs nothing else meanwhile, and dispatch stops sending new requests there after 5 ms.</p>',f:'dispatch.go (stuckAfter)'},
+{n:'Go answers 504 at once',on:['dsp','srv','cli'],tok:[{p:'out',l:'504'}],t:'<p>The request’s <code>context.Context</code> ends. <code>Dispatch</code> returns, and the client gets <code>504 Gateway Timeout</code> right away. A helper goroutine, <code>abandon</code>, now sees the PHP side through.</p>',f:'dispatch.go (dispatch, abandon) · server.go (writeError)'},
+{n:'cancel, into the inbox',on:['dsp','ib1','lp'],tok:[{p:'push',l:'cancel'},{p:'take',l:'cancel'}],t:'<p><code>abandon</code> pushes a <code>cancel</code> event. When the loop takes it, the request’s Context ends and every fiber of the request parked on the thread is woken with <code>DeadlineExceeded</code>. Go operations under the context already ended with it.</p>',f:'scheduler.php (take: cancel) · php/waits.php (end)'},
+{n:'Interrupted every 50 ms',on:['dsp','fA'],t:'<p>A loop never reaches the inbox, so from the deadline on Go writes the thread’s VM interrupt flag every 50 ms. PHP checks it at a jump or a function’s start, and Cairo throws there. The throw passes every <code>catch</code> and <code>finally</code>; destructors still run.</p>',f:'dispatch.go (interruptEvery) · interrupt_throw.c · cairo.c (cairo_stop)'},
+{n:'The thread is free again',on:['fA','obx','col'],tok:[{p:'ans',l:'answer'},{p:'col',l:'freed',c:'bad'}],t:'<p>PHP answers or the fiber ends. Nobody waits for that answer any more, so the collector frees it, and the request’s slot is released. The thread goes on with its other requests.</p>',f:'dispatch.go (abandon) · outbox.go'}]}],document.getElementById('lifeTabs'));
+
+/* ---------- messages ---------- */
+player(document.getElementById('msgP'),mapSvg,[{name:'Crossings',steps:[
+{n:'1 · Go → PHP: an event',on:['dsp','ops','ib1'],tok:[{p:'push',l:'request'},{p:'opres',l:'io',c:'go'}],t:'<p>Every goroutine that has something for a thread (a request from dispatch, a result from an operation, <code>cancel</code>, <code>retire</code>, <code>shutdown</code>) pushes it onto that thread’s inbox. One malloc, one compare-and-swap, and a wake-up only if the thread sleeps. An operation’s result is written key by key into a buffer its goroutine keeps, and a short one (224 bytes or less) crosses with no malloc at all, in the one message the mailbox owns: the sender takes it with an atomic exchange, and the thread wipes it and gives it back once it has read the event.</p>',f:'loop.c (cairo_inbox_push, event_done) · mailbox.go (send) · operation.go (ioEvent)'},
+{n:'2 · PHP → Go: the outbox',on:['fA','obx','col'],tok:[{p:'ans',l:'answer'},{p:'col',l:'answer'}],t:'<p>Answers and a thread’s news about itself go into the one outbox. The thread writes the eventfd only if the collector sleeps, and runs no Go code: it keeps none of Go’s processors and wakes nothing in Go’s scheduler.</p>',f:'outbox.c (push, cairo_answer) · outbox.go (collect)'},
+{n:'3 · PHP asks Go: the one call',on:['fA','ops'],tok:[{p:'op',l:'goFiberCall',c:'go'}],t:'<p>The only call from a PHP thread into Go on a request’s path. <code>submit</code> finds the request’s context and hands the operation over: into the slot of the goroutine that is watching for it (the one that finished the thread’s last operation less than 20 µs ago), which wakes nobody, or else to an idle goroutine of the thread. Then it returns. The fiber then suspends until the <code>io</code> event comes back through the inbox.</p>',f:'waitops.c (cairo_fiber_call) · waitops.go · operation.go · opworker.go · opwatch.go'},
+{n:'4 · Waits that stay in PHP',on:['fA','ep','lp'],tok:[{p:'park',l:'park',c:'php'},{p:'wake',l:'wake',c:'php'}],t:'<p><code>sleep()</code>, channels, <code>select()</code>, sockets, locks and turns in an extension never reach Go. The wait is a struct on the fiber’s own stack, found by its id or its request, with its timer; the loop wakes it. A channel’s <code>recv()</code> and <code>send()</code> park on the channel itself; <code>select()</code> is for several cases at once.</p>',f:'parked.c · sockets.c · php/waits.php · php/channel.php'},
+{n:'5 · PHP → PHP: offload()',on:['fD','ibo','off','ib1'],tok:[{p:'off1',l:'job',c:'php'},{p:'off2',l:'job',c:'php'},{p:'off3',l:'result',c:'php'}],t:'<p>A request thread serializes the job and queues it straight into the offload thread with the least to do; the result is queued straight back into the request thread’s inbox. Job ids are the process’s, so a late result for a fiber that gave up finds nobody.</p>',f:'offload.c (cairo_offload_send, cairo_offload_done) · php/offload.php'},
+{n:'6 · Go nudges a running thread',on:['dsp','lp','fA'],t:'<p>For a thread that is running PHP and will not look at its inbox, Go writes the VM’s interrupt flag in that thread’s globals. The deadline’s hard stop, the blocking detector and signals for <code>cairo php</code> scripts all use it. The thread frees those globals when it ends, so both sides hold the slot’s <code>busy</code> while they touch it.</p>',f:'dispatch.go (InterruptThread) · cairo.c · internal/sapi/blocking.go · signals.c'}]}]);
+
+/* ---------- non-blocking ---------- */
+player(document.getElementById('nbP'),nbSvg,[{name:'Calls',steps:[
+{n:'sleep(1)',on:['c1','h1','o1'],tok:[{p:'c1',l:'1 s',c:'php'}],t:'<p><code>sleep()</code>, <code>usleep()</code> and <code>time_nanosleep()</code> are replaced (<code>Hook::SLEEP</code>). The fiber parks with a timer that C keeps; the loop wakes it when the time is up, or earlier if its context ends.</p>',f:'php/hooks.php (sleep) · php/waits.php (park) · parked.c'},
+{n:'PDO MySQL, mysqli, Redis clients',on:['c2','h2','o1'],tok:[{p:'c2',l:'read',c:'php'}],t:'<p>Cairo registers PHP’s <code>tcp://</code> and <code>unix://</code> transports again with a copy of their ops whose read and write wait in the thread’s epoll first. Everything built on PHP streams follows: mysqlnd, Predis, phpredis, <code>fsockopen()</code>.</p>',f:'internal/sapi/socket_hook.c (Hook::SOCKETS)'},
+{n:'curl_exec() and Guzzle',on:['c3','h3','o1'],tok:[{p:'c3',l:'transfer',c:'php'}],t:'<p>The binary defines <code>curl_easy_perform</code> and <code>curl_multi_wait</code>, so libphp’s calls land there first. Inside a fiber the transfer runs on a private multi handle, and every wait for curl’s sockets parks the fiber.</p>',f:'internal/sapi/curl_hook.c (Hook::CURL)'},
+{n:'PDO pgsql on libpq',on:['c4','h4','o1'],tok:[{p:'c4',l:'poll',c:'php'}],t:'<p>libpq waits for the server in <code>poll()</code>. The binary defines <code>poll()</code>, and a call from libpq’s code parks the fiber on the thread’s epoll. If the context ends mid-query, the connection is cut, so its late answer cannot be read as the next query’s.</p>',f:'internal/sapi/libpq_wait.c (Hook::PGSQL)'},
+{n:'connect, DNS and TLS',on:['c5','h5','o2'],tok:[{p:'c5',l:'dial',c:'go'}],t:'<p>A stream’s connect goes through Go’s dialer, <code>gethostbyname()</code> through Go’s resolver, and TLS is <code>crypto/tls</code>: PHP holds one end of a socket pair that a goroutine pumps to the real connection. Each is a Go operation.</p>',f:'socket_hook.c · hookops.go (dial, lookup, starttls) · tls_unix.go'},
+{n:'Memcached, MongoDB, LDAP, AMQP…',on:['c6','q','g','o1'],tok:[{p:'c6',l:'recv',c:'php'}],t:'<p>The library calls libc’s <code>recv()</code>, which is the binary’s. It reads the running PHP function: <code>Memcached::get</code> is memcached’s, on the <code>LOADED</code> list at one fiber per connection. Past the gate, <code>recv</code> runs with <code>MSG_DONTWAIT</code>, and on <code>EAGAIN</code> the fiber parks on epoll.</p>',f:'nonblock.c (nb_listed) · nonblock_sockets.c · nonblock_wait.c (nb_park) · nonblock_each.c'},
+{n:'flock() and other locks',on:['c7','q','o3'],tok:[{p:'c7',l:'lock',c:'php'}],t:'<p>The kernel cannot end a wait for a lock, so no thread may sit in one. The fiber tries without waiting, and if the lock is held it asks again after 1, 2, 4, 8 ms, then every 16 ms. The same for record locks and System V semaphores.</p>',f:'nonblock_calls.c (lock_pause, lock_on_fiber) · nonblock_sysv.c'},
+{n:'fsync() and the resolver',on:['c8','q','o2'],tok:[{p:'c8',l:'filewait',c:'go'}],t:'<p>A wait with no descriptor to watch is handed to a goroutine (<code>filewait</code>), and the fiber parks. libc’s own resolver calls (<code>res_nsearch</code>, <code>getnameinfo</code>) run on goroutines too, 32 at a time, with their own copy of the memory they write.</p>',f:'nonblock_wait.c (nb_handoff) · nonblock.go · nonblock_libc.c · libcwait.go'},
+{n:'An extension nobody listed',on:['c9','q','sys','o4'],tok:[{p:'c9',l:'recv',c:'bad'}],t:'<p>No mark on the running function: the binary makes the plain system call and the thread waits, with every fiber on it. <code>detectBlocking()</code> names the function that held it. Fix with one <code>nonBlocking()</code> line, <code>offload()</code>, or isolated mode, where a block costs only its own request.</p>',f:'nonblock.c · internal/sapi/blocking.go'}]}]);
+
+/* ---------- timelines ---------- */
+const COL={A:'var(--sand)',B:'var(--php)',C:'var(--go)',F1:'var(--sand)',F2:'#E58FB4',F3:'var(--go)',F4:'var(--php)'};
+function timelines(host,blocks,T,keyHost,key){
+  const ticks=[];for(let t=0;t<=T+1e-9;t+=T>2?0.5:0.2)ticks.push(+t.toFixed(1));
+  host.innerHTML=blocks.map(b=>`<div class="tlb play"><h4>${b.name}</h4><div class="v">${b.v}</div>${b.rows.map(r=>`<div class="row"><span>${r.l}</span><div class="trk">${r.s.map(s=>{const[a,z,k,c,txt]=s,full=T*2.6;return `<div class="seg ${k}" style="left:${a/T*100}%;width:${(z-a)/T*100}%;--c:${COL[c]||'var(--dim)'};--dl:${a/T*full}s;--d:${Math.max(.15,(z-a)/T*full)}s">${txt||''}</div>`}).join('')}</div></div>`).join('')}<div class="axis"><span></span><div>${ticks.map(t=>`<b style="left:${t/T*100}%">${t}s</b>`).join('')}</div></div><button class="rp">↻ Replay</button></div>`).join('');
+  host.querySelectorAll('.rp').forEach(b=>b.onclick=()=>{const x=b.closest('.tlb');x.classList.remove('play');void x.offsetWidth;x.classList.add('play')});
+  keyHost.innerHTML=key.map(([k,c,l])=>`<span><i class="seg ${k}" style="position:static;display:inline-block;--c:${c}"></i>${l}</span>`).join('');
+  if(!reduce){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('play');void e.target.offsetWidth;e.target.classList.add('play');io.unobserve(e.target)}}),{threshold:.4});host.querySelectorAll('.tlb').forEach(x=>io.observe(x))}
+}
+timelines(document.getElementById('modes'),[
+{name:'Fiber mode',v:'The thread is busy only 0.6 s in all. All three answered by 1.4 s.',rows:[
+ {l:'Thread',s:[[0,.1,'run','A'],[.1,.2,'run','B'],[.2,.3,'run','C'],[1.1,1.2,'run','A'],[1.2,1.3,'run','B'],[1.3,1.4,'run','C']]},
+ {l:'Request A',s:[[0,.1,'run','A'],[.1,1.1,'wait','A','waits for the DB, parked'],[1.1,1.2,'run','A']]},
+ {l:'Request B',s:[[0,.1,'queue','B'],[.1,.2,'run','B'],[.2,1.2,'wait','B','parked'],[1.2,1.3,'run','B']]},
+ {l:'Request C',s:[[0,.2,'queue','C'],[.2,.3,'run','C'],[.3,1.3,'wait','C','parked'],[1.3,1.4,'run','C']]}]},
+{name:'Isolated mode',v:'The thread is held through each wait. The last answer comes at 3.6 s; more threads are the remedy.',rows:[
+ {l:'Thread',s:[[0,.1,'run','A'],[.1,1.1,'held','A','held by A'],[1.1,1.2,'run','A'],[1.2,1.3,'run','B'],[1.3,2.3,'held','B','held by B'],[2.3,2.4,'run','B'],[2.4,2.5,'run','C'],[2.5,3.5,'held','C','held by C'],[3.5,3.6,'run','C']]},
+ {l:'Request A',s:[[0,.1,'run','A'],[.1,1.1,'wait','A','waits'],[1.1,1.2,'run','A']]},
+ {l:'Request B',s:[[0,1.2,'queue','B','in C’s queue'],[1.2,1.3,'run','B'],[1.3,2.3,'wait','B','waits'],[2.3,2.4,'run','B']]},
+ {l:'Request C',s:[[0,2.4,'queue','C','in C’s queue'],[2.4,2.5,'run','C'],[2.5,3.5,'wait','C','waits'],[3.5,3.6,'run','C']]}]},
+{name:'Classic mode',v:'As isolated, plus a PHP request started and ended around each one (sand, drawn wider than it is).',rows:[
+ {l:'Thread',s:[[0,.04,'boot'],[.04,.14,'run','A'],[.14,1.14,'held','A','held by A'],[1.14,1.24,'run','A'],[1.24,1.28,'boot'],[1.28,1.32,'boot'],[1.32,1.42,'run','B'],[1.42,2.42,'held','B','held by B'],[2.42,2.52,'run','B'],[2.52,2.56,'boot'],[2.56,2.6,'boot'],[2.6,2.7,'run','C'],[2.7,3.7,'held','C','held by C'],[3.7,3.8,'run','C'],[3.8,3.84,'boot']]},
+ {l:'Request A',s:[[0,.04,'boot'],[.04,.14,'run','A'],[.14,1.14,'wait','A','waits'],[1.14,1.24,'run','A'],[1.24,1.28,'boot']]},
+ {l:'Request B',s:[[0,1.28,'queue','B','in C’s queue'],[1.28,1.32,'boot'],[1.32,1.42,'run','B'],[1.42,2.42,'wait','B','waits'],[2.42,2.52,'run','B'],[2.52,2.56,'boot']]},
+ {l:'Request C',s:[[0,2.56,'queue','C','in C’s queue'],[2.56,2.6,'boot'],[2.6,2.7,'run','C'],[2.7,3.7,'wait','C','waits'],[3.7,3.8,'run','C'],[3.8,3.84,'boot']]}]}
+],3.9,document.getElementById('modeKey'),[['run','var(--sand)','runs PHP'],['wait','var(--sand)','waits for I/O'],['held','var(--php)','thread held by a waiting request'],['queue','','waits for a thread'],['boot','var(--sand)','PHP request start or end']]);
+
+timelines(document.getElementById('gates'),[
+{name:'Not listed: the call blocks',v:'F4 waits 1.1 s for a thread that does nothing but wait. Everything is done at 1.25 s.',rows:[
+ {l:'Thread',s:[[0,.4,'block','F1','blocked'],[.4,.8,'block','F2','blocked'],[.8,1.2,'block','F3','blocked'],[1.2,1.25,'run','F4']]},
+ {l:'F1 · conn 1',s:[[0,.4,'block','F1']]},
+ {l:'F2 · conn 1',s:[[0,.4,'queue','F2'],[.4,.8,'block','F2']]},
+ {l:'F3 · conn 2',s:[[0,.8,'queue','F3'],[.8,1.2,'block','F3']]},
+ {l:'F4 · other request',s:[[.1,1.2,'queue','F4','waits for the thread'],[1.2,1.25,'run','F4']]}]},
+{name:'Turns: one fiber of the thread inside the extension',v:'The thread is free: F4 runs at 0.1 s. The extension sees one call at a time, as it does under PHP-FPM.',rows:[
+ {l:'Thread',s:[[0,.02,'run','F1'],[.1,.15,'run','F4'],[.4,.42,'run','F2'],[.8,.82,'run','F3']]},
+ {l:'F1 · conn 1',s:[[0,.4,'wait','F1','parked']]},
+ {l:'F2 · conn 1',s:[[0,.4,'gate','F2','at the gate'],[.4,.8,'wait','F2','parked']]},
+ {l:'F3 · conn 2',s:[[0,.8,'gate','F3','at the gate'],[.8,1.2,'wait','F3','parked']]},
+ {l:'F4 · other request',s:[[.1,.15,'run','F4']]}]},
+{name:'Per connection: one fiber at a time on each connection',v:'F1 and F3 wait together; F2 waits only for F1, which uses the same connection. Done at 0.8 s.',rows:[
+ {l:'Thread',s:[[0,.02,'run','F1'],[.02,.04,'run','F3'],[.1,.15,'run','F4'],[.4,.42,'run','F2']]},
+ {l:'F1 · conn 1',s:[[0,.4,'wait','F1','parked']]},
+ {l:'F2 · conn 1',s:[[0,.4,'gate','F2','conn 1’s gate'],[.4,.8,'wait','F2','parked']]},
+ {l:'F3 · conn 2',s:[[.02,.42,'wait','F3','parked']]},
+ {l:'F4 · other request',s:[[.1,.15,'run','F4']]}]},
+{name:'Concurrent: no gate (max N caps how many)',v:'All three wait at once and finish at 0.42 s. Only for a library that allows overlapping calls on one connection.',rows:[
+ {l:'Thread',s:[[0,.02,'run','F1'],[.02,.04,'run','F2'],[.04,.06,'run','F3'],[.1,.15,'run','F4']]},
+ {l:'F1 · conn 1',s:[[0,.4,'wait','F1','parked']]},
+ {l:'F2 · conn 1',s:[[.02,.42,'wait','F2','parked']]},
+ {l:'F3 · conn 2',s:[[.04,.44,'wait','F3','parked']]},
+ {l:'F4 · other request',s:[[.1,.15,'run','F4']]}]}
+],1.3,document.getElementById('gateKey'),[['run','var(--php)','runs PHP'],['wait','var(--sand)','parked, thread free'],['gate','var(--sand)','waits for its turn'],['block','','thread blocked'],['queue','','waits for the thread']]);
+
+/* ---------- worlds ---------- */
+{
+  const host=document.getElementById('world'),ctrl=document.getElementById('worldCtrl');
+  const S=[
+   {n:'Fiber of request 1 runs',on:0,slot:'world 1’s',a:'in the slot',b:'in its store'},
+   {n:'Back to the scheduler’s loop',on:1,slot:'world 1’s',a:'in the slot',b:'in its store'},
+   {n:'Fiber of request 2 runs',on:2,slot:'world 2’s',a:'in its store',b:'in the slot'}];
+  let i=0;
+  const draw=()=>{const s=S[i];host.innerHTML=`<div class="${s.on===0?'on':''}"><b>Request 1’s fiber</b><br><span class="slot">world 1</span><br><small>its values: ${s.a}</small></div><div class="${s.on===1?'on':''}"><b>Scheduler loop</b><br><span class="slot">no app code</span><br><small>moves nothing</small></div><div class="${s.on===2?'on':''}"><b>Request 2’s fiber</b><br><span class="slot">world 2</span><br><small>its values: ${s.b}</small></div>`;
+    ctrl.querySelector('.cap').innerHTML=`${s.n}: <code>Config::$items</code> holds ${s.slot} value`};
+  ctrl.innerHTML=`<button class="pri">Next switch →</button><span class="cap" style="font-size:14.5px"></span>`;
+  ctrl.querySelector('button').onclick=()=>{i=(i+1)%S.length;draw()};
+  draw();
+}
+}
+</script>
+</body>
+</html>
