@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.13.0, with the first
+Every class and function of Cairo's PHP API in v0.13.1, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.13.0 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.13.1 > api.md`.
 
 ## Cairo
 
@@ -14,6 +14,8 @@ Functions:
 
 - `function select(array $cases, ?float $timeout = null): array`  
   Wait on several channel operations and do the first one that can go, as Go's select. Each case is a Channel (receive) or [Channel, value] (send); keys name the cases. Returns [key, value, ok]: the received value (null for a send), and ok false when a receive found the channel closed (a context's done() channel included). When several cases are ready, one is picked at random.
+- `function async(callable $fn): Task`  
+  Run $fn concurrently in its own fiber, under the current context. It runs until its first suspension, then async() returns. Where no scheduler runs (an offload() job, a shutdown function of a script), $fn runs to its end before async() returns.
 - `function await(Task $task): mixed`  
   Wait for a task; rethrows its exception.
 - `function all(array $tasks): Task`  
@@ -82,7 +84,6 @@ Functions:
   The value for $key; when there is none, store and return $make().
 - `static defer(callable $fn): void`  
   Run $fn when the current fiber ends (last deferred runs first). For a request, that is after its response was sent. Under a context of run() too: the fiber is what ends, not that context.
-- `static current(): self`
 - `deadline(): ?\DateTimeImmutable`
 - `remaining(): float`  
   Seconds left before the deadline, or INF when there is none.

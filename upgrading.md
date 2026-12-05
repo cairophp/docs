@@ -13,6 +13,16 @@ First, the versions: the image tag `ghcr.io/cairophp/cairo:0.13`, the stubs
 `cairophp/stubs:^0.13` ([Stability](stability.md) says why to pin the
 minor version).
 
+## 0.13.1
+
+Nothing to change. 0.13.1 makes the calls that every request makes of the
+engine cheaper (a channel, a context, a task, a call into Go) and nothing
+behaves differently, so the image tag `0.13` and the stubs `^0.13` pick it
+up as they are. Measured on one machine, PHP 8.6: a round trip between two
+fibers over two channels 1,826 ns to 1,022 ns, `Context::current()` 13 ns
+to 6 ns, `async()` with `await()` 747 ns to 645 ns, and a call into Go that
+a fiber makes alone 51 µs to 1.9 µs.
+
 ## From 0.12
 
 Nothing changes for an app that loads none of the extensions in
