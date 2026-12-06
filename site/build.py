@@ -65,7 +65,7 @@ UI = {
         "search_placeholder": "ابحث في الأدلة والمرجع",
         "no_results_pre": "لا توجد صفحة تذكر “", "no_results_post": "”.",
         "main": "التنقل الرئيسي", "how": "كيف يعمل", "github": "Cairo على GitHub",
-        "theme": "التبديل بين الوضع الفاتح والداكن", "documentation": "صفحات التوثيق",
+        "theme": "تبديل الوضع الفاتح والداكن", "documentation": "صفحات التوثيق",
         "on_page": "في هذه الصفحة", "edit": "تعديل هذه الصفحة على GitHub",
         "prev": "السابق", "next": "التالي", "copy": "نسخ", "copied": "تم النسخ",
         "anchor": "رابط لهذا القسم", "guides": "الأدلة", "reference": "المرجع",
