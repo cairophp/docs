@@ -1,33 +1,33 @@
 <header class="top">
   <div class="top-row">
-    <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="side" aria-label="Pages">{{ICON_MENU}}</button>
-    <a class="brand" href="index.html">{{LOGO}}<span>Cairo</span></a>
-    <nav class="tabs" aria-label="Sections">{{TABS}}</nav>
-    <button type="button" class="search-btn" id="search-btn">{{ICON_SEARCH}}<span>Search</span><kbd>/</kbd></button>
-    <nav class="links" aria-label="Main">
-      <a class="txt" href="how-cairo-works.html">How it works</a>
+    <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="side" aria-label="{{UI_PAGES}}">{{ICON_MENU}}</button>
+    <a class="brand" href="{{ROOT}}index.html">{{LOGO}}<span>Cairo</span></a>
+    <nav class="tabs" aria-label="{{UI_SECTIONS}}">{{TABS}}</nav>
+    <button type="button" class="search-btn" id="search-btn">{{ICON_SEARCH}}<span>{{UI_SEARCH}}</span><kbd>/</kbd></button>
+    <nav class="links" aria-label="{{UI_MAIN}}">{{LANG_SWITCH}}
+      <a class="txt" href="{{ROOT}}how-cairo-works.html">{{UI_HOW}}</a>
       <a class="txt" href="https://github.com/cairophp/cairo/blob/main/CHANGELOG.md">{{RELEASE}}</a>
-      <a class="icon-btn" href="https://github.com/cairophp/cairo" aria-label="Cairo on GitHub">{{ICON_GITHUB}}</a>
-      <button type="button" class="icon-btn" id="theme-btn" aria-label="Switch light and dark">{{ICON_THEME}}</button>
+      <a class="icon-btn" href="https://github.com/cairophp/cairo" aria-label="{{UI_GITHUB}}">{{ICON_GITHUB}}</a>
+      <button type="button" class="icon-btn" id="theme-btn" aria-label="{{UI_THEME}}">{{ICON_THEME}}</button>
     </nav>
   </div>
 </header>
 
 <div class="layout">
-  <aside class="side" id="side" aria-label="Documentation">{{NAV}}</aside>
+  <aside class="side" id="side" aria-label="{{UI_DOCUMENTATION}}">{{NAV}}</aside>
   <main class="doc" id="doc">
     {{PAGES}}
   </main>
-  <aside class="toc" aria-label="On this page">
-    <p id="toc-h">On this page</p>
+  <aside class="toc" aria-label="{{UI_ON_PAGE}}">
+    <p id="toc-h">{{UI_ON_PAGE}}</p>
     <ul id="toc"></ul>
-    <a class="edit" id="edit" href="https://github.com/cairophp/docs">{{ICON_EDIT}} Edit this page on GitHub</a>
+    <a class="edit" id="edit" href="https://github.com/cairophp/docs">{{ICON_EDIT}} {{UI_EDIT}}</a>
   </aside>
 </div>
 
 <div class="search-dlg" id="search-dlg" hidden>
-  <div class="search-box" role="dialog" aria-modal="true" aria-label="Search the docs">
-    <input type="search" id="q" placeholder="Search the guides and the reference" autocomplete="off" aria-controls="results">
+  <div class="search-box" role="dialog" aria-modal="true" aria-label="{{UI_SEARCH_LABEL}}">
+    <input type="search" id="q" placeholder="{{UI_SEARCH_PLACEHOLDER}}" autocomplete="off" aria-controls="results">
     <ul class="results" id="results"></ul>
   </div>
 </div>
@@ -65,7 +65,7 @@
     links.forEach(function (a) {
       if (a.getAttribute('href') === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    document.title = el.dataset.title + ' · Cairo Docs';
+    document.title = el.dataset.title + ' · {{UI_TITLE}}';
     edit.href = 'https://github.com/cairophp/docs/blob/main/' + el.dataset.src;
     root.classList.toggle('has-ill', !!el.querySelector('.ill'));
     heads = Array.prototype.slice.call(el.querySelectorAll('h2, h3'));
@@ -103,7 +103,7 @@
       out.push({ score: (inTitle ? 2 : 0) + (at >= 0 ? 1 : 0), html: '<li><a href="#' + d.id + '"><b>' + esc(d.title) + '<em>' + esc(d.tab) + '</em></b>' + (snip ? '<span>' + snip + '</span>' : '') + '</a></li>' });
     });
     out.sort(function (a, b) { return b.score - a.score; });
-    res.innerHTML = out.length ? out.map(function (o) { return o.html; }).join('') : '<li class="empty">No page mentions “' + esc(term) + '”.</li>';
+    res.innerHTML = out.length ? out.map(function (o) { return o.html; }).join('') : '<li class="empty">{{UI_NO_RESULTS_PRE}}' + esc(term) + '{{UI_NO_RESULTS_POST}}</li>';
   }
 
   function openSearch() { dlg.hidden = false; q.value = ''; res.innerHTML = ''; q.focus(); }
@@ -131,11 +131,11 @@
     var b = e.target.closest('.copy');
     if (!b) return;
     var code = b.parentNode.querySelector('pre').innerText;
-    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
+    var done = function () { b.textContent = '{{UI_COPIED}}'; setTimeout(function () { b.textContent = '{{UI_COPY}}'; }, 1500); };
     try { navigator.clipboard.writeText(code).then(done, function () {}); } catch (err) {}
   });
   window.addEventListener('scroll', spy, { passive: true });
   window.addEventListener('hashchange', function () { show(location.hash); });
   show(location.hash);
 })();
-</script>
+</script>{{LANG_JS}}
