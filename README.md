@@ -107,7 +107,7 @@ code blocks start with the file's name (`<?php // server.php`), so a reader
 knows where each one goes.
 
 [api.md](api.md) is generated from the stubs of a release:
-`python3 site/api.py path/to/stubs/cairo.php v0.13.1 > api.md`.
+`python3 site/api.py path/to/stubs/cairo.php v0.13.2 > api.md`.
 
 A line `<!-- illustration: name -->` in a page shows an animated illustration
 there on the site (GitHub shows nothing): the code on the left and what Cairo

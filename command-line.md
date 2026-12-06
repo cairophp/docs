@@ -78,7 +78,7 @@ client for each, from `.proto` files ([gRPC](grpc.md)).
 
 ## `cairo version`
 
-Prints the version: `cairo v0.13.1`.
+Prints the version: `cairo v0.13.2`.
 
 ## Environment variables
 

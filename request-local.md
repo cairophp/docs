@@ -69,6 +69,26 @@ the jobs of every request one after the other. A `putenv()` in a job is that
 job's: the next job starts again from the environment `server.php` left on
 that thread.
 
+## The default locale
+
+In fiber mode PHP's default locale (ext/intl: `Locale::setDefault()`, the
+ini setting `intl.default_locale`) is request-local too, from Cairo 0.13.2:
+each request starts with the locale the thread had when it began to serve
+(php.ini's, or what `server.php` or the booting app set), a
+`Locale::setDefault()` in a request is seen by that request alone, by its
+PHP code and by PHP's own formatters (`NumberFormatter`,
+`IntlDateFormatter`, `Collator` with no locale of their own), and it is gone
+when the request ends. That is what a framework counts on which sets the
+locale for every request, as Symfony's `Request::setLocale()` does: before,
+a request that waited went on with the locale of whichever request had run
+last on its thread. It costs a request nothing until two requests with
+different locales take turns on a thread, and then about 0.1 µs a switch.
+
+In isolated mode a thread has one request at a time, and the locale stays
+as a request left it, like every other ini setting there. `setlocale()` is
+the C library's and the whole process's, in every mode: do not call it in a
+request.
+
 ## Finding statics that hold request state
 
 A package that hides request state in a static you did not register leaks

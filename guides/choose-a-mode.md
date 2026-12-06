@@ -33,8 +33,10 @@ at a time, with the superglobals filled and cleaned after each request.
 $app->concurrency('isolated');
 ```
 
-Laravel gets this through Octane and Symfony through its runtime, with no
-`server.php` of your own: [Laravel](laravel.md), [Symfony](symfony.md).
+Laravel gets this through Octane, with no `server.php` of your own:
+[Laravel](laravel.md). Symfony's runtime takes another way: it gives each
+request in flight a kernel of its own, so a Symfony app is served in fiber
+mode, and in isolated mode when you ask for it: [Symfony](symfony.md).
 
 **4. Is it new code, or code that keeps request state only in local
 variables, the `Request` and the `Context`?** Then use the default,

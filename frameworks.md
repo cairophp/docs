@@ -64,7 +64,7 @@ it on every PHP thread; anywhere else (`bin/console`, PHP-FPM, tests) it is
 Symfony's own runtime, so nothing else changes. `.env` files are read as
 Symfony reads them. The package is
 [cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime); it
-needs Cairo 0.6 or later (with `App::serve()`).
+needs Cairo 0.12 or later, and 0.13.2 for a site in several languages.
 
 The runtime takes options from `APP_RUNTIME_OPTIONS` (JSON) or from
 `extra.runtime` in `composer.json`, as Symfony's own runtimes do:
@@ -72,7 +72,9 @@ The runtime takes options from `APP_RUNTIME_OPTIONS` (JSON) or from
 | Option | Default | |
 |---|---|---|
 | `listen` | `:8080` | The address of the HTTP server |
-| `concurrency` | `isolated` | `isolated`: one request at a time per PHP thread. `fibers`: many, each with a kernel of its own |
+| `concurrency` | `fibers` | `fibers`: a thread runs many requests at once, each with a kernel of its own. `isolated`: one request at a time per PHP thread |
+| `in_flight` | `8` | Fiber mode: the requests a thread has under way at once ([`maxInFlight()`](supervision.md)) |
+| `timeout` | `30` | The seconds a request may take before it is stopped and answered with a 504 |
 | `threads` | Cairo's default | PHP threads |
 | `max_requests` | none | Recycle a thread after this many requests ([supervision](supervision.md)) |
 
@@ -85,26 +87,48 @@ APP_RUNTIME_OPTIONS='{"listen":":80","threads":16}' cairo serve public/index.php
     "runtime": {
         "class": "Cairo\\Symfony\\Runtime",
         "listen": ":8080",
-        "concurrency": "fibers"
+        "in_flight": 16
     }
 }
 ```
 
-In isolated mode one kernel serves the requests of its thread one after
-another, and Symfony resets the services that hold a request's state
-(`kernel.reset`) before each new one, as under FrankenPHP's worker mode. In
-fiber mode a thread runs many requests at once and gives each request in
-flight a kernel of its own: a kernel's services never hold two requests. A
-kernel goes back to its thread after `terminate()`. Each kernel has its own
-container, so a thread with many requests in flight holds that many
-containers.
+In fiber mode, the default, a thread runs many requests at once and gives
+each request in flight a kernel of its own: a kernel's services never hold
+two requests. A kernel goes back to its thread after `terminate()`, and
+Symfony resets the services that hold a request's state (`kernel.reset`)
+before its next request. Each kernel has its own container and its own
+database connection, so `in_flight` bounds what a thread holds; requests
+beyond it wait for a place. In isolated mode one kernel serves the requests
+of its thread one after another, as under FrankenPHP's worker mode.
 
-Fiber mode is for apps whose code is fiber-safe: no request state in static
-properties. It is not for apps with sessions. Symfony's sessions are PHP's
-own (`session_start()`), which a whole thread shares, so two requests of one
-thread would share one session, so `session_start()` throws there. Keep apps
-with sessions, such as one with a login form, in isolated mode, where each
-request has [its own](isolated-mode.md#what-ends-with-a-request).
+In both modes a request runs on when its client leaves, as under PHP-FPM,
+until its `timeout`: a wait that ended with the client would cut the
+database connection it waited on. A streamed response stops with its
+client.
+
+**Sessions.** Symfony's sessions are PHP's own (`session_start()`), one for
+a thread, which requests side by side cannot share. The package's bundle,
+`Cairo\Symfony\CairoSymfonyBundle` (Symfony Flex registers it; without
+Flex, add it to `config/bundles.php`), gives a fiber-mode app sessions that
+are their requests' own: Symfony's session service on a storage that does
+not go through PHP's session module, with the cookie, lifetime and save
+handler of `framework.session` (the files of the save path, or the app's
+handler service). An id that the store does not know is never taken over;
+with the files a session is locked while a request has it open, so two
+requests of one visitor take turns; and the data is stored with
+`serialize()`, not in PHP's session format, so a session written under
+PHP-FPM or in isolated mode starts empty in fiber mode, and the other way
+round. An app with sessions and without the bundle is served in isolated
+mode, which the log says once, and `"concurrency": "fibers"` is refused for
+it.
+
+The locale that Symfony sets for each request (`Request::setLocale()`,
+which sets PHP's default locale) is the request's own in fiber mode from
+Cairo 0.13.2 ([the default locale](request-local.md#the-default-locale)); on
+an older Cairo it is the thread's, and a site that answers in several
+languages belongs in isolated mode there. What fiber mode does not keep
+apart is what the app's own code has once for a thread: static properties
+and globals.
 
 `--watch` and the [reload signal](reload.md) work with the front controller:
 the app's directory is the one above `public/`.
