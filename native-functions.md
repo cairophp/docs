@@ -38,6 +38,10 @@ $km = Native::call('geo.distance', ['from' => $cairo, 'to' => $alexandria]);
 $place = Native::call('geo.geocode', ['q' => 'Cairo']);
 ```
 
+The other direction is on this page too: your Go code calls PHP, by the
+name of a handler that `server.php` declares
+([Go calls PHP](#go-calls-php-handlers)).
+
 `examples/native` in the Cairo repository is this app, with its tests.
 
 ## Two kinds of function
@@ -162,6 +166,143 @@ geo.distance  quick  geo.Points -> float64
 geo.geocode   waits  geo.Query -> geo.Place
 ```
 
+## Go calls PHP: handlers
+
+Some work starts in Go and belongs to PHP: a message from a queue that
+only has a Go client, a timer, a change that Go watches for. `server.php`
+declares a handler by name, and your Go code calls it:
+
+```php
+use Cairo\Context;
+
+$app->handle('orders.paid', function (array $order, Context $ctx) use ($orders): array {
+    return ['ok' => $orders->markPaid((int) $order['id'])];
+});
+```
+
+```go
+func init() {
+	cairo.OnStart(consume)
+}
+
+// consume runs beside the requests, from the server's start to its stop.
+func consume(ctx context.Context) error {
+	for msg := range queue.Messages(ctx) {
+		call, cancel := context.WithTimeout(ctx, 10*time.Second)
+		var res struct {
+			OK bool `json:"ok"`
+		}
+		err := cairo.Call(call, "orders.paid", Paid{ID: msg.OrderID}, &res)
+		cancel()
+		if err != nil {
+			slog.Error("orders.paid", "err", err)
+			continue
+		}
+		msg.Ack()
+	}
+	return nil
+}
+```
+
+`cairo.Call(ctx, name, in, out)` passes `in` as the handler's array, by
+the rules of a function's result, and reads what the handler returns into
+`out`, by the rules of a function's argument
+([Arguments and results](#arguments-and-results)). `nil` for `in` is an
+empty array, and `nil` for `out` drops the result. Both are copies:
+nothing of PHP's memory is shared with Go. Return arrays and scalars: an
+object crosses as its public properties and nothing more, so a model is
+better turned into the array you mean (`toArray()`).
+
+**A call runs as a request does.** The handler runs in a fiber of a PHP
+thread, so a handler that waits suspends only itself: 50 calls whose
+handlers each wait a second are answered by one thread in a second. It
+gets a `Context` of its own, which ends when `ctx` ends: give `ctx` the
+time a call may take, because a call has no other deadline. Past it the
+handler is stopped as a request is, and `Call` returns the context's
+error. The slow request log names a call `handler:orders.paid`, and a
+call counts against `maxInFlight()`. In isolated and classic mode a call
+takes a thread for itself, as a request does there, and in classic mode
+it is a PHP request of its own.
+
+**`cairo.OnStart(fn)`** registers what lives beside the requests. Call it
+from `init()`. The function runs on a goroutine of its own once the server
+has started, and its context ends when the server stops: return then. An
+error it returns is logged, a panic too, and the server goes on. `cairo
+php` starts no server and runs none of them.
+
+### When a call fails
+
+Every failure but the context's own is a `cairo.Error`, whose `Kind` says
+what happened:
+
+```go
+var failed cairo.Error
+if errors.As(err, &failed) && failed.Kind == "not_found" {
+	// the handler threw new NativeException('not_found', ...)
+}
+```
+
+| `Kind` | When |
+|---|---|
+| The handler's own | It threw `new Cairo\NativeException('not_found', 'no such order')` |
+| `php` | It threw anything else. `Message` is the exception's message; the server's log has the trace |
+| `unknown_handler` | `server.php` declares no handler of that name |
+| `result` | What the handler returned does not fit `out`, or cannot cross (a resource) |
+| `arguments` | `in` has no form in PHP (a channel, a function) |
+| `reentrant` | The call could only wait for itself (below) |
+| `not_running` | No server runs in this process: a test of your Go code, `cairo php` |
+| `internal` | The PHP thread ended under the call |
+
+A call whose `ctx` ended returns `ctx.Err()`, so
+`errors.Is(err, context.DeadlineExceeded)` works as for any other call in
+Go. A handler that an uncaught `Cairo\Context\DeadlineExceeded` of its
+own ended returns `context.DeadlineExceeded` as well.
+
+### Calling a handler from inside a function
+
+A `Func` that PHP called may call a handler back: pass it the function's
+own `ctx`.
+
+```go
+cairo.Func("report.build", func(ctx context.Context, in Query) (Report, error) {
+	var rows []Row
+	if err := cairo.Call(ctx, "report.rows", in, &rows); err != nil {
+		return Report{}, err
+	}
+	return build(rows), nil
+})
+```
+
+The request that called `report.build` waits for it, and the handler needs
+a place to run meanwhile. In fiber mode there is one: the fiber is
+suspended and its thread is free. Where there is none, the call is refused
+at once with `reentrant`, because it would wait for itself:
+
+| Called from | Fiber mode | Fiber mode with `maxInFlight()` | Isolated, classic |
+|---|---|---|---|
+| A goroutine of your own (`OnStart`, a consumer) | Runs | Runs | Runs |
+| A `Func`, with its `ctx` | Runs | `reentrant` | `reentrant` |
+| A `QuickFunc` | `reentrant` | `reentrant` | `reentrant` |
+
+A `QuickFunc` holds its PHP thread, so it never calls a handler, and
+neither does a `Func` where PHP called it outside a request's fiber and
+the thread waits for it (an `offload()` job, the top of `server.php`). A
+`Func` that calls with another context than its own (`context.Background()`) is
+not told apart from a goroutine of your own: where the table says
+`reentrant` such a call waits until the request that called the function
+has ended, so always pass `ctx` on.
+
+### What a call costs
+
+Measured on one thread of a cloud VM, around the handler's own time: a
+call that comes alone takes 50 µs, nearly all of it the two wake-ups of
+threads that a request pays too when it finds its PHP thread asleep.
+Calls that come together share them: 8 at a time were answered at
+220,000 a second and 64 at a time at 390,000 a second, which is 2.5 to
+4.5 µs of the thread for each. A handler is for work that is PHP's, not
+for a value that Go needs in a tight loop: fetch that once and keep it in
+Go, as `examples/native` does with the app's stores.
+
 ## Building a binary with your functions
 
 The functions are part of the binary, so an app that has some runs a
@@ -266,6 +407,13 @@ module.
 - **Error texts reach PHP, not the client.** The message of an error is
   the `NativeException`'s message. Do not put into it what PHP code might
   echo and a client must not read, and answer clients with your own text.
+- **Go reaches the handlers you declared, and nothing else of PHP.**
+  `cairo.Call()` runs a name that `server.php` gave to `$app->handle()`.
+  There is no way to name a PHP function, a class or a file from Go. What
+  a handler gets is data, as a request's body is: check it as you would.
+- **A handler's exception text reaches your Go code.** The `Message` of a
+  `php` failure is the exception's message, for your logs. Do not send it
+  on to a client.
 - **A function is as trusted as Cairo itself.** It is native code in the
   server's process: it can read the process's memory and environment. Only
   compile in code you would run as the server.
@@ -275,6 +423,12 @@ module.
 - Go only, and compiled in: a function cannot be added to a running binary
   or loaded from a shared library.
 - A call passes values, not handles: a closure, a resource or an object
-  with behavior does not cross, and Go cannot call back into PHP during a
-  call.
+  with behavior does not cross, in either direction. Go calls PHP only
+  through a handler that `server.php` declared.
+- A handler call from inside a function works in fiber mode without
+  `maxInFlight()` only
+  ([Calling a handler from inside a function](#calling-a-handler-from-inside-a-function)).
+- A classic app that is only `scripts()` is served without Cairo's PHP
+  around each script. Declaring a handler gives that up: its requests then
+  go through the scheduler, as those of any declared classic app do.
 - One value in, one value out. A stream of results is a list.

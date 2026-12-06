@@ -12,8 +12,9 @@ $app->slowRequests(0.5);   // log requests that take longer than 0.5 s
 level=WARN msg="slow request" route="GET /orders/{id}" ms=1240 php_ms=40 longest_run_ms=12 socket="38 in 310ms" http="2 in 890ms"
 ```
 
-- `route` is the route's method and pattern (never the raw path), or the
-  full gRPC method.
+- `route` is the route's method and pattern (never the raw path), the
+  full gRPC method, or `handler:` and the name of a
+  [handler that Go called](native-functions.md#go-calls-php-handlers).
 - `ms` is the whole request. `php_ms` is the time when none of the request's
   fibers was waiting: PHP running, or the request queued behind other
   requests on its thread. If it is high and the CPU is idle, look for a
