@@ -13,6 +13,18 @@ First, the versions: the image tag `ghcr.io/cairophp/cairo:0.13`, the stubs
 `cairophp/stubs:^0.13` ([Stability](stability.md) says why to pin the
 minor version).
 
+## 0.13.4
+
+Nothing to change. In 0.13.4 the static binary on musl for x86-64 (the
+default download and the Alpine image) copies memory with a routine of its
+own in place of musl's plain loop. Measured against 0.13.3 on a Symfony
+and a Laravel app under load: 2 to 6% more requests a second on a page
+that mixes queries, HTTP calls and hashing, 4 to 6% on a route that only
+hashes, and no change on a hello page or a page of queries; memory moved
+by no more than runs of one binary differ by. It still starts on any
+x86-64 CPU. The glibc binaries (`-gnu`), the `-trixie` images and arm64
+are as before.
+
 ## 0.13.3
 
 Nothing to change. 0.13.3 fixes `cairo php` for a script that looks for a
