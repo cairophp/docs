@@ -164,25 +164,93 @@ geo.geocode   waits  geo.Query -> geo.Place
 
 ## Building a binary with your functions
 
-A binary has the functions of the Go packages that its `cmd/cairo`
-imports. In a checkout of Cairo's source, add a file there that imports
-yours and [build](building.md) as usual:
-
-```go
-// cmd/cairo/app.go
-package main
-
-import _ "example.com/acme/geo"
-```
+The functions are part of the binary, so an app that has some runs a
+binary of its own. The builder makes it: an image with the libraries, PHP
+and Cairo's source of a release, which adds your Go modules and writes the
+same static binary the release has, with them inside.
 
 ```sh
-go get example.com/acme/geo@v1.4.0
-make build
+docker run --rm -v "$PWD:/app" ghcr.io/cairophp/cairo-builder:0.14-php8.6 \
+  --with github.com/acme/geo@v1.4.0 --with /app/go/billing -o /app/bin/cairo
 ```
 
+Or as a stage of your app's image:
+
+```dockerfile
+FROM ghcr.io/cairophp/cairo-builder:0.14-php8.6 AS build
+COPY go/ /app/go/
+RUN cairo-build --with github.com/acme/geo@v1.4.0 --with /app/go/billing -o /out/cairo
+
+FROM ghcr.io/cairophp/cairo:0.14-php8.6
+COPY --from=build /out/cairo /usr/local/bin/cairo
+COPY --chown=cairo:cairo . /app
+```
+
+| Option | What it does |
+|--------|--------------|
+| `--with module@version` | Adds a module from where Go fetches modules. The version is a full one (`v1.4.0`, or a pseudo-version for a commit): `latest` or a branch would build another binary from the same command, and is refused |
+| `--with /a/directory` | Adds the module whose `go.mod` is in that directory, by its absolute path inside the container |
+| `-o FILE` | Where the binary is written |
+| `--strict` | Builds nothing when a Go module that the build reaches has a known vulnerability |
+| `--mercure` | Links the [Mercure hub](mercure.md) in (see below) |
+
+The package at the root of each module is what the binary imports: its
+`init()` registers the functions, and it imports the module's other
+packages itself. There is an image for each PHP that a release ships, on
+musl (`0.14-php8.6`: a fully static binary) and on glibc (`0.14-php8.6-gnu`:
+the binary that [loads extensions](extensions.md)), for amd64 and arm64.
+
+- **The builder's Cairo is the one you get.** Cairo is the main module of
+  the build, so your module is compiled against the Cairo of the image's
+  tag, whatever version of `github.com/cairophp/cairo` its `go.mod` asks
+  for. Your module and Cairo share one version of each dependency they
+  have in common; Go takes the newer, and the build fails when they do
+  not fit.
+- **What it checks.** Every `--with` value is checked by Go's own rules for
+  a module path and a version before the first command runs. Go compiles a
+  module without running its code, verifies each download against its
+  public checksum database, and cannot be made to fetch another Go
+  toolchain here. Before it builds, the builder looks for known
+  vulnerabilities in the Go modules the binary reaches (`govulncheck`,
+  Cairo's own modules included) and prints what it finds; `--strict` makes
+  a finding, or a check that could not be made, the end of the build.
+- **What a binary says of itself.** `cairo version` lists the modules that
+  were added, each with its version and the checksum Go recorded, and
+  `cairo funcs` the functions.
+
+  ```console
+  $ cairo version
+  cairo v0.14.0
+    github.com/acme/geo v1.4.0 h1:w5fcysjrx7yqtD/aO+QwRjYZOKnaM9Uh2b40tElTs3Y=
+    example.com/billing => /app/go/billing
+  ```
+- **No Mercure hub unless you ask.** The hub is the one part of Cairo
+  under the AGPL-3.0, and your code would be linked into one program with
+  it. A binary of the builder leaves it out, and `$http->mercure()` then
+  fails at start with a message that says so; `--mercure` links it in.
+  Read the hub's license before you give such a binary, or a service that
+  it runs, to others.
+- **A private module** needs `GOPRIVATE` and your credentials for its host
+  in the build. In a Dockerfile, pass them as a
+  [build secret](https://docs.docker.com/build/building/secrets/)
+  (`RUN --mount=type=secret,...`), never as a build argument or an `ENV`:
+  those stay in the image's history. Go does not check a private module
+  against the public checksum database, so its `go.sum` is what pins it.
+- **Go code that needs a C library** needs its static library in the
+  builder: add it in your stage (`RUN apk add ...` on musl,
+  `apt-get install` on glibc) before `cairo-build`.
+
 What you compile in is part of the server: it runs with the server's
-rights, in its process, and a version of Go and of your module's
-dependencies that you choose. Pin the version and keep its `go.sum`.
+rights, in its process, and a module's `init()` runs at every start of the
+binary, `cairo php` and `cairo version` included. Add a module as you
+would add a Composer package: one you trust, at a version you pinned.
+
+Without Docker, in a checkout of Cairo's source, `GO_MODULES` does the
+same for `scripts/build-static.sh`
+(`GO_MODULES="github.com/acme/geo@v1.4.0" scripts/build-static.sh`), and
+for a [native build](building.md) one file in `cmd/cairo` that imports
+your package (`import _ "example.com/acme/geo"`) after `go get` of its
+module.
 
 ## Security
 
