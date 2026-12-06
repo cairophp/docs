@@ -34,6 +34,11 @@ coming](supervision.md#when-opcache-has-to-restart) and the threads of a
 An app that needs more extensions builds on the native image instead, which
 is Cairo on the official `php` image: [Adding PHP extensions](extensions.md).
 
+An app with [native functions](native-functions.md), Go code that its PHP
+calls, puts a binary of its own into this image, made by the builder image
+`ghcr.io/cairophp/cairo-builder`:
+[Building a binary with your functions](native-functions.md#building-a-binary-with-your-functions).
+
 ## An image for your app
 
 ```dockerfile
