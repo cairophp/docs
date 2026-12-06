@@ -15,10 +15,8 @@ PHP keeps what it is good at: the routes, the database and the rules (when
 a site counts as down). Go does what PHP cannot do from inside a request:
 work that runs on its own schedule, and many checks at the same time.
 
-**This guide needs Cairo 0.14, which is not released yet.** Its code was run
-on Cairo's `main` (commit `91da8b2`) with PHP 8.6 and PostgreSQL 16, and
-[Before 0.14](#before-014-a-binary-from-cairos-main) says how to build the
-binary until the release. The reference is
+**This guide needs Cairo 0.14.** Its code was run with PHP 8.6 and
+PostgreSQL 16 on the code that was released as 0.14.0. The reference is
 [Native functions](../native-functions.md).
 
 **You need:** Cairo for the first step ([Your first app](first-app.md)
@@ -199,7 +197,7 @@ Three lines in `init()` connect this file to the app:
 Add the Cairo package and go back to the app's folder:
 
 ```sh
-go get github.com/cairophp/cairo@v0.14.0   # until 0.14 is out: @main
+go get github.com/cairophp/cairo@v0.14.0
 go mod tidy
 cd ../..
 ```
@@ -215,21 +213,14 @@ docker run --rm -v "$PWD:/app" ghcr.io/cairophp/cairo-builder:0.14-php8.6 \
 export PATH="$PWD/bin:$PATH"
 ```
 
-### Before 0.14: a binary from Cairo's main
+### Without Docker: a binary built from source
 
-The builder image is published with the release. Until then, build it from
-a checkout of Cairo's `main` and use it the same way:
-
-```sh
-git clone https://github.com/cairophp/cairo ~/cairo-src
-docker build -f ~/cairo-src/Dockerfile.static --target builder -t cairo-builder:main ~/cairo-src
-docker run --rm -v "$PWD:/app" cairo-builder:main --with /app/go/uptime -o /app/bin/cairo
-```
-
-Or natively, on a machine with a thread-safe PHP
-([Building Cairo](../building.md) has `make php`):
+On a machine with a thread-safe PHP
+([Building Cairo](../building.md) has `make php`), build it from a checkout
+of the release:
 
 ```sh
+git clone --branch v0.14.0 https://github.com/cairophp/cairo ~/cairo-src
 cd ~/cairo-src
 go run ./scripts/go-modules "$OLDPWD/go/uptime"   # adds the module to this checkout
 make build                                        # bin/cairo

@@ -170,8 +170,8 @@
     <div class="wrap prod-grid">
       <div>
         <p class="eyebrow">Production</p>
-        <h2>0.13 lets C extensions wait without holding a thread.</h2>
-        <p>Memcached, MongoDB, AMQP, LDAP, the ODBC and SQL Server drivers and more wait without holding their PHP thread, with no line in <code>server.php</code>: an extension that was measured is listed once it is loaded. Requests still reach PHP by PHP's own rules, and nothing a request leaves on its thread reaches the next. A few behaviours changed on the way: <a href="docs.html#upgrading">Upgrading to 0.13</a> lists them with what to do. {{RELEASE}} makes the engine's own calls cheaper, with nothing to change in an app: two fibers pass a value over a channel and back in about a microsecond, and a call into Go from a fiber costs about two.</p>
+        <h2>0.14 runs your Go code inside the server.</h2>
+        <p>A Go function of your app, compiled into the binary, is called from PHP by its name with <code>Cairo\Native::call()</code>: one that waits runs on a goroutine while its fiber is suspended, one that only computes runs on the calling thread. The other way, your Go code calls a PHP handler that <code>server.php</code> declared, and it runs in a fiber as a request does. The builder image makes the binary from your Go modules, and only the names you registered can be called: <a href="docs.html#native-functions">Native functions</a> has it all. C extensions that were measured wait without holding their PHP thread since 0.13, with no line in <code>server.php</code>.</p>
       </div>
       <ul class="prod-list">
         <li><a href="docs.html#production"><b>Ship it</b><span>Docker, automatic HTTPS, limits, deploys that drop nothing</span></a></li>

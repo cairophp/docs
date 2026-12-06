@@ -24,7 +24,7 @@ repository.
 - [How it works](how-it-works.md)
 - [How Cairo works, animated: a request through the whole process](https://cairophp.github.io/docs/how-cairo-works.html)
 - [Stability: what a release may change](stability.md)
-- [Upgrading to 0.13](upgrading.md)
+- [Upgrading to 0.14](upgrading.md)
 
 ## API
 
@@ -68,7 +68,7 @@ repository.
 
 ## Native code
 
-- [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14, not released yet)
+- [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14)
 - [The wire format between Go and PHP](wire-format.md)
 
 ## Running applications
@@ -112,7 +112,7 @@ code blocks start with the file's name (`<?php // server.php`), so a reader
 knows where each one goes.
 
 [api.md](api.md) is generated from the stubs of a release:
-`python3 site/api.py path/to/stubs/cairo.php v0.13.4 > api.md`.
+`python3 site/api.py path/to/stubs/cairo.php v0.14.0 > api.md`.
 
 A line `<!-- illustration: name -->` in a page shows an animated illustration
 there on the site (GitHub shows nothing): the code on the left and what Cairo
