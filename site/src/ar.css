@@ -1,0 +1,29 @@
+/* Arabic (ar): loaded for the Arabic pages only, after docs.css, which it does not change. Right to left: the chrome
+   (the top bar, the side and the "On this page" column) is keyed on html[dir], and the page's content on its own
+   article's dir, so a page shown in English inside the Arabic site still reads left to right. */
+:root[lang="ar"] { --sans: "Geist", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif; }
+html[lang="ar"] body { line-height: 1.8; }
+html[lang="ar"] * { letter-spacing: 0; }
+html[lang="ar"] .side h4, html[lang="ar"] .toc p, html[lang="ar"] .crumb, html[lang="ar"] .links .txt,
+html[lang="ar"] .results em { font-family: var(--sans); text-transform: none; }
+html[dir="rtl"] code { unicode-bidi: isolate; }
+html[dir="rtl"] .side { border-right: 0; padding-right: 0; border-inline-end: 1px solid var(--line); padding-inline-end: 1rem; }
+html[dir="rtl"] .toc ul { border-left: 0; border-right: 1px solid var(--line); }
+html[dir="rtl"] .toc a { margin-left: 0; margin-right: -1px; padding: 0.2rem 0.85rem 0.2rem 0; border-left: 0; border-right: 1px solid transparent; }
+html[dir="rtl"] .toc a.l3 { padding-right: 1.6rem; }
+html[dir="rtl"] .toc a.on { border-right-color: var(--sand); }
+html[dir="rtl"] .brand { margin-right: 0; margin-left: 0.8rem; }
+html[dir="rtl"] .search-btn { margin-left: 0; margin-right: auto; }
+.page[dir="rtl"] .anchor { margin-left: 0; margin-right: 0.4rem; }
+.page[dir="rtl"] ul, .page[dir="rtl"] ol { padding-left: 0; padding-right: 1.3rem; }
+.page[dir="rtl"][data-id="guides"] ul, .page[dir="rtl"][data-id="overview"] ul { padding: 0; }
+.page[dir="rtl"] blockquote { border-left: 0; border-right: 3px solid var(--sand); border-radius: 8px 0 0 8px; }
+.page[dir="rtl"] th, .page[dir="rtl"] td { text-align: start; }
+.page[dir="rtl"] .pager .next { text-align: left; }
+.codeblock, .codeblock pre, .ill, .ill * { direction: ltr; text-align: left; }
+.fallback { margin: 0 0 1.2rem; padding: 0.6rem 0.9rem; border-radius: 8px; background: var(--bg2); color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 820px) {
+  html[dir="rtl"] .brand { margin-left: 0; }
+  html[dir="rtl"] .side { left: auto; right: 0; border-left: 1px solid var(--line); border-right: 0; padding: 1.2rem max(16px, env(safe-area-inset-right, 0px)) 2rem 1rem; transform: translateX(105%); }
+  html[dir="rtl"] .side.open { transform: none; }
+}

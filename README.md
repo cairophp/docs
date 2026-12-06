@@ -101,6 +101,13 @@ pip install -r site/requirements.txt
 python3 site/build.py .        # writes site/out/pages/
 ```
 
+A language other than English is a folder named for its code (`ar/` for
+Arabic), with the same file names as the English pages and its own
+`README.md` and `guides/README.md` lists, naming the same pages in the same
+order: the build fails when they differ. A page that is not translated yet is
+shown in English. A translation changes the prose only: code blocks, commands
+and the names of the files they link to stay as they are.
+
 A guide is a tutorial that builds something from an empty folder, and every
 command and line of code in it has been run on the release it names. Its
 code blocks start with the file's name (`<?php // server.php`), so a reader
