@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.13.4, with the first
+Every class and function of Cairo's PHP API in main, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.13.4 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php main > api.md`.
 
 ## Cairo
 
@@ -64,6 +64,8 @@ Functions:
   Leave the waits of these extensions to block the thread, as PHP's own do: each entry (named as for nonBlocking()) is on no list, neither the one of loaded extensions nor Cairo's own nor nonBlocking()'s. For a library that misbehaves when its waits suspend the fiber. Hook::LOADED turns the whole list of loaded extensions off: hooks(Hook::ALL & ~Hook::LOADED).
 - `http(string $listen): Http\Server`
 - `grpc(string $listen): Grpc\Server`
+- `handle(string $name, callable $handler): static`  
+  Declares a handler that the app's Go code calls by name, with cairo.Call(ctx, 'orders.paid', $in, &$out): a consumer of a queue or a timer that Go runs (cairo.OnStart) and whose work is PHP's.
 
 ### Cairo\Resettable
 
@@ -200,6 +202,19 @@ Functions:
 - `discard(): void`  
   Drop the current fiber's connection (it broke); the pool may open a new one.
 - `stats(): array`
+
+### Cairo\Native
+
+`class Native`: Calls a native function: code in a compiled language that the app built into its cairo binary (Go's `cairo.Func` and `cairo.QuickFunc`).
+
+- `static call(string $name, array $args = []): mixed`  
+  Call the native function $name with $args and return its result.
+
+### Cairo\NativeException
+
+`class NativeException extends \RuntimeException`: A call of a native function that failed. `kind` says how: one of Cairo's own kinds, or the one the function gave its error (`cairo.Error{Kind: "not_found"}` in Go).
+
+- `__construct(public readonly string $kind, string $message, ?\Throwable $previous = null)`
 
 ### Cairo\RequestLocal
 

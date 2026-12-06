@@ -68,7 +68,7 @@ repository.
 
 ## Native code
 
-- [Native functions: Go code that PHP calls](native-functions.md)
+- [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14, not released yet)
 - [The wire format between Go and PHP](wire-format.md)
 
 ## Running applications
