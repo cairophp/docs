@@ -141,8 +141,8 @@ and serve it on one thread:
 APP_RUNTIME_OPTIONS='{"threads":1}' cairo serve public/index.php
 ```
 
-Eight requests at once take 0.52 s on that one thread: each waits its half
-second while the others wait theirs. Sixteen take 1.03 s, because
+Eight requests at once take 0.53 s on that one thread: each waits its half
+second while the others wait theirs. Sixteen take 1.04 s, because
 `in_flight` is 8 and the second eight wait for a place. With
 `"concurrency": "isolated"` and one thread, four take 2.02 s, one after
 the other.

@@ -13,6 +13,16 @@ First, the versions: the image tag `ghcr.io/cairophp/cairo:0.13`, the stubs
 `cairophp/stubs:^0.13` ([Stability](stability.md) says why to pin the
 minor version).
 
+## 0.13.3
+
+Nothing to change. 0.13.3 fixes `cairo php` for a script that looks for a
+class in the `Cairo` namespace which does not exist: it ended with a fatal
+error (`Failed opening required '.../loader.php'`). Symfony does that for
+each bundle, so `bin/console` and the scripts Composer runs failed under
+`cairo php` in an app with the bundle of cairophp/symfony-runtime 0.2.0
+(0.2.1 of that package avoids it on an older Cairo as well). A server was
+never affected.
+
 ## 0.13.2
 
 One thing to check, in fiber mode only. PHP's default locale
