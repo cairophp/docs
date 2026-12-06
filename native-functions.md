@@ -1,5 +1,8 @@
 # Native functions: Go code that PHP calls
 
+**New in Cairo 0.14, which is not released yet:** this page describes
+Cairo's `main`. The builder images are published with the release.
+
 A native function is code of your app in a compiled language, built into
 the `cairo` binary and called from PHP by its name. Today the language is
 Go. Use one for what PHP is slow at or has no library for: a tight loop
@@ -42,7 +45,10 @@ The other direction is on this page too: your Go code calls PHP, by the
 name of a handler that `server.php` declares
 ([Go calls PHP](#go-calls-php-handlers)).
 
-`examples/native` in the Cairo repository is this app, with its tests.
+`examples/native` in the Cairo repository is this app, with its tests, and
+the guide [Go and PHP in one app](guides/go-and-php.md) builds a larger one step by
+step: signed webhooks that Go sends and PHP decides, and a rate limit for
+the whole server.
 
 ## Two kinds of function
 

@@ -36,7 +36,7 @@ is Cairo on the official `php` image: [Adding PHP extensions](extensions.md).
 
 An app with [native functions](native-functions.md), Go code that its PHP
 calls, puts a binary of its own into this image, made by the builder image
-`ghcr.io/cairophp/cairo-builder`:
+`ghcr.io/cairophp/cairo-builder` (from 0.14, not released yet):
 [Building a binary with your functions](native-functions.md#building-a-binary-with-your-functions).
 
 ## An image for your app

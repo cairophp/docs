@@ -2,7 +2,7 @@
 
 Hands-on tutorials: each one builds a small service from an empty folder,
 step by step, and every command and every line of code in it was run on
-Cairo 0.11. Pick the one closest to what you want to build. The
+Cairo 0.11, or on the version the guide names at its top. Pick the one closest to what you want to build. The
 [Reference](../README.md) has the details of every feature they use.
 
 ## Start here
@@ -30,6 +30,9 @@ Cairo 0.11. Pick the one closest to what you want to build. The
   the hub in the binary, with signed subscriptions.
 - [Commands and queue workers](workers.md): `cairo php`, and a worker that
   runs four jobs at once and stops cleanly.
+- [Go and PHP in one app](go-and-php.md): signed webhooks that Go sends
+  and PHP decides, and a rate limit for the whole server; PHP calls Go and
+  Go calls PHP.
 
 ## Run your framework
 

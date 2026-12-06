@@ -28,14 +28,21 @@ Covered by the rules above:
   [stubs package](ide.md) declares.
 - The `cairo` command line: its commands, flags and environment variables.
 - What `cairo gen` writes, as far as your code calls it.
+- From 0.14: the Go package at the root of the module,
+  `github.com/cairophp/cairo`, that [native functions](native-functions.md)
+  are written with (`cairo.Func`, `QuickFunc`, `Error`, `Call`, `OnStart`),
+  the kinds of failure that page lists, and the options of the builder
+  image.
 - Documented behaviour of the hooked PHP functions (which calls suspend only
   their fiber).
 
 Not covered, and free to change in any release:
 
 - Anything under `Cairo\Internal\`.
-- The Go packages (all are `internal/`) and the format in which PHP and Go
-  talk to each other.
+- The Go packages under `internal/`.
+- The [format in which PHP and Go talk to each other](wire-format.md). It
+  has a version, though: a change that code outside Cairo would have to
+  follow raises the number.
 - The wording of log lines and error messages, and the fields of the
   diagnostics (slow log, heavy routes, leak and blocking reports).
 - Performance numbers.
