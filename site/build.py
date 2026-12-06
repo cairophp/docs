@@ -6,6 +6,7 @@ Usage: python3 build.py DOCS_CHECKOUT
 Reads the Markdown pages of cairophp/docs and src/, and writes two copies:
   out/pages/     full HTML documents for GitHub Pages
   out/artifact/  the same, with index.html as a body fragment for a claude.ai Artifact
+  out/pages/ar/  the Arabic site, when there is an ar/ folder of pages (see README.md)
   how-cairo-works.html (src/how-cairo-works.html, copied as it is) is in both
 The logo is src/logos/cairo.svg, and the favicon src/logos/favicon.svg.
 Needs mistune 3 and Pygments.
@@ -40,6 +41,83 @@ FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;550;600;650;700'
          '&family=Geist+Mono:wght@400;500;600&display=swap">')
 FMT = HtmlFormatter(nowrap=True)
+SITE = "https://cairophp.github.io/docs/"  # where the site is published; hreflang needs absolute addresses
+# The words of the site's own interface, per language. English is the default: its output does not change.
+# A language is built only when its folder exists (ar/ for Arabic), with English as the fallback for any page
+# that has no translation yet. Keys are placeholders in src/docs.html and in the page text build.py makes.
+UI = {
+    "en": {
+        "name": "English", "dir": "ltr", "title": "Cairo Docs",
+        "desc": "Documentation for Cairo, the PHP application server in one Go binary.",
+        "pages": "Pages", "sections": "Sections", "search": "Search", "search_label": "Search the docs",
+        "search_placeholder": "Search the guides and the reference",
+        "no_results_pre": "No page mentions “", "no_results_post": "”.",
+        "main": "Main", "how": "How it works", "github": "Cairo on GitHub", "theme": "Switch light and dark",
+        "documentation": "Documentation", "on_page": "On this page", "edit": "Edit this page on GitHub",
+        "prev": "← Previous", "next": "Next →", "copy": "Copy", "copied": "Copied",
+        "anchor": "Link to this section", "guides": "Guides", "reference": "Reference",
+        "all_guides": "All guides", "overview": "Overview", "fallback": "",
+    },
+    "ar": {
+        "name": "العربية", "dir": "rtl", "title": "توثيق Cairo",
+        "desc": "توثيق Cairo، خادم تطبيقات PHP في ملف تنفيذي واحد مكتوب بلغة Go.",
+        "pages": "الصفحات", "sections": "الأقسام", "search": "بحث", "search_label": "البحث في التوثيق",
+        "search_placeholder": "ابحث في الأدلة والمرجع",
+        "no_results_pre": "لا توجد صفحة تذكر “", "no_results_post": "”.",
+        "main": "التنقل الرئيسي", "how": "كيف يعمل", "github": "Cairo على GitHub",
+        "theme": "تبديل الوضع الفاتح والداكن", "documentation": "صفحات التوثيق",
+        "on_page": "في هذه الصفحة", "edit": "تعديل هذه الصفحة على GitHub",
+        "prev": "السابق", "next": "التالي", "copy": "نسخ", "copied": "تم النسخ",
+        "anchor": "رابط لهذا القسم", "guides": "الأدلة", "reference": "المرجع",
+        "all_guides": "كل الأدلة", "overview": "نظرة عامة",
+        "fallback": "هذه الصفحة لم تُترجم بعد، وتظهر هنا بالإنجليزية.",
+    },
+}
+
+
+# Arabic text loads its own font; the other languages download nothing extra. The CSS falls back to system Arabic fonts.
+FONT_EXTRA = {"ar": '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400..700&display=swap">\n'}
+
+
+def locales(docs: Path) -> list:
+    """English, then every other language that has a folder of pages in the checkout."""
+    return ["en"] + [code for code in UI if code != "en" and (docs / code).is_dir()]
+
+
+def prefix(lang: str) -> str:
+    """The way from a language's page back to the site's root, where the shared files are."""
+    return "" if lang == "en" else "../"
+
+
+def page_file(lang: str) -> str:
+    return "docs.html" if lang == "en" else f"{lang}/docs.html"
+
+
+def lang_switch(lang: str, langs: list) -> str:
+    """A link to the same page in each other language, keeping the section (the URL hash) when clicked."""
+    links = "".join(
+        f'<a class="lang" data-lang-switch data-base="{prefix(lang)}{page_file(x)}" '
+        f'href="{prefix(lang)}{page_file(x)}" hreflang="{x}" lang="{x}">{UI[x]["name"]}</a>'
+        for x in langs if x != lang)
+    return links
+
+
+def lang_js(langs: list) -> str:
+    if len(langs) < 2:
+        return ""
+    return ("<script>(function () {\n  document.querySelectorAll('[data-lang-switch]').forEach(function (a) {\n"
+            "    function go() { a.href = a.getAttribute('data-base') + location.hash; }\n"
+            "    go(); window.addEventListener('hashchange', go);\n  });\n})();</script>")
+
+
+def alternates(langs: list) -> str:
+    """hreflang links in the head: each language's page, and the English page as the default."""
+    if len(langs) < 2:
+        return ""
+    links = [f'<link rel="alternate" hreflang="{x}" href="{SITE}{"" if x == "en" else x + "/"}docs.html">'
+             for x in langs]
+    links.append(f'<link rel="alternate" hreflang="x-default" href="{SITE}docs.html">')
+    return "\n".join(links) + "\n"
 
 
 def hl(src: str, lang: str) -> str:
@@ -50,11 +128,11 @@ def hl(src: str, lang: str) -> str:
     return highlight(src, lexer, FMT)
 
 
-def code_block(src: str, lang: str = "") -> str:
+def code_block(src: str, lang: str = "", copy: str = "Copy") -> str:
     lang = (lang or "").strip().split()[0] if lang and lang.strip() else ""
     body = hl(src, lang) if lang else html.escape(src)
     label = f'<span class="lang">{html.escape(lang)}</span>' if lang else ""
-    return (f'<div class="codeblock">{label}<button type="button" class="copy">Copy</button>'
+    return (f'<div class="codeblock">{label}<button type="button" class="copy">{copy}</button>'
             f'<pre class="hl"><code>{body}</code></pre></div>')
 
 
@@ -64,19 +142,26 @@ def slug(text: str) -> str:
 
 
 class Renderer(mistune.HTMLRenderer):
-    def __init__(self, page: str):
+    def __init__(self, page: str, ui: dict = UI["en"]):
         super().__init__(escape=False)
         self.page = page
         self.folder = "."
+        self.ui = ui
+        self.made = []          # the id of each heading, in order
+        self.ids_from = None    # the English ids, so a translated heading keeps its English address
 
     def block_code(self, code, info=None):
-        return code_block(code, info)
+        return code_block(code, info, self.ui["copy"])
 
     def heading(self, text, level, **attrs):
         if level == 1:
             return f"<h1>{text}</h1>\n"
         hid = f"{self.page}--{slug(text)}"
-        return f'<h{level} id="{hid}">{text}<a class="anchor" href="#{hid}" aria-label="Link to this section">#</a></h{level}>\n'
+        if self.ids_from is not None:
+            hid = self.ids_from[len(self.made)]
+        self.made.append(hid)
+        return (f'<h{level} id="{hid}">{text}<a class="anchor" href="#{hid}" '
+                f'aria-label="{self.ui["anchor"]}">#</a></h{level}>\n')
 
     def table(self, text):
         return f'<div class="table-scroll"><table>{text}</table></div>\n'
@@ -104,10 +189,23 @@ def page_link(url: str, folder: str) -> str:
     return f"#{name}" + (f"--{m.group(3)}" if m.group(3) else "")
 
 
-def render(md_text: str, page: str, folder: str = ".") -> str:
-    r = Renderer(page)
+def render(md_text: str, page: str, folder: str = ".", ui: dict = UI["en"], ids_from=None) -> str:
+    r = Renderer(page, ui)
     r.folder = folder
-    return mistune.create_markdown(renderer=r, plugins=["table"])(md_text)
+    r.ids_from = ids_from
+    html_text = mistune.create_markdown(renderer=r, plugins=["table"])(md_text)
+    if ids_from is not None and len(r.made) != len(ids_from):
+        sys.exit(f"build: the {ui['name']} page {page} has {len(r.made)} headings, the English one {len(ids_from)}; "
+                 "a translation keeps the headings of its English page")
+    return html_text
+
+
+def heading_ids(md_text: str, page: str, folder: str = ".") -> list:
+    """The ids of the headings of an English page, which a translation of it reuses."""
+    r = Renderer(page, UI["en"])
+    r.folder = folder
+    mistune.create_markdown(renderer=r, plugins=["table"])(md_text)
+    return r.made
 
 
 def load_nav(index: Path):
@@ -142,7 +240,6 @@ def logo_svg() -> str:
 GROUP_ICONS = {"Start here": "bolt", "Build services": "box", "Run your framework": "layers", "Production": "shield",
                "Start": "bolt", "API": "code", "Serving": "globe", "Concurrency": "branch", "Data and I/O": "db",
                "Running applications": "cpu", "Tooling": "edit"}
-TABS = (("guides", "Guides"), ("reference", "Reference"))
 
 
 def inline(title: str) -> str:
@@ -156,13 +253,26 @@ def plain_text(body: str) -> str:
     return " ".join(html.unescape(text).split())
 
 
-def build_docs(docs: Path) -> str:
-    guides_home, guide_groups = load_nav(docs / "guides" / "README.md")
-    overview, ref_groups = load_nav(docs / "README.md")
+def check_parity(groups, english, lang: str) -> None:
+    """A translated list page names the same pages, in the same groups and order, as the English one."""
+    shape = lambda gs: [[pid for pid, _ in items] for _, items in gs]
+    if shape(groups) != shape(english):
+        sys.exit(f"build: the {lang} list pages must name the same pages, in the same groups and order, as the English ones")
+
+
+def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> str:
+    """The one-page site in one language. A page with no translation in the language's folder is shown in English."""
+    ui = UI[lang]
+    src = docs if lang == "en" else docs / lang
+    guides_home, guide_groups = load_nav(src / "guides" / "README.md")
+    overview, ref_groups = load_nav(src / "README.md")
+    en_guide_groups, en_ref_groups = load_nav(docs / "guides" / "README.md")[1], load_nav(docs / "README.md")[1]
+    check_parity(guide_groups, en_guide_groups, lang)
+    check_parity(ref_groups, en_ref_groups, lang)
     # (id, title, group, tab, source file, folder): each tab starts with its own home page
-    order = [("guides", "Guides", "Guides", "guides", "guides/README.md", "guides")]
+    order = [("guides", ui["guides"], ui["guides"], "guides", "guides/README.md", "guides")]
     order += [(p, t, g, "guides", f"guides/{p}.md", "guides") for g, items in guide_groups for p, t in items]
-    order += [("overview", "Overview", "Reference", "reference", "README.md", ".")]
+    order += [("overview", ui["overview"], ui["reference"], "reference", "README.md", ".")]
     order += [(p, t, g, "reference", f"{p}.md", ".") for g, items in ref_groups for p, t in items]
     seen = set()
     for pid, *_ in order:
@@ -172,42 +282,57 @@ def build_docs(docs: Path) -> str:
 
     sections, index = [], []
     for i, (pid, title, group, tab, src_name, folder) in enumerate(order):
+        fallback = False
         if pid == "guides":
-            text = guides_home
+            text, en_text = guides_home, load_nav(docs / "guides" / "README.md")[0]
         elif pid == "overview":
-            text = overview
+            text, en_text = overview, load_nav(docs / "README.md")[0]
         else:
-            text = fix_source(pid, (docs / src_name).read_text())
-        body = render(text, pid, folder)
-        tab_name = dict(TABS)[tab]
+            fallback = not (src / src_name).exists()
+            text = fix_source(pid, ((docs if fallback else src) / src_name).read_text())
+            en_text = fix_source(pid, (docs / src_name).read_text())
+        # A translated page keeps the English ids of its headings, so a link from an English page still lands.
+        ids_from = None if (fallback or lang == "en") else heading_ids(en_text, pid, folder)
+        body = render(text, pid, folder, UI["en"] if fallback else ui, ids_from)
+        tab_name = ui[tab]
         index.append({"id": pid, "title": re.sub(r"`", "", title), "tab": tab_name, "text": plain_text(body)})
         body = ill.expand(body, SCENES, pid)
         same = [o for o in order if o[3] == tab]
         k = same.index(order[i])
-        pager = '<nav class="pager" aria-label="Pages">'
+        pager = f'<nav class="pager" aria-label="{ui["pages"]}">'
         if k > 0:
-            pager += f'<a class="prev" href="#{same[k - 1][0]}"><small>← Previous</small>{inline(same[k - 1][1])}</a>'
+            pager += f'<a class="prev" href="#{same[k - 1][0]}"><small>{ui["prev"]}</small>{inline(same[k - 1][1])}</a>'
         if k + 1 < len(same):
-            pager += f'<a class="next" href="#{same[k + 1][0]}"><small>Next →</small>{inline(same[k + 1][1])}</a>'
+            pager += f'<a class="next" href="#{same[k + 1][0]}"><small>{ui["next"]}</small>{inline(same[k + 1][1])}</a>'
         pager += "</nav>"
         crumb = f"{tab_name} · {group}" if group != tab_name else tab_name
+        # The article says its language and direction, so a page shown in English in an RTL site reads LTR.
+        attr = "" if lang == "en" else (' lang="en" dir="ltr"' if fallback else f' lang="{lang}" dir="{ui["dir"]}"')
+        note = (f'<p class="fallback" lang="{lang}" dir="{ui["dir"]}">{ui["fallback"]}</p>'
+                if fallback and lang != "en" else "")
         sections.append(f'<article class="page" data-id="{pid}" data-tab="{tab}" data-src="{src_name}" '
-                        f'data-title="{html.escape(re.sub(r"`", "", title))}">'
-                        f'<p class="crumb">{html.escape(crumb)}</p>{body}{pager}</article>')
+                        f'data-title="{html.escape(re.sub(r"`", "", title))}"{attr}>'
+                        f'<p class="crumb">{html.escape(crumb)}</p>{note}{body}{pager}</article>')
 
     nav = []
-    for tab, home, home_title, groups in (("guides", "guides", "All guides", guide_groups),
-                                          ("reference", "overview", "Overview", ref_groups)):
+    for tab, home, home_title, groups, en_groups in (
+            ("guides", "guides", ui["all_guides"], guide_groups, en_guide_groups),
+            ("reference", "overview", ui["overview"], ref_groups, en_ref_groups)):
         parts = [f'<ul class="home"><li><a href="#{home}">{home_title}</a></li></ul>']
-        for group, items in groups:
+        for (group, items), (en_group, _) in zip(groups, en_groups):
             links = "".join(f'<li><a href="#{pid}">{inline(t)}</a></li>' for pid, t in items)
-            parts.append(f"<h4>{art.icon(GROUP_ICONS.get(group, 'bolt'))}{html.escape(group)}</h4><ul>{links}</ul>")
+            parts.append(f"<h4>{art.icon(GROUP_ICONS.get(en_group, 'bolt'))}{html.escape(group)}</h4><ul>{links}</ul>")
         nav.append(f'<div class="nav" data-tab="{tab}">{"".join(parts)}</div>')
 
-    tabs = "".join(f'<a class="tab" data-tab="{t}" href="#{"guides" if t == "guides" else "overview"}">{n}</a>' for t, n in TABS)
+    tabs = "".join(f'<a class="tab" data-tab="{t}" href="#{"guides" if t == "guides" else "overview"}">{ui[t]}</a>'
+                   for t in ("guides", "reference"))
     tpl = (SRC / "docs.html").read_text()
     for name in ("menu", "search", "github", "theme", "edit"):
         tpl = tpl.replace("{{ICON_%s}}" % name.upper(), art.icon(name))
+    for key, value in ui.items():
+        tpl = tpl.replace("{{UI_%s}}" % key.upper(), html.escape(value))
+    tpl = (tpl.replace("{{ROOT}}", prefix(lang)).replace("{{LANG_SWITCH}}", lang_switch(lang, list(langs)))
+              .replace("{{LANG_JS}}", lang_js(list(langs))))
     return (tpl.replace("{{LOGO}}", logo_svg()).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
                .replace("{{RELEASE}}", RELEASE).replace("{{PAGES}}", "".join(sections))
                .replace("{{INDEX}}", json.dumps(index, ensure_ascii=False).replace("</", "<\\/")))
@@ -400,33 +525,45 @@ LANDING_JS = """<script>
 </script>"""
 
 
-def head(title: str, desc: str, css: str, fragment: bool) -> str:
+def head(title: str, desc: str, css: str, fragment: bool, lang: str = "en", root: str = "", extra: str = "") -> str:
     meta = (f'<title>{title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
             f'<meta name="description" content="{html.escape(desc)}">\n'
-            f'<link rel="icon" href="favicon.svg" type="image/svg+xml">\n{FONTS}\n<style>{css}</style>\n')
+            f'<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">\n{FONTS}\n{extra}<style>{css}</style>\n')
     if fragment:
         return meta
-    return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+    html_attr = f'lang="{lang}"' + (' dir="rtl"' if UI[lang]["dir"] == "rtl" else "")
+    return (f'<!doctype html>\n<html {html_attr}>\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
             f'{meta}</head>\n<body>\n')
 
 
 def main():
     docs = Path(sys.argv[1])
+    langs = locales(docs)
     landing = build_landing()
-    docs_body = build_docs(docs)
     ill_css, ill_js = (SRC / "ill.css").read_text(), f'<script>{(SRC / "ill.js").read_text()}</script>'
     landing += ill_js
-    docs_body += ill_js
     landing_css = (SRC / "landing.css").read_text() + ill_css
-    docs_css = (SRC / "docs.css").read_text() + ill_css
     ldesc = "Cairo is a PHP application server in one Go binary: HTTP and gRPC declared in PHP, every request in its own fiber."
     end = "</body>\n</html>\n"
+    # English is built as it always was when there is no other language; a language adds its own CSS only.
     for name, fragment in (("pages", False), ("artifact", True)):
         out = ROOT / "out" / name
         out.mkdir(parents=True, exist_ok=True)
         (out / "index.html").write_text(head("Cairo", ldesc, landing_css, fragment) + landing + ("" if fragment else end))
-        (out / "docs.html").write_text(head("Cairo Docs", "Documentation for Cairo, the PHP application server in one Go binary.", docs_css, False) + docs_body + end)
+        for lang in (langs if name == "pages" else ["en"]):
+            ui = UI[lang]
+            css = (SRC / "docs.css").read_text() + ill_css
+            if len(langs) > 1:
+                css += (SRC / "locales.css").read_text()
+            if (SRC / f"{lang}.css").exists():
+                css += (SRC / f"{lang}.css").read_text()
+            body = build_docs(docs, lang, langs) + ill_js
+            d = out if lang == "en" else out / lang
+            d.mkdir(parents=True, exist_ok=True)
+            extra = alternates(langs) + FONT_EXTRA.get(lang, "")
+            (d / "docs.html").write_text(head(ui["title"], ui["desc"], css, False, lang, prefix(lang), extra)
+                                         + body + end)
         for n in ("cairo", "favicon"):
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
         # The animated explainer is a page of its own, complete as it is.
