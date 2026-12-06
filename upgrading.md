@@ -13,6 +13,32 @@ First, the versions: the image tag `ghcr.io/cairophp/cairo:0.13`, the stubs
 `cairophp/stubs:^0.13` ([Stability](stability.md) says why to pin the
 minor version).
 
+## 0.13.3
+
+Nothing to change. 0.13.3 fixes `cairo php` for a script that looks for a
+class in the `Cairo` namespace which does not exist: it ended with a fatal
+error (`Failed opening required '.../loader.php'`). Symfony does that for
+each bundle, so `bin/console` and the scripts Composer runs failed under
+`cairo php` in an app with the bundle of cairophp/symfony-runtime 0.2.0
+(0.2.1 of that package avoids it on an older Cairo as well). A server was
+never affected.
+
+## 0.13.2
+
+One thing to check, in fiber mode only. PHP's default locale
+(`Locale::setDefault()`) is now each request's own
+([the default locale](request-local.md#the-default-locale)): a request
+starts with the locale its thread had when it began to serve, and what it
+sets ends with it. Before, a request went on with the locale of whichever
+request had run last on its thread. An app that set the locale once, in the
+first request of a thread and for all that follow, sets it while it boots
+instead (in `server.php`, or where the app is made).
+
+The static binary on musl, which is the default download and the Alpine
+image, now runs PHP's code for the CPU it is on (the SHA extensions, SSSE3,
+AVX2), as the glibc binaries always did: a SHA-256 of 50 MiB went from
+144 ms to about 32 ms. Nothing to change for it.
+
 ## 0.13.1
 
 Nothing to change. 0.13.1 makes the calls that every request makes of the

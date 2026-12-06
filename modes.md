@@ -9,7 +9,7 @@ mode to the next is how requests share a PHP thread.
 | Mode | How it starts | Requests on a thread at once | Inside one request | Made for |
 |---|---|---|---|---|
 | [Fibers](modes.md#fiber-mode) (the default) | `cairo serve server.php` | many, a fiber each | `async()` tasks run in fibers | apps that keep no request state in globals or statics |
-| [Isolated](modes.md#isolated-mode) | `->concurrency('isolated')` | one | the same | Laravel through Octane, Symfony, apps with globals |
+| [Isolated](modes.md#isolated-mode) | `->concurrency('isolated')` | one | the same | Laravel through Octane, apps with globals |
 | [Classic](modes.md#classic-mode) | `->concurrency('classic')` and `scripts()` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps |
 | [No declaration](modes.md#no-declaration) | `cairo serve public/` | one, PHP's own SAPI request | the same as classic | a folder or a front controller, as under PHP-FPM |
 | [`cairo php`](modes.md#cairo-php) | `cairo php script.php` | the script is the thread's one request | the script is the first fiber | commands, workers, scripts |
