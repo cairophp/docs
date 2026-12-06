@@ -1,6 +1,6 @@
 # توثيق Cairo
 
-التوثيق الموجّه للمستخدمين لـ [Cairo](https://github.com/cairophp/cairo)، وهو خادم تطبيقات PHP مكتوب بلغة Go: تُعلن خوادم HTTP وgRPC بلغة PHP، وتتولى Go عملية الخدمة. يعمل كل طلب داخل Fiber خاص به في PHP، وحين ينتظر Fiber يترك خيطه لبقية الـ Fibers، فيستطيع خيط PHP واحد أن يحمل آلاف الطلبات في وقت واحد.
+التوثيق الموجّه للمستخدمين لـ [Cairo](https://github.com/cairophp/cairo)، وهو خادم تطبيقات PHP مكتوب بلغة Go: تُعلن خوادم HTTP و gRPC بلغة PHP، وتتولى Go عملية الخدمة. يعمل كل طلب داخل Fiber خاص به في PHP، وحين ينتظر Fiber يترك خيطه لبقية Fibers، فيستطيع خيط PHP واحد أن يحمل آلاف الطلبات في وقت واحد.
 
 جديد على Cairo؟ ابدأ بـ[الأدلة](guides/README.md): دروس عملية تبني خدمة صغيرة خطوة بخطوة، من أول تطبيق إلى خدمة gRPC وتطبيق Laravel أو Symfony وخادم في بيئة الإنتاج. الصفحات التالية هي المرجع: كل ميزة وخياراتها وحدودها.
 
@@ -19,16 +19,16 @@
 ## واجهة البرمجة
 
 - [PHP API: كل صنف ودالة](api.md)
-- [سطر الأوامر: ‏`cairo serve` و`php` و`gen` والبيئة](command-line.md)
+- [سطر الأوامر: ‏`cairo serve` و `php` و `gen` والبيئة](command-line.md)
 
 ## تقديم الخدمة
 
-- [HTTP: المهل والأجسام والرفع والترويسات](http-server.md)
-- [HTTPS وHTTP/2](https.md)
+- [خادم HTTP: المهل الزمنية والأجسام والرفع والترويسات](http-server.md)
+- [HTTPS و HTTP/2](https.md)
 - [gRPC](grpc.md)
 - [Middleware](middleware.md)
 - [ذاكرة التخزين المؤقت للردود](response-cache.md)
-- [الضغط: zstd وBrotli وgzip](compression.md)
+- [الضغط: zstd و Brotli و gzip](compression.md)
 - [الردود المتدفقة وأحداث Server-Sent والملفات](streaming.md)
 - [WebSockets والمواضيع (topics)](websockets.md)
 - [مركز Mercure](mercure.md)
@@ -38,7 +38,7 @@
 
 - [التزامن في كل وضع](modes.md)
 - [الحجب بالصور](blocking-in-pictures.md)
-- [السياق والمهل (deadlines)](context.md)
+- [Context والمهل (deadlines)](context.md)
 - [واجهة برمجة التزامن](concurrency.md)
 - [حالة الطلب: قيم السياق (Context values)](context-values.md)
 - [المتغيرات الساكنة المحلية للطلب (Request-local statics)](request-local.md)
@@ -51,17 +51,17 @@
 
 ## البيانات والإدخال والإخراج
 
-- [MySQL وMariaDB، وإعداد موصى به](mysql.md)
+- [MySQL و MariaDB، وإعداد موصى به](mysql.md)
 - [PostgreSQL](postgresql.md)
 - [مجمّعات الاتصالات](pools.md)
 - [Cairo\Net](net.md)
 
 ## تشغيل التطبيقات
 
-- [سطر أوامر PHP: artisan وbin/console وComposer على ملف Cairo التنفيذي](cli.md)
+- [سطر أوامر PHP: artisan و bin/console و Composer على ملف Cairo التنفيذي](cli.md)
 - [الوضع المعزول](isolated-mode.md)
 - [الوضع الكلاسيكي: WordPress وتطبيقات السكربت الأخرى](classic.md)
-- [الأطر: PSR-15 وSymfony وLaravel](frameworks.md)
+- [الأطر: PSR-15 و Symfony و Laravel](frameworks.md)
 - [التوافق: التطبيقات والأطر المختبرة على Cairo](compatibility.md)
 - [إعادة تحميل الشيفرة: ‏`--watch` وإشارة إعادة التحميل](reload.md)
 - [الإشراف على الخيوط](supervision.md)
