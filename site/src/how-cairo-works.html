@@ -181,7 +181,7 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
   </div>
 </header>
 <nav class="toc" aria-label="Chapters"><div class="wrap">
-  <a href="#map">The map</a><a href="#boot">Start-up</a><a href="#life">A request's life</a><a href="#msgs">Go ↔ PHP messages</a><a href="#conc">Concurrency</a><a href="#nb">Non-blocking I/O</a><a href="#faq">Questions you will get</a>
+  <a href="#map">The map</a><a href="#boot">Start-up</a><a href="#life">A request's life</a><a href="#msgs">Go ↔ PHP messages</a><a href="#conc">Concurrency</a><a href="#nb">Non-blocking I/O</a><a href="#faq">Questions</a>
 </div></nav>
 
 <section class="wrap" id="map" style="padding-top:18px">
@@ -314,7 +314,7 @@ $app->detectBlocking(0.1);  <span class="c">// name any call that holds a thread
 </div></section>
 
 <section class="band alt" id="faq"><div class="wrap">
-  <h2>Questions you will get, and the answers</h2>
+  <h2>Questions</h2>
   <div class="qa">
     <div><h3>Is this FrankenPHP, Swoole or RoadRunner?</h3><p>None of them. Like FrankenPHP it embeds PHP in Go, but with its own SAPI and no Caddy; Go's net/http and grpc-go serve. Like Swoole it runs requests in coroutines with hooked I/O, but on stock thread-safe PHP 8 fibers, with no extension to install. Unlike RoadRunner there are no worker processes and no pipe between Go and PHP: they share one process and memory.</p></div>
     <div><h3>Does every request get a goroutine?</h3><p>The connection does, from net/http, and it waits in <code>Dispatch</code> for PHP's answer. The PHP side has no goroutine per fiber: a goroutine exists only while an operation that a fiber asked for runs, and the thread keeps up to 256 of them idle for reuse.</p></div>
