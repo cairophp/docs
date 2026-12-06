@@ -30,9 +30,9 @@ Cairo 0.11, or on the version the guide names at its top. Pick the one closest t
   the hub in the binary, with signed subscriptions.
 - [Commands and queue workers](workers.md): `cairo php`, and a worker that
   runs four jobs at once and stops cleanly.
-- [Go and PHP in one app](go-and-php.md): signed webhooks that Go sends
-  and PHP decides, and a rate limit for the whole server; PHP calls Go and
-  Go calls PHP.
+- [Go and PHP in one app](go-and-php.md): an uptime monitor on
+  PostgreSQL, where Go checks the sites on its own schedule and PHP keeps
+  the data; PHP calls Go and Go calls PHP.
 
 ## Run your framework
 

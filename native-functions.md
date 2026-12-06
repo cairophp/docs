@@ -46,9 +46,8 @@ name of a handler that `server.php` declares
 ([Go calls PHP](#go-calls-php-handlers)).
 
 `examples/native` in the Cairo repository is this app, with its tests, and
-the guide [Go and PHP in one app](guides/go-and-php.md) builds a larger one step by
-step: signed webhooks that Go sends and PHP decides, and a rate limit for
-the whole server.
+the guide [Go and PHP in one app](guides/go-and-php.md) builds another one
+step by step: an uptime monitor on PostgreSQL that uses both directions.
 
 ## Two kinds of function
 
