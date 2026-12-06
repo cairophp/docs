@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.13.3, with the first
+Every class and function of Cairo's PHP API in v0.13.4, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.13.3 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.13.4 > api.md`.
 
 ## Cairo
 
