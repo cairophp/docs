@@ -1,7 +1,6 @@
 # Native functions: Go code that PHP calls
 
-**New in Cairo 0.14, which is not released yet:** this page describes
-Cairo's `main`. The builder images are published with the release.
+**New in Cairo 0.14.**
 
 A native function is code of your app in a compiled language, built into
 the `cairo` binary and called from PHP by its name. Today the language is

@@ -1,17 +1,24 @@
-# Upgrading to 0.13
+# Upgrading to 0.14
 
-0.13 makes the C extensions that were measured to hold a PHP thread
-non-blocking with no line in `server.php`: memcached, mongodb, amqp, ldap,
-the ODBC and SQL Server drivers and more are listed once they are loaded
-([Extensions and other waits without a hook](nonblocking.md)). For an app
-that loads one of them and never listed it, a few behaviours change. This
-page lists them by what your app does, with what to change; the
+0.14 adds [native functions](native-functions.md): Go code of your app,
+compiled into the binary, that PHP calls by name, and PHP handlers that
+your Go code calls by name. The builder image
+`ghcr.io/cairophp/cairo-builder` makes such a binary. Nothing changes for
+an app that uses none of it. This page lists, release by release, what to
+change when you upgrade; the
 [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) has
 every change.
 
-First, the versions: the image tag `ghcr.io/cairophp/cairo:0.13`, the stubs
-`cairophp/stubs:^0.13` ([Stability](stability.md) says why to pin the
+First, the versions: the image tag `ghcr.io/cairophp/cairo:0.14`, the stubs
+`cairophp/stubs:^0.14` ([Stability](stability.md) says why to pin the
 minor version).
+
+## From 0.13
+
+Nothing to change: move the image tag to `0.14` and the stubs to `^0.14`.
+An app with Go code of its own builds its binary with the builder
+([Building a binary with your functions](native-functions.md#building-a-binary-with-your-functions))
+and runs it in place of the released one.
 
 ## 0.13.4
 
@@ -62,6 +69,12 @@ to 6 ns, `async()` with `await()` 747 ns to 645 ns, and a call into Go that
 a fiber makes alone 51 µs to 1.9 µs.
 
 ## From 0.12
+
+0.13 makes the C extensions that were measured to hold a PHP thread
+non-blocking with no line in `server.php`: memcached, mongodb, amqp, ldap,
+the ODBC and SQL Server drivers and more are listed once they are loaded
+([Extensions and other waits without a hook](nonblocking.md)). For an app
+that loads one of them and never listed it, a few behaviours change.
 
 Nothing changes for an app that loads none of the extensions in
 [the list](nonblocking.md#extensions-that-are-listed-once-they-are-loaded),

@@ -78,7 +78,7 @@ client for each, from `.proto` files ([gRPC](grpc.md)).
 
 ## `cairo funcs`
 
-New in 0.14, not released yet. Lists the
+New in 0.14. Lists the
 [native functions](native-functions.md) compiled into the binary,
 one a line: the name, `quick` (it runs on the calling PHP thread) or `waits`
 (it runs in Go while the fiber is suspended), and the Go types of its
@@ -92,7 +92,7 @@ geo.geocode   waits  geo.Query -> geo.Place
 
 ## `cairo version`
 
-Prints the version: `cairo v0.13.4`. From 0.14, a binary that the
+Prints the version: `cairo v0.14.0`. From 0.14, a binary that the
 [builder](native-functions.md#building-a-binary-with-your-functions) made
 also lists the Go modules that were added to it, each with its version and
 checksum.
