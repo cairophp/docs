@@ -53,8 +53,10 @@
   var index = JSON.parse(document.getElementById('index-data').textContent);
   var heads = [];
 
+  function unhash(h) { try { return decodeURIComponent(h); } catch (e) { return h; } }
+
   function show(hash) {
-    var name = (hash || '').replace(/^#/, '');
+    var name = unhash((hash || '').replace(/^#/, ''));
     var page = name.split('--')[0];
     if (ids.indexOf(page) < 0) { page = 'guides'; name = ''; }
     var el;

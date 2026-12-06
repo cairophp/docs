@@ -143,6 +143,8 @@ class Renderer(mistune.HTMLRenderer):
         self.page = page
         self.folder = "."
         self.ui = ui
+        self.made = []          # the id of each heading, in order
+        self.ids_from = None    # the English ids, so a translated heading keeps its English address
 
     def block_code(self, code, info=None):
         return code_block(code, info, self.ui["copy"])
@@ -151,6 +153,9 @@ class Renderer(mistune.HTMLRenderer):
         if level == 1:
             return f"<h1>{text}</h1>\n"
         hid = f"{self.page}--{slug(text)}"
+        if self.ids_from is not None:
+            hid = self.ids_from[len(self.made)]
+        self.made.append(hid)
         return (f'<h{level} id="{hid}">{text}<a class="anchor" href="#{hid}" '
                 f'aria-label="{self.ui["anchor"]}">#</a></h{level}>\n')
 
@@ -180,10 +185,23 @@ def page_link(url: str, folder: str) -> str:
     return f"#{name}" + (f"--{m.group(3)}" if m.group(3) else "")
 
 
-def render(md_text: str, page: str, folder: str = ".", ui: dict = UI["en"]) -> str:
+def render(md_text: str, page: str, folder: str = ".", ui: dict = UI["en"], ids_from=None) -> str:
     r = Renderer(page, ui)
     r.folder = folder
-    return mistune.create_markdown(renderer=r, plugins=["table"])(md_text)
+    r.ids_from = ids_from
+    html_text = mistune.create_markdown(renderer=r, plugins=["table"])(md_text)
+    if ids_from is not None and len(r.made) != len(ids_from):
+        sys.exit(f"build: the {ui['name']} page {page} has {len(r.made)} headings, the English one {len(ids_from)}; "
+                 "a translation keeps the headings of its English page")
+    return html_text
+
+
+def heading_ids(md_text: str, page: str, folder: str = ".") -> list:
+    """The ids of the headings of an English page, which a translation of it reuses."""
+    r = Renderer(page, UI["en"])
+    r.folder = folder
+    mistune.create_markdown(renderer=r, plugins=["table"])(md_text)
+    return r.made
 
 
 def load_nav(index: Path):
@@ -262,13 +280,16 @@ def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> str:
     for i, (pid, title, group, tab, src_name, folder) in enumerate(order):
         fallback = False
         if pid == "guides":
-            text = guides_home
+            text, en_text = guides_home, load_nav(docs / "guides" / "README.md")[0]
         elif pid == "overview":
-            text = overview
+            text, en_text = overview, load_nav(docs / "README.md")[0]
         else:
             fallback = not (src / src_name).exists()
             text = fix_source(pid, ((docs if fallback else src) / src_name).read_text())
-        body = render(text, pid, folder, UI["en"] if fallback else ui)
+            en_text = fix_source(pid, (docs / src_name).read_text())
+        # A translated page keeps the English ids of its headings, so a link from an English page still lands.
+        ids_from = None if (fallback or lang == "en") else heading_ids(en_text, pid, folder)
+        body = render(text, pid, folder, UI["en"] if fallback else ui, ids_from)
         tab_name = ui[tab]
         index.append({"id": pid, "title": re.sub(r"`", "", title), "tab": tab_name, "text": plain_text(body)})
         body = ill.expand(body, SCENES, pid)
