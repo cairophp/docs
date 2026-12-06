@@ -75,6 +75,10 @@ UI = {
 }
 
 
+# Arabic text loads its own font; the other languages download nothing extra. The CSS falls back to system Arabic fonts.
+FONT_EXTRA = {"ar": '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400..700&display=swap">\n'}
+
+
 def locales(docs: Path) -> list:
     """English, then every other language that has a folder of pages in the checkout."""
     return ["en"] + [code for code in UI if code != "en" and (docs / code).is_dir()]
@@ -557,7 +561,8 @@ def main():
             body = build_docs(docs, lang, langs) + ill_js
             d = out if lang == "en" else out / lang
             d.mkdir(parents=True, exist_ok=True)
-            (d / "docs.html").write_text(head(ui["title"], ui["desc"], css, False, lang, prefix(lang), alternates(langs))
+            extra = alternates(langs) + FONT_EXTRA.get(lang, "")
+            (d / "docs.html").write_text(head(ui["title"], ui["desc"], css, False, lang, prefix(lang), extra)
                                          + body + end)
         for n in ("cairo", "favicon"):
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
