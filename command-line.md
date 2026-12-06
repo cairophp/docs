@@ -76,6 +76,19 @@ client for each, from `.proto` files ([gRPC](grpc.md)).
 | `--out DIR` | `gen` | Where the files go; an `autoload.php` there loads them |
 | `-I DIR` | none | More directories to look for the files a `.proto` imports, after its own directory; repeatable |
 
+## `cairo funcs`
+
+Lists the [native functions](native-functions.md) compiled into the binary,
+one a line: the name, `quick` (it runs on the calling PHP thread) or `waits`
+(it runs in Go while the fiber is suspended), and the Go types of its
+argument and result.
+
+```
+$ cairo funcs
+geo.distance  quick  geo.Points -> float64
+geo.geocode   waits  geo.Query -> geo.Place
+```
+
 ## `cairo version`
 
 Prints the version: `cairo v0.13.4`.

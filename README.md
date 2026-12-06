@@ -29,7 +29,7 @@ repository.
 ## API
 
 - [PHP API: every class and function](api.md)
-- [Command line: `cairo serve`, `php`, `gen` and the environment](command-line.md)
+- [Command line: `cairo serve`, `php`, `gen`, `funcs` and the environment](command-line.md)
 
 ## Serving
 
@@ -65,6 +65,11 @@ repository.
 - [PostgreSQL](postgresql.md)
 - [Connection pools](pools.md)
 - [Cairo\Net](net.md)
+
+## Native code
+
+- [Native functions: Go code that PHP calls](native-functions.md)
+- [The wire format between Go and PHP](wire-format.md)
 
 ## Running applications
 
