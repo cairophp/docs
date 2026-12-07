@@ -22,3 +22,10 @@ stubs, since Cairo already declares these classes.
 
 `make stubs` regenerates the file from the runtime's PHP files, and a test fails
 when it is stale.
+
+## Coding agents
+
+`cairo skills publish` writes skills that tell coding agents how to build on
+Cairo into the app (`.agents/skills` and `.claude/skills`), with `--laravel`
+or `--symfony` for an app on one of them: see
+[`cairo skills publish`](command-line.md#cairo-skills-publish).

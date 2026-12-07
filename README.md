@@ -29,7 +29,7 @@ repository.
 ## API
 
 - [PHP API: every class and function](api.md)
-- [Command line: `cairo serve`, `php`, `gen`, `funcs` and the environment](command-line.md)
+- [Command line: `cairo serve`, `php`, `gen`, `funcs`, `skills` and the environment](command-line.md)
 
 ## Serving
 
