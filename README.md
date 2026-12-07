@@ -69,6 +69,7 @@ repository.
 ## Native code
 
 - [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14)
+- [Native functions in Rust](native-functions-rust.md) (0.15)
 - [The wire format between Go and PHP](wire-format.md)
 
 ## Running applications
