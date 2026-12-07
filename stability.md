@@ -16,8 +16,8 @@ Versions follow [Semantic Versioning](https://semver.org/):
   under that release, with an "Upgrading" note that says what to use instead.
 - **From 1.0 on**, only a major release may break an API.
 
-So pin the minor version: `ghcr.io/cairophp/cairo:0.14` for the image, `^0.14`
-for the stubs package (Composer treats `^0.14` as "0.14.x only"), and read the
+So pin the minor version: `ghcr.io/cairophp/cairo:0.15` for the image, `^0.15`
+for the stubs package (Composer treats `^0.15` as "0.15.x only"), and read the
 Upgrading note before you move to the next one.
 
 ## What counts as the API
@@ -33,6 +33,11 @@ Covered by the rules above:
   are written with (`cairo.Func`, `QuickFunc`, `Error`, `Call`, `OnStart`),
   the kinds of failure that page lists, and the options of the builder
   image.
+- From 0.15: the PHP function that a native function is (its name in the
+  namespace `Native\` and how its parameters come from the argument's
+  fields), and the Rust crate `cairo` that
+  [native functions in Rust](native-functions-rust.md) are written with
+  (`module!`, `Context`, `Error`, `call`).
 - Documented behaviour of the hooked PHP functions (which calls suspend only
   their fiber).
 

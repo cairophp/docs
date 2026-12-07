@@ -1,22 +1,46 @@
-# Upgrading to 0.14
+# Upgrading to 0.15
 
-0.14 adds [native functions](native-functions.md): Go code of your app,
-compiled into the binary, that PHP calls by name, and PHP handlers that
-your Go code calls by name. The builder image
-`ghcr.io/cairophp/cairo-builder` makes such a binary. Nothing changes for
-an app that uses none of it. This page lists, release by release, what to
+0.15 makes each [native function](native-functions.md) a PHP function of
+its own (`geo.distance` is `Native\Geo\distance()`), lets you write native
+functions [in Rust](native-functions-rust.md), and fixes a crash at start
+that came once in a few hundred starts. Nothing changes for an app that
+has no native functions. This page lists, release by release, what to
 change when you upgrade; the
 [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) has
 every change.
 
-First, the versions: the image tag `ghcr.io/cairophp/cairo:0.14`, the stubs
-`cairophp/stubs:^0.14` ([Stability](stability.md) says why to pin the
-minor version).
+First, the versions: the image tag `ghcr.io/cairophp/cairo:0.15`, the stubs
+`cairophp/stubs:^0.15` ([Stability](stability.md) says why to pin the
+minor version), and for an app with native functions the builder image
+`ghcr.io/cairophp/cairo-builder:0.15`.
+
+## From 0.14
+
+An app with no native functions has nothing to change: move the image tag
+to `0.15` and the stubs to `^0.15`.
+
+An app with native functions builds its binary again with the builder of
+0.15, and has two things to check:
+
+- **The namespace `Native\` is for native functions.** The binary makes a
+  PHP function of each function you registered, when it starts:
+  `user_profile.get` is `Native\UserProfile\get()`. A function of your own
+  with the same name in that namespace would be declared twice, which PHP
+  refuses.
+- **Two names that PHP takes for one stop the binary at start.** PHP does
+  not tell `user_profile.get` from `userprofile.get`: the binary names both
+  and does not start. Rename one.
+
+`Cairo\Native::call()` works as before, and the two ways of calling answer
+alike ([Calling a function](native-functions.md#calling-a-function)).
 
 ## From 0.13
 
-Nothing to change: move the image tag to `0.14` and the stubs to `^0.14`.
-An app with Go code of its own builds its binary with the builder
+Nothing to change for 0.14, which added
+[native functions](native-functions.md): Go code of your app, compiled into
+the binary, that PHP calls by name, and PHP handlers that your Go code
+calls by name. An app with Go code of its own builds its binary with the
+builder
 ([Building a binary with your functions](native-functions.md#building-a-binary-with-your-functions))
 and runs it in place of the released one.
 
