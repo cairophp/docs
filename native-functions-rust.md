@@ -63,7 +63,9 @@ calling a function holds here too: the names, `Cairo\Native::call()`,
 the Rust side.
 
 `examples/native-rust` in the Cairo repository is this app, a small status
-page, with its tests.
+page, with its tests, and the guide
+[Rust and PHP in one app](guides/rust-and-php.md) builds another one step
+by step, with a database.
 
 ## Your library
 

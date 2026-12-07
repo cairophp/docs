@@ -33,6 +33,8 @@ Cairo 0.11, or on the version the guide names at its top. Pick the one closest t
 - [Go and PHP in one app](go-and-php.md): an uptime monitor on
   PostgreSQL, where Go checks the sites on its own schedule and PHP keeps
   the data; PHP calls Go and Go calls PHP.
+- [Rust and PHP in one app](rust-and-php.md): the same uptime monitor with
+  its checks written in Rust; PHP calls Rust and Rust calls PHP.
 
 ## Run your framework
 
