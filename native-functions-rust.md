@@ -203,6 +203,111 @@ its fiber suspended, and gives up when its own context ends.
 `CAIRO_NATIVE_WAITS` in the server's environment sets another number,
 from 1 to 4096.
 
+## Rust calls PHP: handlers
+
+Some work starts in Rust and belongs to PHP: a message from a queue, a
+timer, a change that Rust watches for. `server.php` declares a handler by
+name, as for [Go](native-functions.md#go-calls-php-handlers), and your
+Rust code calls it:
+
+```php
+use Cairo\Context;
+
+$app->handle('monitor.changed', function (array $change, Context $ctx) use ($alerts): void {
+    $alerts->send($change['service'], $change['up']);
+});
+```
+
+```rust
+#[derive(Serialize)]
+struct Change<'a> {
+    service: &'a str,
+    up: bool,
+}
+
+/// Runs beside the requests, from the server's start to its stop.
+fn watch(ctx: &cairo::Context) -> Result<(), cairo::Error> {
+    while !ctx.done() {
+        for (service, up) in changes() {
+            cairo::call::<_, ()>(ctx, "monitor.changed", &Change { service, up })?;
+        }
+        pause(ctx, Duration::from_secs(30));
+    }
+    Ok(())
+}
+
+cairo::module! {
+    start "monitor.watch" => watch,
+}
+```
+
+`cairo::call(ctx, name, &input)` passes `input` as the handler's array (a
+struct or a map; `&()` is an empty array) and returns what the handler
+returned, read into the type you ask for, by the rules of a function's
+argument. Both are copies: nothing of PHP's memory is shared with Rust.
+Return arrays and scalars from the handler.
+
+**A call runs as a request does.** The handler runs in a fiber of a PHP
+thread, so a handler that waits suspends only itself. It gets a `Context`
+of its own, which ends when `ctx` ends. The slow request log names a call
+`handler:monitor.changed`, and a call counts against `maxInFlight()`.
+
+**`start "name" => function`** in `cairo::module!` registers what lives
+beside the requests: `fn(&cairo::Context) -> Result<(), E>`. The server
+runs it on a thread of its own once it has started, and its context ends
+when the server stops: return then. An error it returns is logged, a
+panic too, and the server goes on. PHP gets no function for it, and
+`cairo php` starts no server and runs none of them. The name is for the
+log.
+
+**A function that waits can call too**, with its own `ctx`:
+
+```rust
+fn build(ctx: &cairo::Context, query: Query) -> Result<Report, cairo::Error> {
+    let rows: Vec<Row> = cairo::call(ctx, "report.rows", &query)?;
+    Ok(report(rows))
+}
+```
+
+A `quick` function has no context, so it cannot call: it holds its PHP
+thread, which the handler would need.
+
+### When a call fails
+
+A failed call is an `Err(cairo::Error)`, whose `kind()` says what
+happened:
+
+| Kind | When |
+|---|---|
+| The handler's own | It threw `new Cairo\NativeException('not_found', 'no such order')` |
+| `php` | It threw anything else. The message is the exception's; the server's log has the trace |
+| `unknown_handler` | `server.php` declares no handler of that name |
+| `result` | What the handler returned does not fit the type you asked for |
+| `arguments` | `input` has no form in PHP (a map whose keys are neither strings nor integers, an integer wider than 64 bits) |
+| `canceled`, `deadline_exceeded` | `ctx` ended before the answer came |
+| `reentrant` | The call could only wait for itself (below) |
+| `not_running` | No server runs in this process (`cairo php`) |
+
+With `?` the failure becomes your function's own, kind and message, so
+PHP that called your function gets the kind the handler threw.
+
+### Calls that are refused as `reentrant`
+
+The request that called your function waits for it, and the handler needs
+a place to run meanwhile. Where there is none the call is refused at
+once, because it would wait for itself:
+
+| Called from | Fiber mode | Fiber mode with `maxInFlight()` | Isolated, classic |
+|---|---|---|---|
+| A `start` function | Runs | Runs | Runs |
+| A function that waits, with its `ctx` | Runs | `reentrant` | `reentrant` |
+
+One more case is Rust's own. A function that waits holds one of the 64
+places until it returns. A handler that it called may call Go functions
+and quick Rust functions, but a Rust function that waits is refused there
+as `reentrant`: it would need a second place while the first is held, and
+with every place held that way nothing would ever return.
+
 ## Building a binary with your library
 
 The builder makes the binary, as it does for
@@ -307,6 +412,9 @@ step 38.
 
 - **The same list.** Only the functions that `cairo::module!` names can be
   called, by those names.
+- **Rust reaches the handlers and nothing else of PHP.** `cairo::call()`
+  runs a name that `server.php` gave to `$app->handle()`, as Go's
+  `cairo.Call()` does.
 - **Arguments are checked before your code runs.** Every length is
   checked against the data, nesting stops at 64 levels (128 inside the
   JSON text of an object), and a value of the wrong type fails the call.
@@ -338,6 +446,7 @@ step 38.
   undefined behavior in `unsafe` code.
 - Memory that your function takes is not counted against PHP's
   `memory_limit`.
-- Rust does not call PHP yet. In Go that is `cairo.Call()`.
+- A handler that a Rust function called cannot call a Rust function that
+  waits ([above](#calls-that-are-refused-as-reentrant)).
 - `async fn` is not taken. A function that waits holds its thread until
   it returns.
