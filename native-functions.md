@@ -3,8 +3,9 @@
 **New in Cairo 0.14.**
 
 A native function is code of your app in a compiled language, built into
-the `cairo` binary and called from PHP by its name. Today the language is
-Go. Use one for what PHP is slow at or has no library for: a tight loop
+the `cairo` binary and called from PHP by its name. The language is Go,
+on this page, or Rust: see [Native functions in Rust](native-functions-rust.md).
+Use one for what PHP is slow at or has no library for: a tight loop
 over numbers, an image, a parser, a client of a service that only has a Go
 SDK.
 
@@ -470,6 +471,7 @@ COPY --chown=cairo:cairo . /app
 | `--with module@version` | Adds a module from where Go fetches modules. The version is a full one (`v1.4.0`, or a pseudo-version for a commit): `latest` or a branch would build another binary from the same command, and is refused |
 | `--with /a/directory` | Adds the module whose `go.mod` is in that directory, by its absolute path inside the container |
 | `-o FILE` | Where the binary is written |
+| `--with-rust /a/directory` | Adds your library in Rust, in the images with Rust: see [Native functions in Rust](native-functions-rust.md#building-a-binary-with-your-library) |
 | `--strict` | Builds nothing when a Go module that the build reaches has a known vulnerability |
 | `--mercure` | Links the [Mercure hub](mercure.md) in (see below) |
 
