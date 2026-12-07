@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.14.0, with the first
+Every class and function of Cairo's PHP API in v0.15.0, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.14.0 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.15.0 > api.md`.
 
 ## Cairo
 
@@ -77,6 +77,8 @@ Functions:
 
 `class Context`: What the current fiber runs under: a deadline, a cancellation and values, as Go's context.Context is for a goroutine.
 
+- `static current(): self`  
+  The context of the running code: its request's or its async() task's, or the one that run() has made current.
 - `static set(string $key, mixed $value): void`  
   Store a value for the current fiber and the async() tasks it starts.
 - `static get(string $key, mixed $default = null): mixed`  
@@ -207,7 +209,7 @@ Functions:
 
 `class Native`: Calls a native function: code in a compiled language that the app built into its cairo binary (Go's `cairo.Func` and `cairo.QuickFunc`).
 
-- `static call(string $name, array $args = []): mixed`  
+- `static call(string $name, array<int|string, mixed> $args = []): mixed`  
   Call the native function $name with $args and return its result.
 
 ### Cairo\NativeException

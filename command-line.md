@@ -96,7 +96,7 @@ geo.geocode   waits  geo.Query -> geo.Place  Native\Geo\geocode($q)
 
 ## `cairo version`
 
-Prints the version: `cairo v0.14.0`. From 0.14, a binary that the
+Prints the version: `cairo v0.15.0`. From 0.14, a binary that the
 [builder](native-functions.md#building-a-binary-with-your-functions) made
 also lists the Go modules that were added to it, each with its version and
 checksum.

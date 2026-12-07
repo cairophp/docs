@@ -170,8 +170,8 @@
     <div class="wrap prod-grid">
       <div>
         <p class="eyebrow">Production</p>
-        <h2>0.14 runs your Go code inside the server.</h2>
-        <p>A Go function of your app, compiled into the binary, is called from PHP by its name with <code>Cairo\Native::call()</code>: one that waits runs on a goroutine while its fiber is suspended, one that only computes runs on the calling thread. The other way, your Go code calls a PHP handler that <code>server.php</code> declared, and it runs in a fiber as a request does. The builder image makes the binary from your Go modules, and only the names you registered can be called: <a href="docs.html#native-functions">Native functions</a> has it all. C extensions that were measured wait without holding their PHP thread since 0.13, with no line in <code>server.php</code>.</p>
+        <h2>0.15 runs your Go and Rust code inside the server.</h2>
+        <p>A function of your app in Go or in Rust, compiled into the binary, is a PHP function: <code>Native\Geo\distance($a, $b)</code>, with the fields of its argument as its parameters. One that waits runs while only its fiber is suspended, one that only computes runs on the calling thread. The other way, your Go or Rust code calls a PHP handler that <code>server.php</code> declared, and it runs in a fiber as a request does. The builder image makes the binary from your Go modules and your Rust library, and only the names you registered can be called: <a href="docs.html#native-functions">Native functions</a> has it all. C extensions that were measured wait without holding their PHP thread since 0.13, with no line in <code>server.php</code>.</p>
       </div>
       <ul class="prod-list">
         <li><a href="docs.html#production"><b>Ship it</b><span>Docker, automatic HTTPS, limits, deploys that drop nothing</span></a></li>

@@ -6,7 +6,8 @@ Usage: python3 site/api.py STUBS_FILE VERSION > api.md
 STUBS_FILE is cairo.php of cairophp/stubs (or stubs/cairo.php of the Cairo
 repository) at the release named by VERSION. Lists every public class,
 interface, function, method, property and constant with the first paragraph
-of its docblock; what the stubs mark @internal is left out.
+of its docblock, and the methods a class declares with @method; what the
+stubs mark @internal is left out.
 """
 import re
 import sys
@@ -43,6 +44,22 @@ def signature(lines: list[str]) -> str:
     return re.sub(r"\s+", " ", sig)
 
 
+def annotated(doc: list[str]) -> list[tuple[str, str]]:
+    """The methods a class docblock declares with @method: those written in C, which the stubs have no body for."""
+    members = []
+    for line in doc:
+        m = re.search(r"@method\s+(static\s+)?(\S+)\s+(\w+)\(", line)
+        if not m:
+            continue
+        depth, end = 1, m.end()
+        while depth and end < len(line):
+            depth += {"(": 1, ")": -1}.get(line[end], 0)
+            end += 1
+        sig = f"{'static ' if m.group(1) else ''}{m.group(3)}({line[m.end():end - 1]}): {m.group(2)}"
+        members.append((sig, line[end:].strip()))
+    return members
+
+
 def parse(src: str):
     """Returns [(namespace, kind, name, rest, doc, members)] and [(namespace, sig, doc)] for functions."""
     lines = src.splitlines()
@@ -65,7 +82,7 @@ def parse(src: str):
             ns, doc = m.group(1), []
         elif cur is None and DECL.match(s):
             kind, name, rest = DECL.match(s).groups()
-            cur = (ns, kind, name, rest.strip(), doc, [])
+            cur = (ns, kind, name, rest.strip(), doc, annotated(doc))
             if "@internal" not in " ".join(doc):
                 types.append(cur)
             doc = []
