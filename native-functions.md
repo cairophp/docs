@@ -34,11 +34,17 @@ func init() {
 ```
 
 ```php
-use Cairo\Native;
+use function Native\Geo\distance;
+use function Native\Geo\geocode;
 
-$km = Native::call('geo.distance', ['from' => $cairo, 'to' => $alexandria]);
-$place = Native::call('geo.geocode', ['q' => 'Cairo']);
+$km = distance(from: $cairo, to: $alexandria);
+$place = geocode(q: 'Cairo');
 ```
+
+Each function is a PHP function of its own, in the namespace `Native\`
+(from Cairo 0.15; [Calling a function](#calling-a-function)).
+`Cairo\Native::call('geo.distance', ['from' => $cairo, 'to' => $alexandria])`
+calls the same function by its registered name, as in 0.14.
 
 The other direction is on this page too: your Go code calls PHP, by the
 name of a handler that `server.php` declares
@@ -56,11 +62,15 @@ step by step: an uptime monitor on PostgreSQL that uses both directions.
 | Runs | On a goroutine, while the fiber that called is suspended | On the PHP thread that called |
 | The thread meanwhile | Serves its other requests | Runs nothing else |
 | Signature | `func(ctx context.Context, in In) (Out, error)` | `func(in In) (Out, error)` |
-| A call costs | 1.4 to 2.2 µs when it is alone on its thread | 0.15 µs with no arguments, 0.4 µs with two points of two floats |
+| A call costs | 1.4 to 2.2 µs when it is alone on its thread | 0.12 µs with no arguments or with numbers alone, 0.37 µs with two points of two floats |
 
-Those times are around the function's own, measured on one thread of a
-cloud VM; larger arguments and results take longer to cross (an order of
-eleven fields with a list of lines, in and out: 1.2 µs for a quick function).
+Those times are around the function's own, for a call of the function's
+own PHP function, measured on one thread of a cloud VM; larger arguments
+and results take longer to cross (an order of eleven fields with a list of
+lines, in and out: 1.2 µs for a quick function). Through `Native::call()`
+a quick call costs 0.03 to 0.1 µs more: the name is looked up and the
+arguments are an array first. Where every parameter and the result are
+numbers or bools, nothing is packed at all.
 
 A `Func` gets the context of the request that called it. It ends at the
 request's deadline, when its client leaves, and when the PHP context that
@@ -80,12 +90,136 @@ Where PHP code is not in a fiber of a request (the declare phase of
 `server.php`, an `offload()` job, a script of `cairo php` with one fiber),
 a `Func` is called on the thread, which waits for it.
 
+## Calling a function
+
+**New in Cairo 0.15.** A binary makes a PHP function of each native
+function when it starts, before any PHP code runs:
+
+| Registered as | PHP function |
+|---|---|
+| `geo.distance` | `Native\Geo\distance()` |
+| `billing.invoice_total` | `Native\Billing\invoice_total()` |
+| `user_profile.orders.count` | `Native\UserProfile\Orders\count()` |
+
+The words before the last are the namespace, written as PSR-4 writes one
+(each word capitalized, its underscores dropped), and the last word is the
+function, as you registered it. The namespace `Native\` belongs to the
+binary: declare nothing of your own there.
+
+The fields of the function's argument are the PHP function's parameters,
+by their `json` names and in the order of the struct:
+
+```go
+type Invoice struct {
+	Customer int64    `json:"customer"`
+	Lines    []Line   `json:"lines"`
+	Currency string   `json:"currency"`
+	Coupon   *string  `json:"coupon"`
+	Rounding string   `json:"rounding,omitempty"`
+}
+
+cairo.QuickFunc("billing.invoice_total", func(in Invoice) (float64, error) { ... })
+```
+
+```php
+use function Native\Billing\invoice_total;
+
+$total = invoice_total($customerId, $lines, 'EGP');
+$total = invoice_total(customer: $customerId, lines: $lines, currency: 'EGP', coupon: 'TEN');
+```
+
+PHP checks such a call as it checks a call of any function, before Go
+runs: how many arguments, their names, and their types, by the rules of
+the calling file (`declare(strict_types=1)` or not). A wrong call is PHP's
+own `TypeError` or `ArgumentCountError`, with the function and the
+parameter in its message.
+
+| Go field | PHP parameter |
+|---|---|
+| `bool` | `bool` |
+| Any integer type | `int` |
+| `float32`, `float64` | `float` |
+| `string` | `string` |
+| `[]byte` | `?string` |
+| A struct | `object\|array` |
+| A slice, a map | `object\|array\|null` |
+| A pointer to one of these | The same, and `null` |
+| `any`, `json.RawMessage` | `mixed` |
+
+The fields at the end of the struct that are pointers or tagged
+`omitempty` (or `omitzero`) may be left out, and `null` for one of them is
+the same as leaving it out: the field keeps its zero value. An object for
+a struct or a list is taken as `json_encode()` would take it.
+
+The result has a PHP type too: `bool`, `int`, `float`, `string`, `array`
+for a struct, a slice or a map, with `?` where Go can return `nil`, and
+`mixed` where the Go type does not say what PHP gets (`any`, a `uint64`,
+a type with `MarshalJSON` or `MarshalText`).
+
+A function whose argument is no struct (a map, a slice, `any`), or is a
+struct with more than 32 fields or with a field that PHP cannot name a
+parameter by (`json:"first-name"`), has one parameter: the array that
+`Native::call()` passes, as in `\Native\Tags\count(['a' => 1, 'b' => 2])`.
+
+Three things to know:
+
+- **A function is a function.** `distance(...)` as a closure,
+  `'Native\Geo\distance'` as a callable string, `array_map()`,
+  `function_exists()` and reflection all work, and the name is found
+  whatever its case, as PHP's functions are.
+- **A name that PHP reserves** for itself (`echo`, `list`, `print`, and so
+  on) cannot be imported with `use function` or called unqualified. Call
+  it by its full name, `\Native\Probe\echo()`, or register another word.
+- **Two registered names that PHP would take for the same function**
+  (`geo.Distance` is no name, but `user_profile.get` and
+  `userprofile.get` are both `Native\UserProfile\get` to PHP) stop the
+  binary when it starts, with a message that names both.
+
+`Native::call()` stays, and the two answer alike: the same value, or the
+same `NativeException`. Use it where the name is data, such as a table of
+jobs in your own code. What `Native::call()` checks when the function
+reads the array (the kind `arguments`), PHP checks at the call for a
+function's own parameters.
+
+### Editors and static analysis
+
+The functions exist only in your binary, so an editor and PHPStan need to
+be told of them. `cairo funcs --stubs DIR` writes them as PHP stubs, a
+file for each namespace, in folders that follow the namespaces:
+
+```console
+$ cairo funcs --stubs stubs
+stubs/Native/Billing/functions.php
+stubs/Native/Geo/functions.php
+```
+
+```php
+namespace Native\Geo;
+
+/**
+ * The native function geo.distance. It runs on the calling thread.
+ *
+ * @param array{lat: float, lng: float} $from
+ * @param array{lat: float, lng: float} $to
+ * @throws \Cairo\NativeException when the function fails
+ */
+function distance(array|object $from, array|object $to): float
+{
+}
+```
+
+Point your tools at that directory as you do at the
+[stubs of Cairo's own API](ide.md) (PHPStan: `scanDirectories`), and write
+them again when the Go code changes. Never `require` them: the binary has
+the functions already, and PHP refuses to declare one twice.
+
 ## Arguments and results
 
 A function takes one value and returns one. `Native::call($name, $args)`
 passes an array, which is read into the argument's type as `encoding/json`
 would read an object: by the fields' `json` tags, then by their names, with
-unknown keys skipped. The result is written back by the same tags
+unknown keys skipped. A call of the function's own PHP function passes the
+same value, with its arguments as the array's keys. The result is written back by the same tags
 (`omitempty`, `omitzero` and `-` included). No JSON text is made in either
 direction, so a string may hold any bytes.
 
@@ -162,12 +296,12 @@ with a word of your own so that two packages do not collide. Register from
 `init()`: a name that is malformed or registered twice stops the binary
 when it starts, with a message that says which.
 
-`cairo funcs` lists what a binary has:
+`cairo funcs` lists what a binary has, with the PHP function of each:
 
 ```
 $ cairo funcs
-geo.distance  quick  geo.Points -> float64
-geo.geocode   waits  geo.Query -> geo.Place
+geo.distance  quick  geo.Points -> float64  Native\Geo\distance($from, $to)
+geo.geocode   waits  geo.Query -> geo.Place  Native\Geo\geocode($q)
 ```
 
 ## Go calls PHP: handlers
@@ -404,10 +538,20 @@ module.
   that comes from a request cannot reach anything Cairo runs internally.
   It is still your decision which of your functions a request may name:
   prefer a fixed name in the code over one from the client.
+- **A function's own PHP function is made from the same list.** The
+  functions under `Native\` are the registered ones and nothing else, they
+  are made once when the binary starts, and PHP code cannot add to them or
+  replace one.
 - **Arguments are checked before your code runs.** They are decoded with
   every length checked against the data, nesting is limited, and a value
-  of the wrong type fails the call. Ranges and meanings are yours to check:
-  what a struct field holds came from PHP, and often from a client.
+  of the wrong type fails the call. For a function's own parameters PHP
+  makes that check itself, as for any function. Ranges and meanings are
+  yours to check: what a struct field holds came from PHP, and often from
+  a client.
+- **A result is what its PHP type says.** PHP's compiler takes the
+  declared return type of a function for true. Cairo checks every result
+  against it, and one of another type fails the call with the kind
+  `internal`.
 - **Error texts reach PHP, not the client.** The message of an error is
   the `NativeException`'s message. Do not put into it what PHP code might
   echo and a client must not read, and answer clients with your own text.
@@ -436,3 +580,6 @@ module.
   around each script. Declaring a handler gives that up: its requests then
   go through the scheduler, as those of any declared classic app do.
 - One value in, one value out. A stream of results is a list.
+- The namespace `Native\` is the binary's. A PHP file that declares a
+  function there which the binary has is a fatal error (`Cannot redeclare
+  function`), which is why the stubs are never included.
