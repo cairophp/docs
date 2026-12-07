@@ -212,7 +212,7 @@ h1 .accent { color: var(--accent); display: block; }
 }
 @media (max-width: 620px) {
   body { font-size: 16px; }
-  .nav-row { gap: 1.1rem; } .nav nav { gap: 1rem; font-size: 0.9rem; } .nav nav a[href="#benchmarks"] { display: none; }
+  .nav-row { gap: 0.8rem; } .nav nav { gap: 0.8rem; font-size: 0.9rem; } .nav nav a[href="#benchmarks"] { display: none; }
   .path-grid, .cards, .steps { grid-template-columns: minmax(0, 1fr); }
   .gh span { display: none; }
   .win pre, .editor pre { font-size: 0.74rem; }
