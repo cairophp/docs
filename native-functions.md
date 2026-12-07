@@ -56,11 +56,11 @@ step by step: an uptime monitor on PostgreSQL that uses both directions.
 | Runs | On a goroutine, while the fiber that called is suspended | On the PHP thread that called |
 | The thread meanwhile | Serves its other requests | Runs nothing else |
 | Signature | `func(ctx context.Context, in In) (Out, error)` | `func(in In) (Out, error)` |
-| A call costs | 1.4 to 2.2 µs when it is alone on its thread | 0.4 µs with no arguments, 0.8 µs with two points of two floats |
+| A call costs | 1.4 to 2.2 µs when it is alone on its thread | 0.15 µs with no arguments, 0.4 µs with two points of two floats |
 
 Those times are around the function's own, measured on one thread of a
 cloud VM; larger arguments and results take longer to cross (an order of
-eleven fields with a list of lines, in and out: 1.8 µs for a quick function).
+eleven fields with a list of lines, in and out: 1.2 µs for a quick function).
 
 A `Func` gets the context of the request that called it. It ends at the
 request's deadline, when its client leaves, and when the PHP context that
