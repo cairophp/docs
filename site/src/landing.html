@@ -46,14 +46,17 @@
     <div class="wrap">
       <p class="eyebrow">Start here</p>
       <h2>What are you bringing?</h2>
-      <p class="sub">Each path is a guide that starts from an empty folder, and every command in it was run on Cairo 0.11.</p>
+      <p class="sub">Each path is a guide that starts from an empty folder, and every command in it was run on a released Cairo: 0.11, or the newer release the guide names.</p>
       <div class="path-grid">
         <a class="path" href="docs.html#first-app"><span class="tag">New API</span><b>A JSON API in ten minutes</b><span>Routes, validation, a deadline, and fifty requests on one thread.</span><code>cairo serve server.php</code></a>
-        <a class="path" href="docs.html#laravel"><span class="tag">Laravel</span><b>Your app through Octane</b><span>Isolated or fiber mode, <code>Octane::concurrently()</code> that really overlaps.</span><code>cairo php artisan octane:start --server=cairo</code></a>
-        <a class="path" href="docs.html#symfony"><span class="tag">Symfony</span><b>Your front controller, unchanged</b><span>Symfony's Runtime component, the kernel booted once per thread.</span><code>cairo serve public/index.php</code></a>
+        <a class="path" href="docs.html#laravel"><span class="tag">Laravel</span><b>Your app, with or without Octane</b><span>Fiber mode, booted once per thread, a fresh world for every request.</span><code>cairo php artisan cairo:serve</code></a>
+        <a class="path" href="docs.html#symfony"><span class="tag">Symfony</span><b>Your front controller, unchanged</b><span>Fiber mode by default, each request with a session of its own.</span><code>cairo serve public/index.php</code></a>
         <a class="path" href="docs.html#wordpress"><span class="tag">WordPress</span><b>Scripts, as PHP-FPM runs them</b><span>A folder of scripts with no configuration, sessions and uploads as always.</span><code>cairo serve wordpress/</code></a>
         <a class="path" href="docs.html#grpc-service"><span class="tag">gRPC</span><b>A service and its client</b><span>A <code>.proto</code> file, generated classes, streams, no protoc.</span><code>cairo gen --out gen inventory.proto</code></a>
-        <a class="path" href="docs.html#guides"><span class="tag">More</span><b>All sixteen guides</b><span>PostgreSQL, parallel calls, offload, WebSockets, Mercure, workers, production.</span><code>Guides tab →</code></a>
+        <a class="path" href="docs.html#go-and-php"><span class="tag">Go</span><b>Your Go code as PHP functions</b><span>Compiled into the binary and called by name. Go calls your PHP handlers back.</span><code>use function Native\Uptime\check;</code></a>
+        <a class="path" href="docs.html#rust-and-php"><span class="tag">Rust</span><b>Your Rust code, the same way</b><span>A crate of yours in the binary. Rust calls PHP back, and loops run beside the requests.</span><code>cairo funcs</code></a>
+        <a class="path" href="docs.html#workers"><span class="tag">Commands</span><b>Scripts and queue workers</b><span>The binary is PHP's command line too, and a worker runs jobs side by side.</span><code>cairo php artisan migrate</code></a>
+        <a class="path" href="docs.html#guides"><span class="tag">More</span><b>All eighteen guides</b><span>PostgreSQL, parallel calls, offload, WebSockets, Mercure, workers, production.</span><code>Guides tab →</code></a>
       </div>
     </div>
   </section>
@@ -105,8 +108,8 @@
           <button type="button" role="tab" id="t-m-plain" aria-selected="false" aria-controls="p-m-plain">No declaration</button>
           <button type="button" role="tab" id="t-m-cli" aria-selected="false" aria-controls="p-m-cli">cairo php</button>
         </div>
-        <div class="tabpanel" role="tabpanel" id="p-m-fibers" aria-labelledby="t-m-fibers"><p class="mode-line"><b>The default.</b> Many requests per thread, a fiber each: a request that waits leaves the thread to the others.</p>{{ILL_MODE_FIBERS}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-isolated" aria-labelledby="t-m-isolated" hidden><p class="mode-line"><b>For Laravel through Octane, Symfony and apps with globals.</b> One request per thread, booted once, with superglobals and a clean state after each request.</p>{{ILL_MODE_ISOLATED}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-fibers" aria-labelledby="t-m-fibers"><p class="mode-line"><b>The default.</b> Many requests per thread, a fiber each: a request that waits leaves the thread to the others. Laravel (<code>cairophp/laravel</code>) and Symfony (<code>cairophp/symfony-runtime</code>) run here by default.</p>{{ILL_MODE_FIBERS}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-isolated" aria-labelledby="t-m-isolated" hidden><p class="mode-line"><b>For apps with globals and code that is not safe side by side.</b> Laravel and Symfony can choose it too. One request per thread, booted once, with superglobals and a clean state after each request.</p>{{ILL_MODE_ISOLATED}}</div>
         <div class="tabpanel" role="tabpanel" id="p-m-classic" aria-labelledby="t-m-classic" hidden><p class="mode-line"><b>For WordPress and other script apps.</b> A fresh PHP request for every request, as under PHP-FPM.</p>{{ILL_MODE_CLASSIC}}</div>
         <div class="tabpanel" role="tabpanel" id="p-m-plain" aria-labelledby="t-m-plain" hidden><p class="mode-line"><b>No server.php at all.</b> <code>cairo serve public/</code> serves a folder the way nginx and PHP-FPM do.</p>{{ILL_MODE_PLAIN}}</div>
         <div class="tabpanel" role="tabpanel" id="p-m-cli" aria-labelledby="t-m-cli" hidden><p class="mode-line"><b>Commands and workers.</b> The binary is PHP's command line too, and a script runs under the same scheduler.</p>{{ILL_MODE_CLI}}</div>
@@ -118,7 +121,7 @@
     <div class="wrap">
       <p class="eyebrow">Blocking</p>
       <h2>A request that waits keeps one fiber, not a worker.</h2>
-      <p class="sub">PHP's own functions wait on the fiber from the start. A C extension that opens its own sockets does too, once you name it. <a href="docs.html#c-extensions">See it in a guide.</a></p>
+      <p class="sub">PHP's own functions wait on the fiber from the start. The C extensions that were measured (memcached, mongodb, amqp, ldap, SQL Server, ODBC and more) do too as soon as they are loaded. Any other takes one line. <a href="docs.html#c-extensions">See it in a guide.</a></p>
       <div class="mode-tabs">
         <div class="tabs" role="tablist" aria-label="Blocking">
           <button type="button" role="tab" id="t-b-fpm" aria-selected="true" aria-controls="p-b-fpm">The PHP you know</button>
@@ -129,8 +132,8 @@
         </div>
         <div class="tabpanel" role="tabpanel" id="p-b-fpm" aria-labelledby="t-b-fpm"><p class="mode-line"><b>What blocking is.</b> A call that does not return until the database, the lock or the child process is done. Until then its worker sleeps.</p>{{ILL_BLOCKING_FPM}}</div>
         <div class="tabpanel" role="tabpanel" id="p-b-shared" aria-labelledby="t-b-shared" hidden><p class="mode-line"><b>Why it matters here.</b> Fibers share their thread, so one call that blocks would stall every request on it.</p>{{ILL_BLOCKING_SHARED}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-b-how" aria-labelledby="t-b-how" hidden><p class="mode-line"><b>One line for any C extension.</b> <code>$app->nonBlocking(['memcached'])</code> moves its waits to the fiber, with no change to the extension.</p>{{ILL_NONBLOCKING_HOW}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-b-turns" aria-labelledby="t-b-turns" hidden><p class="mode-line"><b>Safe without a review.</b> The fibers of a thread take turns inside a listed extension, so its library sees one call at a time, as it always did.</p>{{ILL_NONBLOCKING_TURNS}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-how" aria-labelledby="t-b-how" hidden><p class="mode-line"><b>One line for any other.</b> The measured extensions are listed already. <code>$app->nonBlocking([...])</code> adds another, with no change to the extension, and <code>$app->blocking([...])</code> takes one off.</p>{{ILL_NONBLOCKING_HOW}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-turns" aria-labelledby="t-b-turns" hidden><p class="mode-line"><b>Safe without a review.</b> The fibers of a thread take turns inside a listed extension, so its library sees one call at a time, as it always did. Or on each connection (<code>perConnection: true</code>), where requests with connections of their own wait at the same time.</p>{{ILL_NONBLOCKING_TURNS}}</div>
         <div class="tabpanel" role="tabpanel" id="p-b-lock" aria-labelledby="t-b-lock" hidden><p class="mode-line"><b>Waits with nothing to watch.</b> A file lock has no socket, so the fiber asks again until it is free, and the thread runs the others meanwhile.</p>{{ILL_NONBLOCKING_LOCK}}</div>
       </div>
     </div>
@@ -148,7 +151,7 @@
     <div class="wrap">
       <p class="eyebrow">Benchmarks</p>
       <h2>Fast where real requests spend their time.</h2>
-      <p class="sub">Requests per second on one 4-vCPU cloud machine, 2026-11-21. Every server got the same two CPUs, the same 40 database connections and the same load.</p>
+      <p class="sub">Requests per second on one 4-vCPU cloud machine, 2026-12-05, Cairo v0.13.1 (the released static binary) on PHP 8.5. Every server got the same two CPUs, the same 40 database connections and the same load.</p>
       <div class="bench-grid">
         <figure class="bars">
           <figcaption><b>Requests that wait.</b> Each request sleeps, then answers. 256 connections.</figcaption>
@@ -162,7 +165,7 @@
           </table>
         </div>
       </div>
-      <p class="fine">Cairo in fiber mode with 4 threads, at commit ab6eab5. Swoole 4 processes; FrankenPHP, RoadRunner and FPM 40 workers. Swoole leads on hello, json and MySQL; Cairo leads on PostgreSQL and matches Swoole on sleeps and HTTP calls. Raw runs and scripts: <a href="https://github.com/cairophp/benchmarks">cairophp/benchmarks</a>.</p>
+      <p class="fine">Cairo in fiber mode with 4 threads. Swoole 4 processes; FrankenPHP, RoadRunner and FPM 40 workers. Swoole leads on hello, json, cpu and MySQL; Cairo leads the PHP servers on PostgreSQL and is level with the best on sleeps and HTTP calls. Raw runs, scripts and more servers: <a href="https://github.com/cairophp/benchmarks#results-2026-12-05-cairo-v0131">cairophp/benchmarks</a>.</p>
     </div>
   </section>
 
