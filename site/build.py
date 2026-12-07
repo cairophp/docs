@@ -7,6 +7,7 @@ Reads the Markdown pages of cairophp/docs and src/, and writes two copies:
   out/pages/     full HTML documents for GitHub Pages
   out/artifact/  the same, with index.html as a body fragment for a claude.ai Artifact
   how-cairo-works.html (src/how-cairo-works.html, copied as it is) is in both
+  llms.txt, llms-full.txt and md/: the pages as Markdown for coding agents (agents.py)
 The logo is src/logos/cairo.svg, and the favicon src/logos/favicon.svg.
 Needs mistune 3 and Pygments.
 """
@@ -23,6 +24,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name, PhpLexer
 from pygments.util import ClassNotFound
 
+import agents
 import art
 import ill
 import scenes_blocking
@@ -33,7 +35,7 @@ import scenes_modes
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-RELEASE = "v0.15.0"
+RELEASE = "v0.15.1"
 SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES + scenes_levels.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -156,7 +158,8 @@ def plain_text(body: str) -> str:
     return " ".join(html.unescape(text).split())
 
 
-def build_docs(docs: Path) -> str:
+def build_docs(docs: Path) -> tuple:
+    """The docs page's body, and the pages as Markdown for agents.py."""
     guides_home, guide_groups = load_nav(docs / "guides" / "README.md")
     overview, ref_groups = load_nav(docs / "README.md")
     # (id, title, group, tab, source file, folder): each tab starts with its own home page
@@ -170,7 +173,7 @@ def build_docs(docs: Path) -> str:
             sys.exit(f"build: two pages are named {pid}.md; a page's file name is its address on the site")
         seen.add(pid)
 
-    sections, index = [], []
+    sections, index, markdown = [], [], []
     for i, (pid, title, group, tab, src_name, folder) in enumerate(order):
         if pid == "guides":
             text = guides_home
@@ -180,6 +183,7 @@ def build_docs(docs: Path) -> str:
             text = fix_source(pid, (docs / src_name).read_text())
         body = render(text, pid, folder)
         tab_name = dict(TABS)[tab]
+        markdown.append((pid, title, group, tab_name, text, folder))
         index.append({"id": pid, "title": re.sub(r"`", "", title), "tab": tab_name, "text": plain_text(body)})
         body = ill.expand(body, SCENES, pid)
         same = [o for o in order if o[3] == tab]
@@ -208,9 +212,10 @@ def build_docs(docs: Path) -> str:
     tpl = (SRC / "docs.html").read_text()
     for name in ("menu", "search", "github", "theme", "edit"):
         tpl = tpl.replace("{{ICON_%s}}" % name.upper(), art.icon(name))
-    return (tpl.replace("{{LOGO}}", logo_svg()).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
-               .replace("{{RELEASE}}", RELEASE).replace("{{PAGES}}", "".join(sections))
-               .replace("{{INDEX}}", json.dumps(index, ensure_ascii=False).replace("</", "<\\/")))
+    body = (tpl.replace("{{LOGO}}", logo_svg()).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
+            .replace("{{RELEASE}}", RELEASE).replace("{{PAGES}}", "".join(sections))
+            .replace("{{INDEX}}", json.dumps(index, ensure_ascii=False).replace("</", "<\\/")))
+    return body, markdown
 
 
 BENCH = {  # requests/s, 2026-12-05, one machine: cairophp/benchmarks README, "Results (2026-12-05, Cairo v0.13.1)"
@@ -414,7 +419,7 @@ def head(title: str, desc: str, css: str, fragment: bool) -> str:
 def main():
     docs = Path(sys.argv[1])
     landing = build_landing()
-    docs_body = build_docs(docs)
+    docs_body, markdown = build_docs(docs)
     ill_css, ill_js = (SRC / "ill.css").read_text(), f'<script>{(SRC / "ill.js").read_text()}</script>'
     landing += ill_js
     docs_body += ill_js
@@ -431,6 +436,7 @@ def main():
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
         # The animated explainer is a page of its own, complete as it is.
         (out / "how-cairo-works.html").write_text((SRC / "how-cairo-works.html").read_text())
+        agents.write(out, markdown, SCENES, RELEASE)
     print("built", ROOT / "out")
 
 

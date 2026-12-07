@@ -94,6 +94,34 @@ geo.geocode   waits  geo.Query -> geo.Place  Native\Geo\geocode($q)
 |---|---|---|
 | `--stubs DIR` | none | New in 0.15. Writes the PHP functions as stubs for editors and static analysis instead of listing them: a file for each namespace (`DIR/Native/Geo/functions.php`), and prints the files it wrote ([Editors and static analysis](native-functions.md#editors-and-static-analysis)) |
 
+## `cairo skills publish`
+
+New in the release after 0.15.1. Writes skills for coding agents
+(Claude Code, Codex, Copilot, Cursor, Gemini CLI and others) into the app in
+the working directory, so an agent that works on the app knows how to build
+on Cairo: the modes, HTTP and gRPC, the concurrency API, non-blocking
+extensions, native functions, deployment and the usual pitfalls, with the
+best practice for each. The skills are in the binary and name its version,
+so they describe the release that serves the app.
+
+```
+$ cairo skills publish --laravel
+.agents/skills/cairo
+.agents/skills/cairo-laravel
+.claude/skills/cairo
+.claude/skills/cairo-laravel
+```
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--laravel` | off | Adds `cairo-laravel`: the runtime ([cairophp/laravel](https://github.com/cairophp/laravel)) and the Octane driver |
+| `--symfony` | off | Adds `cairo-symfony`: the Symfony runtime ([cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime)) |
+| `--dir DIR` | `.agents/skills` and `.claude/skills` | Writes into this directory instead; repeat it for several |
+
+Each skill is a folder with a `SKILL.md`. The files of a skill are replaced
+each time, and any other file is left alone. Commit them with the app, and
+publish again after the app moves to another Cairo release.
+
 ## `cairo version`
 
 Prints the version: `cairo v0.15.0`. From 0.14, a binary that the

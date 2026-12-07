@@ -16,6 +16,13 @@ These pages describe the `main` branch of Cairo;
 which release has what. Paths such as `examples/greeter` are in the Cairo
 repository.
 
+For coding agents, the site has every page as Markdown: the index is
+[llms.txt](https://cairophp.github.io/docs/llms.txt) and all pages in one
+file [llms-full.txt](https://cairophp.github.io/docs/llms-full.txt). In an
+app, `cairo skills publish` writes skills with these pages, of the release
+the binary is, where Claude Code, Codex, Copilot, Cursor and Gemini CLI find
+them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
+
 ## Start
 
 - [Install, supported platforms and known limitations](install.md)
@@ -29,7 +36,7 @@ repository.
 ## API
 
 - [PHP API: every class and function](api.md)
-- [Command line: `cairo serve`, `php`, `gen`, `funcs` and the environment](command-line.md)
+- [Command line: `cairo serve`, `php`, `gen`, `funcs`, `skills` and the environment](command-line.md)
 
 ## Serving
 
@@ -96,7 +103,12 @@ this repository and link it from the Cairo pull request.
 
 These pages are also the website. `site/build.py` turns them into the landing
 page and the docs site, with two tabs: Guides, the pages listed in
-[guides/README.md](guides/README.md), and Reference, the pages listed above.
+[guides/README.md](guides/README.md), and Reference, the pages listed above. It also writes them as Markdown for coding agents
+(`site/agents.py`: `llms.txt`, `llms-full.txt` and `md/`, where an
+illustration is its code and its steps as text), which cairophp/cairo copies
+into the skills of `cairo skills publish`. So write a page that reads on its
+own without its illustration, and keep the steps of an illustration complete
+sentences.
 `.github/workflows/site.yml` publishes the result with GitHub Pages on every
 push to `main`. A page appears there once it is in one of the two lists, and
 its file name must be unique across both folders: it is the page's address
