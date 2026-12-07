@@ -81,14 +81,18 @@ client for each, from `.proto` files ([gRPC](grpc.md)).
 New in 0.14. Lists the
 [native functions](native-functions.md) compiled into the binary,
 one a line: the name, `quick` (it runs on the calling PHP thread) or `waits`
-(it runs in Go while the fiber is suspended), and the Go types of its
-argument and result.
+(it runs in Go while the fiber is suspended), the Go types of its
+argument and result and, from 0.15, the PHP function it is.
 
 ```
 $ cairo funcs
-geo.distance  quick  geo.Points -> float64
-geo.geocode   waits  geo.Query -> geo.Place
+geo.distance  quick  geo.Points -> float64  Native\Geo\distance($from, $to)
+geo.geocode   waits  geo.Query -> geo.Place  Native\Geo\geocode($q)
 ```
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--stubs DIR` | none | New in 0.15. Writes the PHP functions as stubs for editors and static analysis instead of listing them: a file for each namespace (`DIR/Native/Geo/functions.php`), and prints the files it wrote ([Editors and static analysis](native-functions.md#editors-and-static-analysis)) |
 
 ## `cairo version`
 

@@ -181,10 +181,10 @@ func check(ctx context.Context, site Site) Result {
 
 Three lines in `init()` connect this file to the app:
 
-- **`cairo.Func("uptime.check", checkNow)`** makes `checkNow` callable
-  from PHP as `Native::call('uptime.check', $site)`. PHP's array becomes
-  the `Site` struct by its `json` tags, and the `Result` comes back to PHP
-  as an array. A `Func` may wait (here, for the network): it runs on a
+- **`cairo.Func("uptime.check", checkNow)`** makes `checkNow` a PHP
+  function, `Native\Uptime\check()`. The fields of the `Site` struct are
+  its parameters, by their `json` tags (`check(id: 1, url: '...')`), and
+  the `Result` comes back to PHP as an array. A `Func` may wait (here, for the network): it runs on a
   goroutine, and it gets the request's context, so a check ends when the
   request does.
 - **`cairo.OnStart(watch)`** runs `watch` on its own goroutine once the
@@ -340,8 +340,9 @@ declare(strict_types=1);
 use Cairo\App;
 use Cairo\Http\Request;
 use Cairo\Http\Response;
-use Cairo\Native;
 use Cairo\Pool;
+
+use function Native\Uptime\check;
 
 require __DIR__ . '/src/Sites.php';
 
@@ -375,7 +376,7 @@ $http->post('/sites/{id}/check', function (Request $req) use ($sites): Response 
     if ($site === null) {
         return Response::json(['error' => 'no such site'], 404);
     }
-    return Response::json(Native::call('uptime.check', $site));
+    return Response::json(check($site['id'], $site['url']));
 });
 
 // A page to watch, so the example needs no other server: it is down while
@@ -390,9 +391,11 @@ return $app;
 - **`$app->handle('sites.all', ...)`** and **`$app->handle('sites.save', ...)`**
   declare what Go's `cairo.Call()` can run. Go reaches these two names and
   nothing else of the app.
-- **`Native::call('uptime.check', $site)`** calls the Go function. `$site`
-  is the row from the database, `['id' => 1, 'url' => '...']`, which fills
-  Go's `Site`.
+- **`check($site['id'], $site['url'])`** calls the Go function, by the
+  name that `use function Native\Uptime\check` imports. Its two arguments
+  fill Go's `Site`, and PHP checks their types before Go runs.
+  (`Native::call('uptime.check', $site)` is the same call with the
+  function's name as a string.)
 - **`/health`** is a page for the monitor to watch, so you can try it
   without another server. It is down while a file named `down` exists.
 
