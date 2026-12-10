@@ -194,7 +194,7 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
     <div><b>4,096</b><span>events an inbox holds before dispatch waits</span></div>
     <div><b>64</b><span>idle fibers a thread keeps for its next requests</span></div>
     <div><b>256</b><span>idle goroutines a thread keeps for operations</span></div>
-    <div><b>32 KiB</b><span>body size from which an answer is lent, not copied</span></div>
+    <div><b>2 KiB</b><span>body size from which an answer is lent, not copied</span></div>
     <div><b>50 ms</b><span>how often a request past its deadline interrupts its thread</span></div>
   </div>
 </section>
@@ -237,7 +237,7 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
       <div class="strip" role="img" aria-label="Layout of cairo_msg: next, id, tid, kind, len, blen, then the data">
         <div>next<small>8 B</small></div><div>id<small>call or fiber</small></div><div>tid<small>sender</small></div><div>kind<small>event type</small></div><div>len<small>event</small></div><div>blen<small>body</small></div><div>data[]<small>tagged binary event (wire), then the raw body</small></div>
       </div>
-      <p style="margin-top:12px">The event is encoded straight from Go values into <code>internal/wire</code>'s tagged binary format, and <code>wire.c</code> decodes it into a PHP array. A request body is never encoded: it rides as raw bytes behind the event (<code>wire.TailEvent</code>). On the way back, a body of 32 KiB or more stays in C memory and the HTTP server writes it from there, then frees it.</p>
+      <p style="margin-top:12px">The event is encoded straight from Go values into <code>internal/wire</code>'s tagged binary format, and <code>wire.c</code> decodes it into a PHP array. A request body is never encoded: it rides as raw bytes behind the event (<code>wire.TailEvent</code>). On the way back, a body of 2 KiB or more stays in C memory and the HTTP server writes it from there, then frees it.</p>
       <p class="files">internal/core/queue.h · loop.c (inbox) · outbox.c · wire.c · internal/wire/ · dispatch.go (lendMin)</p>
     </div>
   </div>
@@ -536,7 +536,7 @@ player(document.getElementById('lifeP'),mapSvg,[
 {n:'The result comes back as an event',on:['ops','ib1','lp'],tok:[{p:'opres',l:'io',c:'go'},{p:'take',l:'io'}],t:'<p>The goroutine pushes an <code>io</code> event with the result into the same inbox. If the request’s context ended first, the event carries <code>deadline_exceeded</code> or <code>canceled</code>, and PHP throws the matching exception.</p>',f:'operation.go (runOp, perform) · scheduler.php (waitIO)'},
 {n:'A resumes',on:['ep','lp','fA'],tok:[{p:'wake',l:'ready',c:'php'},{p:'start',l:'A',c:'php'}],t:'<p>The socket became readable (or the <code>io</code> event arrived): the loop resumes fiber A where it suspended. To your code, the query simply returned.</p>',f:'loop.c · fibers.c (cairo_run_ready)'},
 {n:'A answers',on:['fA','obx'],tok:[{p:'ans',l:'answer'}],t:'<p>Your handler returns a <code>Response</code>. Status and headers are encoded in C in the HTTP server’s own format, the body follows as bytes, and <code>cairo_answer()</code> pushes it all onto the shared outbox. The thread goes straight on with its other fibers.</p>',f:'internal/sapi/http_answer.c · outbox.c (cairo_answer)'},
-{n:'The collector hands it over',on:['obx','col','dsp'],tok:[{p:'col',l:'answer'},{p:'rep',l:'reply',c:'go'}],t:'<p>The collector goroutine takes the outbox, finds the call in the thread’s table and sends the reply on the channel the request’s goroutine waits on. A body of 32 KiB or more is lent: Go reads it in C memory, no copy.</p>',f:'internal/core/outbox.go (collect, answer)'},
+{n:'The collector hands it over',on:['obx','col','dsp'],tok:[{p:'col',l:'answer'},{p:'rep',l:'reply',c:'go'}],t:'<p>The collector goroutine takes the outbox, finds the call in the thread’s table and sends the reply on the channel the request’s goroutine waits on. A body of 2 KiB or more is lent: Go reads it in C memory, no copy.</p>',f:'internal/core/outbox.go (collect, answer)'},
 {n:'Written to the client',on:['dsp','srv','cli'],tok:[{p:'out',l:'200 OK'}],t:'<p>The request’s goroutine decodes status and headers, compresses if declared, writes, and frees a lent body. In PHP the request’s context ends, its parked waits end, its RequestLocal values go, and the fiber goes idle for the next request.</p>',f:'server.go (callPHP, write) · scheduler.php (serve)'}]},
 {name:'Past its deadline',steps:[
 {n:'A runs too long',on:['fA','lp'],t:'<p>Request A has a deadline: <code>Middleware::timeout()</code> gave it one, or a gRPC client sent one. Its handler is stuck in a loop that never waits. Its thread runs nothing else meanwhile, and dispatch stops sending new requests there after 5 ms.</p>',f:'dispatch.go (stuckAfter)'},
