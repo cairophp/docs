@@ -192,7 +192,7 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
   <div class="figs">
     <div><b>1 per CPU</b><span>request threads and offload threads, by default (<code>threads('auto')</code>)</span></div>
     <div><b>4,096</b><span>events an inbox holds before dispatch waits</span></div>
-    <div><b>64</b><span>idle fibers a thread keeps for its next requests</span></div>
+    <div><b>8 to 1,024</b><span>idle fibers a thread keeps: as many as its load used, given back in the seconds after it</span></div>
     <div><b>256</b><span>idle goroutines a thread keeps for operations</span></div>
     <div><b>2 KiB</b><span>body size from which an answer is lent, not copied</span></div>
     <div><b>50 ms</b><span>how often a request past its deadline interrupts its thread</span></div>
