@@ -55,7 +55,8 @@ What PHP keeps once for a thread follows from that:
 ## Isolated mode
 
 A thread runs one request at a time, and the requests that find every
-thread busy wait in Go, in one first-in, first-out queue. The superglobals
+thread busy wait in Go, in one queue ([overload](overload.md) says in which
+order). The superglobals
 are filled, `echo` and `header()` are the answer, and after each request
 Cairo clears them and runs your resets. Inside a request, `async()` tasks
 still run in fibers of that request, so their waits overlap. See
