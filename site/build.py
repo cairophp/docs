@@ -35,7 +35,7 @@ import scenes_modes
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-RELEASE = "v0.15.3"
+RELEASE = "v0.15.4"
 SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES + scenes_levels.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
