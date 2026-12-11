@@ -7,12 +7,14 @@ STUBS_FILE is cairo.php of cairophp/stubs (or stubs/cairo.php of the Cairo
 repository) at the release named by VERSION. Lists every public class,
 interface, function, method, property and constant with the first paragraph
 of its docblock, and the methods a class declares with @method; what the
-stubs mark @internal is left out.
+stubs mark @internal is left out, but the methods of a trait are listed with
+the class that uses it.
 """
 import re
 import sys
 from pathlib import Path
 
+USES = object()  # in a class's members: the place of a trait it uses, with the trait's name
 DECL = re.compile(r"^(?:(?:final|abstract|readonly)\s+)*(class|interface|enum|trait)\s+(\w+)(.*)$")
 
 
@@ -63,7 +65,7 @@ def annotated(doc: list[str]) -> list[tuple[str, str]]:
 def parse(src: str):
     """Returns [(namespace, kind, name, rest, doc, members)] and [(namespace, sig, doc)] for functions."""
     lines = src.splitlines()
-    types, funcs = [], []
+    types, funcs, traits = [], [], {}
     ns, cur, doc = "", None, []
     i = 0
     while i < len(lines):
@@ -83,8 +85,13 @@ def parse(src: str):
         elif cur is None and DECL.match(s):
             kind, name, rest = DECL.match(s).groups()
             cur = (ns, kind, name, rest.strip(), doc, annotated(doc))
+            if kind == "trait":
+                traits[(ns, name)] = cur[5]
             if "@internal" not in " ".join(doc):
                 types.append(cur)
+            doc = []
+        elif cur is not None and re.match(r"^use\s+\w+;$", s):
+            cur[5].append((USES, s[3:-1].strip()))  # its methods are the class's: put in below
             doc = []
         elif cur is not None and line.startswith("    }") and len(line.rstrip()) == 5:
             cur = None
@@ -103,6 +110,8 @@ def parse(src: str):
         elif s and not s.startswith(("{", "}", "*", "//", "<?php", "declare")):
             doc = []
         i += 1
+    for t in types:
+        t[5][:] = [m for sig, text in t[5] for m in (traits.get((t[0], text), []) if sig is USES else [(sig, text)])]
     return types, funcs
 
 
