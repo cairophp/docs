@@ -88,6 +88,7 @@ them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
 - [Compatibility: the apps and frameworks tested on Cairo](compatibility.md)
 - [Reloading the code: `--watch` and the reload signal](reload.md)
 - [Thread supervision](supervision.md)
+- [Overload: more requests than the server can run](overload.md)
 - [Metrics, health probes and tracing](observability.md)
 
 ## Tooling
