@@ -23,7 +23,7 @@ so none was left, and Datadog's tracer could not run with tracing on.
 
 Cairo now has one, whatever it keeps for a fiber itself, and four are left
 for the extensions you load. There is nothing to set. `cairo version` says
-which Cairo a binary is: this needs one after 0.16.0.
+which Cairo a binary is: this needs 0.16.1 or newer.
 
 ## Datadog's tracer
 
