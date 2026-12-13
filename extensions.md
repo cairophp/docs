@@ -24,7 +24,8 @@ ones (memcached, the MongoDB driver, amqp and more) are
 [listed once they are loaded](nonblocking.md#extensions-that-are-listed-once-they-are-loaded),
 and the app lists any other with [`nonBlocking()`](nonblocking.md).
 [Which level each extension can take](extension-levels.md) goes through
-them one by one.
+them one by one. A tracer or a profiler has a page of its own:
+[Datadog and other tracing extensions](datadog.md).
 
 ## The native image
 
