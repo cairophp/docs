@@ -13,10 +13,10 @@ image, in `/usr/share/licenses/cairo`.
 
 | Tag | What it follows |
 |---|---|
-| `0.16.0` | That release with the newest PHP, never moved |
+| `0.16.1` | That release with the newest PHP, never moved |
 | `0.16` | The newest `0.16.x` with the newest PHP |
 | `latest` | The newest release with the newest PHP |
-| `0.16.0-php8.4` | That release with PHP 8.4, never moved |
+| `0.16.1-php8.4` | That release with PHP 8.4, never moved |
 | `0.16-php8.4` | The newest `0.16.x` with PHP 8.4 |
 | `php8.4` | The newest release with PHP 8.4 |
 
