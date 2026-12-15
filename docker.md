@@ -136,6 +136,28 @@ Three things the limit does not tell Cairo:
 With `GOMAXPROCS` set in the environment, Cairo leaves Go's processors as
 you set them and counts the machine's CPUs for the threads, as before.
 
+## Huge pages
+
+`cairo serve` asks the kernel for pages of 2 MiB for the part of opcache's
+memory that is in use: the compiled scripts and the JIT's code, which every
+request walks through. The CPU finds memory through a small cache that
+covers 512 times more with such pages, and a framework's request runs
+through megabytes of code. Measured with two servers side by side: a
+Laravel request costs 6% less CPU, a Symfony page 2 to 3% less, and a plain
+PHP page the same as before.
+
+- It needs transparent huge pages on the host at `madvise` or `always`
+  (`cat /sys/kernel/mm/transparent_hugepage/enabled`), which is what most
+  distributions ship, and Linux 6.1. A container has its host's setting.
+  Otherwise nothing changes and nothing is logged.
+- It costs a few MiB of memory, because a huge page that is partly used is
+  wholly there. `--huge-pages=false` or `CAIRO_HUGE_PAGES=off` turns it off.
+- To see it: `grep ShmemPmdMapped /proc/$(pidof cairo)/smaps_rollup` shows
+  the memory of the server that is on huge pages.
+- PHP's heaps stay on small pages: on huge pages they measured nothing more
+  for a Laravel, a Symfony or a plain PHP page. PHP's own switch for them,
+  `USE_ZEND_ALLOC_HUGE_PAGES=1` in the server's environment, still works.
+
 ## Laravel in the image
 
 Laravel runs on Cairo through Octane and the
