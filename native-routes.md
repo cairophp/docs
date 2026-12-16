@@ -123,6 +123,9 @@ $http->get('/api/orders/{id}', new RustRoute('orders.show'));
   runs.
 - **The request** has its method, its target (`req.uri()`: the path and
   the query), its HTTP version, its headers (with `host`) and its body.
+  The body comes whole, so Cairo reads it first, as it reads one for PHP:
+  within `post_max_size` (413 past it) and within the bodies the server
+  holds in memory at a time (`maxBodies()`, 503 past it).
 - **The response**'s status, headers and body are sent as they are. Cairo
   writes the length: a `content-length` header of yours is left out.
 - **It runs as a function that waits does**: on a thread of its own,
@@ -130,7 +133,8 @@ $http->get('/api/orders/{id}', new RustRoute('orders.show'));
   shared with the functions that wait). The context's `done()` and
   `deadline()` tell the function when the client left or the timeout
   passed; nothing interrupts it, and what it answers then is sent if
-  anyone still reads it.
+  anyone still reads it. A request that waited for one of the 64 places
+  until its timeout is answered 504, as a PHP route's is.
 - **A panic** answers 500 and is logged with the route's name.
 
 `examples/native-rust` has one: `/badge/{up}/{total}`, an SVG of the
