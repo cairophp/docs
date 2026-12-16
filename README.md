@@ -78,6 +78,7 @@ them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
 
 - [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14, as PHP functions from 0.15)
 - [Native functions in Rust](native-functions-rust.md) (0.15)
+- [Native routes: HTTP routes that Go or Rust answers](native-routes.md)
 - [The wire format between Go and PHP](wire-format.md)
 
 ## Running applications
