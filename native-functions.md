@@ -50,6 +50,8 @@ calls the same function by its registered name, as in 0.14.
 The other direction is on this page too: your Go code calls PHP, by the
 name of a handler that `server.php` declares
 ([Go calls PHP](#go-calls-php-handlers)).
+And a route can be Go's alone, with no PHP between the client and your Go
+code: see [Native routes](native-routes.md).
 
 `examples/native` in the Cairo repository is this app, with its tests, and
 the guide [Go and PHP in one app](guides/go-and-php.md) builds another one
