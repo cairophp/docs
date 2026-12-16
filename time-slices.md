@@ -169,6 +169,11 @@ request of 43 ms that reads its rows that way, the page that waits has a
 99th percentile of 11 ms (it had 81 ms when such a slice was left to end
 whenever the request was next asked between two reads).
 
+That needs PHP 8.4. PHP 8.3 cannot be asked again from inside its own
+interrupt, so there such a slice still ends when the request is next asked
+between two reads, which is tried every millisecond: a loop that reads
+rows through `__get()` can keep its thread for a few slices.
+
 Code that stays in such a place for long is the one kind of PHP code that
 [`detectBlocking()`](blocking.md) still reports.
 
