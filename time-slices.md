@@ -43,6 +43,29 @@ slowed. New
 requests also go to the thread that has no such request, as they did before
 for a thread that one request kept.
 
+## After a whole slice
+
+A request that has computed for a whole slice has shown that it computes.
+From then on, until it next waits, its slices are a quarter as long: 1.25 ms
+with the default of 5 ms, and never less than 1 ms. The requests beside it
+then wait a quarter as long for each of their turns, and a request that
+computes for less than a slice is not affected at all.
+
+It matters once more requests compute than there are PHP threads. The same
+test with three connections on the page of 200 ms of PHP, on the same 2
+threads (two rounds each; the heavy page here does a fixed amount of work,
+so its time can be compared):
+
+| | Answers in 8 s | 90th percentile | 99th percentile | One heavy request |
+|---|---|---|---|---|
+| Every slice 5 ms | 12,300 to 13,900 | 91 to 104 ms | 155 to 185 ms | 305 to 343 ms |
+| Shorter after a whole one | 47,500 to 49,300 | 7.9 to 8.1 ms | 12.8 to 13.3 ms | 333 to 436 ms |
+| Go's `net/http`, for comparison | 9,500 to 9,900 | 40 to 41 ms | 60 to 63 ms | 346 to 366 ms |
+
+A heavy request waits behind the thread's other requests for one whole
+slice at the most, whatever its own slice is, so beside requests that keep
+the thread busy it has a fifth of the thread at the least.
+
 ## What they cost
 
 A request that computes for less than a slice between two waits is never
@@ -137,6 +160,14 @@ It is not switched, and keeps its thread until it is out again:
   `restore_error_handler()` after it);
 - between a write on a persistent connection (`pfsockopen()`) and the wait
   for its answer.
+
+A slice that is over while the code is inside such a place ends as soon as
+the code is out of it. That matters for the short ones that a loop enters
+again and again, above all `__get()`: a model's attributes are read through
+it, and a loop over rows spends nearly all its time in there. Beside a
+request of 43 ms that reads its rows that way, the page that waits has a
+99th percentile of 11 ms (it had 81 ms when such a slice was left to end
+whenever the request was next asked between two reads).
 
 Code that stays in such a place for long is the one kind of PHP code that
 [`detectBlocking()`](blocking.md) still reports.
