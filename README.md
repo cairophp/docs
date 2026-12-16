@@ -62,6 +62,7 @@ them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
 - [Runtime hooks](runtime-hooks.md)
 - [Extensions and other waits without a hook](nonblocking.md)
 - [Which level each extension can take](extension-levels.md)
+- [Time slices](time-slices.md)
 - [Finding blocking code](blocking.md)
 - [Slow request log](slow-requests.md)
 - [Heavy routes](heavy-routes.md)

@@ -30,6 +30,7 @@ What `cairo serve` does with its argument:
 | `--watch-path PATH` | the server file's directory | What `--watch` looks at instead; repeatable, and implies `--watch` |
 | `--listen :8080` | `:8080` | The address, for a folder or a plain script. A declaration names its own addresses |
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
+| `--time-slice 5ms` | 5 ms | For how long a request computes before the thread's other requests get their turn; `0` for until it waits ([Time slices](time-slices.md)). Overrides `$app->timeSlice()` |
 | `--huge-pages=false` | on | Do not ask the kernel for [huge pages](docker.md#huge-pages) for opcache's memory |
 | `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
 
@@ -136,6 +137,7 @@ checksum.
 |---|---|---|
 | `CAIRO_PHP_INI` | `serve`, `php` | The `php.ini` file or directory, as `--php-ini` |
 | `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false` |
+| `CAIRO_TIME_SLICE` | `serve` | As `--time-slice`: `10ms`, or `0` for none |
 | `PHPRC` | `serve`, `php` | PHP's own: where to look for `php.ini` when neither of the above is set |
 | `CAIRO_SCHEDULER=off` | `php` | Run the script with no fiber scheduler, for a program with an event loop of its own ([PHP command line](cli.md#programs-with-their-own-event-loop)) |
 | `CAIRO_PHP_CLI` | `php` | Hand every `cairo php` command to another PHP binary ([PHP command line](cli.md)) |

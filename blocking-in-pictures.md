@@ -41,7 +41,8 @@ blocking call stalls only its own request, as under PHP-FPM.
 | Waits in a function on Cairo's own list | `shell_exec()`, `proc_open()` pipes, `stream_select()`, `flock()`, `fsync()` | The fiber waits, the thread is free | Nothing |
 | Waits inside a C extension that Cairo lists | memcached, amqp, the MongoDB driver, ext-sockets, a PDO driver such as dblib | The fiber waits, the thread is free | Nothing |
 | Waits inside another C extension | one of your own, a PECL extension that Cairo has not measured | Blocks the thread | Name it in [`nonBlocking()`](nonblocking.md) |
-| Computes | a long loop, `password_hash()`, image work | Holds the thread | Send it to [`offload()`](concurrency.md) |
+| Computes in PHP code | a long loop over rows, building a report | Gives way to the thread's other requests every 5 ms ([time slices](time-slices.md)), and still uses the thread's CPU | Send long work to [`offload()`](concurrency.md) |
+| Computes inside one call of a C function | `password_hash()`, image work, a big `json_encode()` | Holds the thread | Send it to [`offload()`](concurrency.md) |
 
 ## 4. Waits that Cairo hooks
 
@@ -143,7 +144,10 @@ to the abandoned question is never read as the answer to the next one.
 
 ## 8. Work that does not wait
 
-Nothing can suspend a fiber that is computing. Move such work to the
+A fiber that computes in PHP code gives way to the thread's other requests
+at the end of each [time slice](time-slices.md), 5 ms by default, so it
+does not keep them waiting. It still uses its thread's CPU, and one long
+call of a C function cannot be interrupted at all. Move such work to the
 offload pool, which has threads of its own.
 
 <!-- illustration: offload -->
@@ -168,5 +172,6 @@ thread, and for a C extension it names the function to list.
 - `concurrent: true` is a promise about the extension: no lock across a
   wait, and a connection for each fiber. It is faster only where calls into
   that extension wait long and many requests make them.
-- CPU work goes to `offload()`.
+- CPU work goes to `offload()`. What is left of it in a request is cut
+  into [time slices](time-slices.md).
 - `detectBlocking()` tells you what is left.
