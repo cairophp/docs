@@ -1,4 +1,4 @@
-# Native routes: HTTP routes that Go answers
+# Native routes: HTTP routes that Go or Rust answers
 
 A native route is an HTTP route that a handler of your app, compiled into
 the `cairo` binary, answers by itself. No PHP thread runs for its requests
@@ -41,7 +41,9 @@ $http->get('/', fn (Request $req) => new Response(200, [], 'PHP answers this one
 ```
 
 `examples/native` in the Cairo repository has one: `/near/{point}`, which
-Go answers from the same data that `/nearest` reads through PHP.
+Go answers from the same data that `/nearest` reads through PHP. A route
+in Rust is the same in `server.php` with `RustRoute`: see
+[Rust routes](#rust-routes).
 
 ## When to use one
 
@@ -78,6 +80,62 @@ inside it too.
 
 The request is a client's: check every part of it as you would in PHP.
 
+## Rust routes
+
+A Rust route is a function of your library from a request to a response,
+registered with `route` in `cairo::module!`. The request and the response
+are the types of the [`http`](https://docs.rs/http) crate with the body as
+bytes: `cairo::Request` is `http::Request<Vec<u8>>`, `cairo::Response` is
+`http::Response<Vec<u8>>`, and `cairo::http` is the crate itself.
+
+```rust
+// src/orders.rs
+use cairo::http::{header, StatusCode};
+
+pub fn show(ctx: &cairo::Context, req: cairo::Request) -> cairo::Response {
+    let Some(id) = cairo::param(&req, "id").and_then(|v| v.parse::<u64>().ok()) else {
+        return cairo::http::Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Vec::new())
+            .unwrap();
+    };
+    let order = load(ctx, id); // check ctx.done() in a long loop
+    cairo::http::Response::builder()
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(serde_json::to_vec(&order).unwrap())
+        .unwrap()
+}
+
+// src/lib.rs
+cairo::module! {
+    route "orders.show" => orders::show,
+}
+```
+
+```php
+use Cairo\Http\RustRoute;
+
+$http->get('/api/orders/{id}', new RustRoute('orders.show'));
+```
+
+- **Path parameters** are `cairo::param(&req, "id")`, decoded. A parameter
+  that is not UTF-8 has no `&str`, and is answered 400 before the function
+  runs.
+- **The request** has its method, its target (`req.uri()`: the path and
+  the query), its HTTP version, its headers (with `host`) and its body.
+- **The response**'s status, headers and body are sent as they are. Cairo
+  writes the length: a `content-length` header of yours is left out.
+- **It runs as a function that waits does**: on a thread of its own,
+  while no PHP thread is held, at most 64 at once (`CAIRO_NATIVE_WAITS`,
+  shared with the functions that wait). The context's `done()` and
+  `deadline()` tell the function when the client left or the timeout
+  passed; nothing interrupts it, and what it answers then is sent if
+  anyone still reads it.
+- **A panic** answers 500 and is logged with the route's name.
+
+`examples/native-rust` has one: `/badge/{up}/{total}`, an SVG of the
+uptime, answered in Rust.
+
 ## What runs around it
 
 What Cairo does in Go runs around a native route, as around any route:
@@ -110,12 +168,14 @@ against the binary before it listens, and does not start when:
 ```text
 $ cairo funcs
 ...
-chirps.feed  go route  new Cairo\Http\GoRoute('chirps.feed')
+chirps.feed  go route    new Cairo\Http\GoRoute('chirps.feed')
+orders.show  rust route  new Cairo\Http\RustRoute('orders.show')
 ```
 
 ## Building a binary with your routes
 
 Routes are built in as native functions are: a Go module that calls
-`cairo.Route()` from `init()`, compiled into the binary by the builder
-image. See
+`cairo.Route()` from `init()`, or the Rust library that registers them,
+compiled into the binary by the builder image (`--with-rust` for Rust).
+See
 [Building a binary with your functions](native-functions.md#building-a-binary-with-your-functions).

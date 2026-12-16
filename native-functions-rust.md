@@ -310,6 +310,14 @@ and quick Rust functions, but a Rust function that waits is refused there
 as `reentrant`: it would need a second place while the first is held, and
 with every place held that way nothing would ever return.
 
+## Routes
+
+**`route "name" => function`** in `cairo::module!` registers an HTTP route
+that Rust answers by itself, with no PHP between the client and your code:
+a `fn(&cairo::Context, cairo::Request) -> cairo::Response` on the types of
+the `http` crate, which `server.php` declares with `new
+Cairo\Http\RustRoute('name')`. See [Native routes](native-routes.md#rust-routes).
+
 ## Building a binary with your library
 
 The builder makes the binary, as it does for
