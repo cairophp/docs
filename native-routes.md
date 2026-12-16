@@ -172,6 +172,45 @@ chirps.feed  go route    new Cairo\Http\GoRoute('chirps.feed')
 orders.show  rust route  new Cairo\Http\RustRoute('orders.show')
 ```
 
+## In Laravel and Symfony
+
+A framework app served through its runtime has no `server.php` of its own,
+so the runtime runs a file of the app with the server as `$http`, before
+the framework's fallback route:
+
+- Laravel ([cairophp/laravel](https://github.com/cairophp/laravel), 0.5 or
+  newer, both modes of the Octane driver too): `routes/cairo.php`, beside
+  Laravel's own route files.
+
+  ```php
+  <?php
+
+  use Cairo\Http\GoRoute;
+  use Cairo\Http\RustRoute;
+
+  /** @var Cairo\Http\Server $http */
+  $http->get('/api/v1/chirps', new GoRoute('chirps.feed'));
+  $http->get('/api/v1/chirps/{chirp}', new RustRoute('chirps.show'));
+  ```
+
+- Symfony ([cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime)):
+  `config/cairo.php`, which returns a function of the server, as Symfony's
+  own PHP configuration files return a function of their configurator.
+
+  ```php
+  <?php
+
+  use Cairo\Http\GoRoute;
+  use Cairo\Http\Server;
+
+  return static function (Server $http): void {
+      $http->get('/api/posts', new GoRoute('posts.feed'));
+  };
+  ```
+
+A framework route with the same method and path is never reached, and the
+server says so in its log as each thread starts.
+
 ## Building a binary with your routes
 
 Routes are built in as native functions are: a Go module that calls
