@@ -24,7 +24,21 @@
           <a class="btn btn-main" href="docs.html#first-app">Build your first app {{ICON_ARROW}}</a>
           <a class="btn btn-line" href="docs.html#overview">Reference</a>
         </div>
-        <div class="install">{{INSTALL_BIN}}</div>
+        <div class="install">
+          <div class="install-bar">
+            <div class="tabs" role="tablist" aria-label="Install">
+              <button type="button" role="tab" id="t-i-cli" aria-selected="true" aria-controls="p-i-cli">Linux &amp; macOS</button>
+              <button type="button" role="tab" id="t-i-win" aria-selected="false" aria-controls="p-i-win">Windows</button>
+              <button type="button" role="tab" id="t-i-agent" aria-selected="false" aria-controls="p-i-agent">AI agent</button>
+              <button type="button" role="tab" id="t-i-runtime" aria-selected="false" aria-controls="p-i-runtime">Server only</button>
+            </div>
+            <button type="button" class="copy" data-copy=".install">Copy</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="p-i-cli" aria-labelledby="t-i-cli">{{INSTALL_CLI}}<p class="install-note">The <a href="docs.html#cairo-cli">cairo CLI</a> installs the Cairo your app pins in <code>cairo.yml</code>, checked against the release. On macOS it runs it in Docker.</p></div>
+          <div class="tabpanel" role="tabpanel" id="p-i-win" aria-labelledby="t-i-win" hidden>{{INSTALL_GO}}<p class="install-note">Or <code>cairo-windows-amd64.exe</code> from the <a href="https://github.com/cairophp/cli/releases">releases</a>, as <code>cairo.exe</code>. The runtime runs in Docker on Windows.</p></div>
+          <div class="tabpanel agent" role="tabpanel" id="p-i-agent" aria-labelledby="t-i-agent" hidden><p class="install-note top">Paste this into Claude Code, Codex, Cursor, Copilot or Gemini CLI: it installs the CLI and gives the agent <a href="docs.html#cairo-cli">Cairo's skills</a>.</p>{{INSTALL_AGENT}}</div>
+          <div class="tabpanel" role="tabpanel" id="p-i-runtime" aria-labelledby="t-i-runtime" hidden>{{INSTALL_RUNTIME}}<p class="install-note">The runtime alone, for a Linux server or an <a href="docs.html#docker">image</a> of your own: one static binary with PHP inside.</p></div>
+        </div>
       </div>
       <div class="hero-demo" aria-label="Example: one PHP thread serves fifty requests that each wait a second">
         <div class="win">
