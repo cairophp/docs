@@ -27,7 +27,7 @@ which Cairo a binary is: this needs 0.16.1 or newer.
 
 ## Datadog's tracer
 
-Checked with `ddtrace` 1.27.2 on PHP 8.4, with tracing on, against a local
+Checked with `ddtrace` 1.27.2 on PHP 8.3, 8.4 and 8.5, with tracing on, against a local
 agent that recorded what it was sent.
 
 ### Classic mode: nothing to set
@@ -47,8 +47,8 @@ boot.
 In fiber and isolated mode one PHP request serves every request of its
 thread. The tracer makes its root span for a PHP request, so by itself the
 root span would be the thread's, and each span of a request a trace of its
-own. Cairo opens the root span of each HTTP request itself where the
-extension is loaded. It needs a Cairo newer than 0.17.0.
+own. Cairo opens the root span of each HTTP request, gRPC call and call of
+a handler from Go itself where the extension is loaded. It needs a Cairo newer than 0.17.0.
 
 What arrives for a request:
 
@@ -61,6 +61,15 @@ What arrives for a request:
   [`async()`](concurrency.md), in the same trace;
 - a trace that the caller began, continued: Cairo hands the request's
   headers to the tracer.
+
+A gRPC call has the same, with `grpc.server` as its root span, the service
+and the method as its resource (`helloworld.Greeter/SayHello`) and the
+call's status code (`rpc.grpc.status_code`). A call that fails is marked as
+an error, with its code and the message its caller got. A handler of
+[`$app->handle()`](native-functions.md) that Go calls with `cairo.Call()`
+has `cairo.handler` as its root span and the handler's name as its
+resource; one that throws is marked as an error, with the kind and the
+message that Go gets.
 
 Checked with 6 requests at once on a Laravel app with Datadog's Laravel
 integration, each with three tasks that read Redis: 6 traces and 185
@@ -99,8 +108,8 @@ Cairo's. Nothing is needed in a task either.
 - What a thread does before its first request (the app's boot, a warm-up)
   is outside every request, so each top-level span there is a small trace
   of its own, once for each thread.
-- gRPC calls and the handlers of [`$app->handle()`](native-functions.md) get no
-  root span yet: open one around them as below.
+- A trace that a gRPC client began is not continued: the call's metadata
+  does not reach PHP. A call of a handler from Go starts a trace too.
 - Datadog's profiler and its application security module were not run.
 
 ### A span of your own
