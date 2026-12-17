@@ -31,7 +31,7 @@ source.
 
 The script picks the binary for your machine and checks it against the
 release's `SHA256SUMS` before it installs anything. `CAIRO_PHP=8.4` picks
-the binary with PHP 8.4, `CAIRO_VERSION=v0.17.0` a release and
+the binary with PHP 8.4, `CAIRO_VERSION=v0.18.0` a release and
 `CAIRO_INSTALL_DIR` another directory:
 
 ```sh
@@ -47,8 +47,8 @@ hand, download from the
 [releases page](https://github.com/cairophp/cairo/releases):
 
 ```sh
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.17.0/cairo-linux-amd64
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.17.0/SHA256SUMS
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.18.0/cairo-linux-amd64
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.18.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 cairo-linux-amd64 /usr/local/bin/cairo
 ```
@@ -56,7 +56,7 @@ install -m 755 cairo-linux-amd64 /usr/local/bin/cairo
 In a container, use the official image ([Docker](docker.md)):
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.17
+FROM ghcr.io/cairophp/cairo:0.18
 COPY --chown=cairo:cairo . /app
 ```
 

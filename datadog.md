@@ -48,7 +48,7 @@ In fiber and isolated mode one PHP request serves every request of its
 thread. The tracer makes its root span for a PHP request, so by itself the
 root span would be the thread's, and each span of a request a trace of its
 own. Cairo opens the root span of each HTTP request, gRPC call and call of
-a handler from Go itself where the extension is loaded. It needs a Cairo newer than 0.17.0.
+a handler from Go itself where the extension is loaded. It needs Cairo 0.18 or newer.
 
 What arrives for a request:
 
