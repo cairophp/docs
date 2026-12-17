@@ -1,5 +1,19 @@
 # Install
 
+For an app, install the [cairo CLI](cairo-cli.md) (new with 0.18), on
+Linux, macOS or Windows. It installs the Cairo runtime that each app pins in
+its [cairo.yml](configuration.md), checked against the release, and runs it
+in Docker where Linux is not:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
+cairo init
+```
+
+The rest of this page is the runtime itself, which the CLI installs as
+`cairo-runtime` and which you can install on its own as `cairo` (a server,
+an image of your own).
+
 Cairo ships as one static binary for Linux on amd64 and arm64, with PHP,
 opcache and the extensions built in. There is one binary for each PHP that
 Cairo supports, 8.3, 8.4, 8.5 and 8.6, and the default has the newest. Nothing else is needed at run time, not even

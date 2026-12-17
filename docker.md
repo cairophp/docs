@@ -51,12 +51,20 @@ docker build -t my-app .
 docker run -p 8080:8080 my-app
 ```
 
-The image's working directory is `/app` and it runs `cairo serve server.php`
-there. Make `server.php` listen on all interfaces (`$app->http(':8080')`), not
-on `127.0.0.1`, or the published port reaches nothing. To serve another file
+The image's working directory is `/app` and it runs `cairo serve` there:
+the `app.entry` of the app's [cairo.yml](configuration.md), or else
+`server.php` (before 0.18 it ran `cairo serve server.php`). Make the server
+listen on all interfaces (`$app->http(':8080')`, or in cairo.yml
+`listen: ${CAIRO_LISTEN:-127.0.0.1:8000}` with `ENV CAIRO_LISTEN=:8080` in
+the image), not on `127.0.0.1`, or the published port reaches nothing. To serve another file
 or pass flags, give the command: `docker run my-app serve app/server.php
 --threads 4`. `docker run ghcr.io/cairophp/cairo:0.17 version` prints the
 version.
+
+From 0.18 the binary is also `/usr/local/bin/cairo-runtime`, the name the
+[cairo CLI](cairo-cli.md) gives it. `cairo docker` of the CLI writes a
+Dockerfile like the ones below for an app, with its own runtime where
+`cairo.yml` has a `build:`.
 
 The process runs as the user `cairo` (uid 1000), not as root. Copy your files
 with `--chown=cairo:cairo` when the app writes to its own directory (logs, a
@@ -193,7 +201,10 @@ docker run -d my-app php artisan schedule:work
 ## macOS and Windows
 
 Cairo runs on Linux only ([supported platforms](install.md#supported-platforms)).
-On macOS and Windows, develop in Docker with your project mounted:
+On macOS and Windows the [cairo CLI](cairo-cli.md) runs it in Docker for
+you: `cairo serve` there starts the app's image with the app mounted and
+its ports published. Without the CLI, develop in Docker with your project
+mounted:
 
 ```sh
 docker run --rm -it -p 8080:8080 -v "$PWD":/app ghcr.io/cairophp/cairo:0.17
