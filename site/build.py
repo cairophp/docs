@@ -348,12 +348,46 @@ $http->get('/links/{id}', function (Request $req) use ($db): Response {
 });
 """
 
-INSTALL_BIN = """curl -fsSL https://raw.githubusercontent.com/cairophp/cairo/main/install.sh | bash
+INSTALL_CLI = """curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
+cairo init
+cairo serve --watch
+"""
+
+INSTALL_GO = """go install github.com/cairophp/cli/cmd/cairo@latest
+cairo init
+cairo serve --watch
+"""
+
+INSTALL_RUNTIME = """curl -fsSL https://raw.githubusercontent.com/cairophp/cairo/main/install.sh | bash
+cairo serve server.php
+"""
+
+# What a developer pastes into a coding agent. Plain text: the agent reads
+# it, so it names each command and file in full, and never guesses the
+# framework (the CLI does not either): it asks.
+INSTALL_AGENT = """Set this project up to run on Cairo, the PHP application server (https://github.com/cairophp/cairo), and learn how to build on it.
+
+1. Install the cairo CLI, unless `cairo version` already works:
+- Linux or macOS: curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
+- Windows: go install github.com/cairophp/cli/cmd/cairo@latest, or download cairo-windows-amd64.exe from https://github.com/cairophp/cli/releases, check it against that release's SHA256SUMS and save it as cairo.exe on the PATH.
+On macOS and Windows the Cairo runtime runs in Docker, so Docker must be running.
+
+2. In the project's root, run `cairo init` unless there is a cairo.yml already. Add --laravel for a Laravel app or --symfony for a Symfony app. If you are not sure which framework the app uses, ask me: never guess.
+
+3. Run `cairo skills publish`, with the same --laravel or --symfony flag. It writes the skills of the app's Cairo release into .agents/skills and .claude/skills.
+
+4. Before you write any code for Cairo, read .agents/skills/cairo/SKILL.md, and cairo-laravel/SKILL.md or cairo-symfony/SKILL.md beside it, and follow them for everything you build here. Their references/ and docs/ folders hold the details, and https://cairophp.github.io/docs/llms.txt is the whole documentation.
+
+5. Run `cairo serve --watch`, check that http://127.0.0.1:8000 answers, and tell me what you set up.
 """
 
 
 def panel(src: str, lang: str) -> str:
-    return f'<button type="button" class="copy">Copy</button><pre class="hl"><code>{hl(src, lang)}</code></pre>'
+    return f'<button type="button" class="copy">Copy</button>{block(src, lang)}'
+
+
+def block(src: str, lang: str) -> str:
+    return f'<pre class="hl"><code>{hl(src, lang)}</code></pre>'
 
 
 def build_landing() -> str:
@@ -364,7 +398,9 @@ def build_landing() -> str:
         "LOGO": lg, "CARDS": art.cards_html(), "RELEASE": RELEASE,
         "HERO_BG": " ".join(re.sub(r"<!--.*?-->", "", (SRC / "hero-bg.svg").read_text(), flags=re.S).split()),
         "ICON_GITHUB": art.icon("github"), "ICON_ARROW": art.icon("arrow"), "ICON_THEME": art.icon("theme"),
-        "INSTALL_BIN": panel(INSTALL_BIN, "sh"), "CODE_HERO": panel(CODE_HERO, "php"),
+        "INSTALL_CLI": block(INSTALL_CLI, "sh"), "INSTALL_GO": block(INSTALL_GO, "sh"),
+        "INSTALL_RUNTIME": block(INSTALL_RUNTIME, "sh"), "INSTALL_AGENT": block(INSTALL_AGENT, "text"),
+        "CODE_HERO": panel(CODE_HERO, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),
         "BENCH_HEAD": head, "BENCH_ROWS": rows, "BARS": bars,
@@ -394,7 +430,9 @@ LANDING_JS = """<script>
   document.addEventListener('click', function (e) {
     var b = e.target.closest('.copy');
     if (!b) return;
-    var text = b.parentNode.querySelector('pre').innerText;
+    // The install card has one button, for the tab that is open.
+    var pre = b.dataset.copy ? document.querySelector(b.dataset.copy + ' [role="tabpanel"]:not([hidden]) pre') : b.parentNode.querySelector('pre');
+    var text = pre.innerText;
     try { navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }, function () {}); } catch (err) {}
   });
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
