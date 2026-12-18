@@ -31,8 +31,13 @@ With PHP 8.3 the server [cannot see opcache's restart
 coming](supervision.md#when-opcache-has-to-restart) and the threads of a
 [reload](reload.md) do not use opcache: prefer 8.4 or newer.
 
-An app that needs more extensions builds on the native image instead, which
-is Cairo on the official `php` image: [Adding PHP extensions](extensions.md).
+An app that needs more extensions puts a static binary of its own into this
+image, with them built in (`cairo ext add`, then `cairo build` or
+`cairo docker` of the [cairo CLI](cairo-cli.md#extensions-and-native-functions)),
+or builds on the native image, which is Cairo on the official `php` image:
+[Adding PHP extensions](extensions.md). `cairo docker --scratch` writes an
+image with no base at all: the binary, the certificates of the authorities
+it trusts, `/tmp` and the app, run as uid 1000, with no shell.
 
 An app with [native functions](native-functions.md), Go code that its PHP
 calls, puts a binary of its own into this image, made by the builder image
