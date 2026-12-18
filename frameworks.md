@@ -125,7 +125,11 @@ Flex, add it to `config/bundles.php`), gives a fiber-mode app sessions that
 are their requests' own: Symfony's session service on a storage that does
 not go through PHP's session module, with the cookie, lifetime and save
 handler of `framework.session` (the files of the save path, or the app's
-handler service). An id that the store does not know is never taken over;
+handler service). With the files, a session's file is a regular file of
+the server's user, made 0600, never a link (as PHP's own handler has it);
+with no save path, they are in a directory of their own in the system's
+temporary directory, 0700, which is refused when anyone else may use it.
+An id that the store does not know is never taken over;
 with the files a session is locked while a request has it open, so two
 requests of one visitor take turns; and the data is stored with
 `serialize()`, not in PHP's session format, so a session written under

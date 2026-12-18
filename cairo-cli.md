@@ -63,7 +63,11 @@ work in an app that has no `cairo.yml` yet.
 the app runs on, the php.ini it uses, its PHP threads, its limits and its
 servers. The runtime and the CLI read it with the same code. A command
 finds the app as git finds a repository: the `cairo.yml` in the current
-directory or above it.
+directory or above it, through directories that you or root own. As git
+refuses a repository of another user's, the CLI stops at a directory of
+another user's and refuses a `cairo.yml` or `cairo.lock` that belongs to
+one: in `/tmp` or a shared folder, another user's file would choose the
+runtime that runs as you.
 
 `cairo.lock`, next to it, is the exact release (`v0.18.1`) and the SHA-256 of
 each file of it that the CLI downloads, so every machine of the app runs the
@@ -77,9 +81,15 @@ same bytes:
     "linux-amd64": {"name": "cairo-php8.4-linux-amd64", "sha256": "..."},
     "linux-arm64": {"name": "cairo-php8.4-linux-arm64", "sha256": "..."}
   },
-  "image": "ghcr.io/cairophp/cairo:0.18.1-php8.4"
+  "image": "ghcr.io/cairophp/cairo:0.18.1-php8.4@sha256:..."
 }
 ```
+
+The image is locked by its digest too, read from the registry when the
+lock is written, so Docker mode and the Dockerfile that `cairo docker`
+writes run the same image on every machine (where the registry cannot be
+read, by its tag, with a word). A lock is read only as the CLI writes it:
+a field that names another file, path or image is refused.
 
 Commit both files. A command writes the lock when it is missing, or when
 `cairo.yml` asks for another release or PHP than the lock has
@@ -87,6 +97,12 @@ Commit both files. A command writes the lock when it is missing, or when
 the release's `SHA256SUMS`, and the runtime of the lock against the lock by
 `cairo install` and `cairo doctor`. The runtimes are kept in `$CAIRO_HOME`
 (`~/.cairo` by default): `runtimes/v0.18.1/php8.4/cairo-runtime`.
+
+`cairo status`, `stop` and `logs` speak only to a socket of yours in a
+directory that you alone may use, and `cairo logs` writes control
+characters as text on a terminal. `cairo build` mounts the app read-only
+into the builder, which writes only `.cairo/bin`: the build scripts of the
+app's crates and modules run there.
 
 ## Commands
 

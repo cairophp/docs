@@ -53,6 +53,14 @@ sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 cairo-linux-amd64 /usr/local/bin/cairo
 ```
 
+From the release after 0.18, each file of a release has GitHub's build
+provenance: which workflow run and commit built it, signed by GitHub, so a
+file and `SHA256SUMS` that were swapped together do not pass:
+
+```sh
+gh attestation verify cairo-linux-amd64 --repo cairophp/cairo
+```
+
 In a container, use the official image ([Docker](docker.md)):
 
 ```dockerfile
