@@ -130,7 +130,9 @@ $http->get('/api/orders/{id}', new RustRoute('orders.show'));
   `req.uri().authority()`.
   The body comes whole, so Cairo reads it first, as it reads one for PHP:
   within `post_max_size` (413 past it) and within the bodies the server
-  holds in memory at a time (`maxBodies()`, 503 past it).
+  holds in memory at a time (`maxBodies()`, 503 past it). It counts there
+  twice while the function runs, once for the server's copy and once for
+  the function's own.
 - **The response**'s status, headers and body are sent as they are. Cairo
   writes the length: a `content-length` header of yours is left out.
 - **It runs as a function that waits does**: on a thread of its own,
