@@ -122,9 +122,11 @@ Sigstore's roots are kept in `$CAIRO_HOME/sigstore`.
 
 `cairo status`, `stop` and `logs` speak only to a socket of yours in a
 directory that you alone may use, and `cairo logs` writes control
-characters as text on a terminal. `cairo build` mounts the app read-only
-into the builder, which writes only `.cairo/bin`: the build scripts of the
-app's crates and modules run there.
+characters as text on a terminal. `cairo build` sends Docker the pins of
+`cairo.lock` and the folders that `build:` names, and nothing else of the
+app: the build scripts of the app's crates and modules, and the `configure`
+of its extensions, run there with no network
+([below](#extensions-and-native-functions)).
 
 ## Commands
 
@@ -140,9 +142,9 @@ app's crates and modules run there.
 | `cairo logs [-f]` | The server's last 1,000 log lines, and with `-f` the new ones |
 | `cairo upgrade [VERSION]` | Moves the app to the newest Cairo, or to `VERSION` ([below](#upgrading)) |
 | `cairo upgrade --cli` | Replaces the CLI with its newest release ([below](#upgrading)) |
-| `cairo ext add`, `remove`, `list` | The PHP extensions of the app's own runtime ([below](#extensions-and-native-functions)) |
-| `cairo build` | Builds the app's own runtime from `build:` ([below](#extensions-and-native-functions)) |
-| `cairo docker` | Writes the app's `Dockerfile` and `.dockerignore` ([below](#an-image-for-the-app)) |
+| `cairo ext add`, `update`, `remove`, `list`, `check` | The PHP extensions of the app's own runtime, pinned in `cairo.lock` ([below](#extensions-and-native-functions)) |
+| `cairo build` | Builds the app's own runtime from `build:`: Cairo's static binary, or with `--debian` the Debian image ([below](#extensions-and-native-functions)) |
+| `cairo docker` | Writes the app's `Dockerfile` and `.dockerignore`, with `--scratch` an image of the binary alone ([below](#an-image-for-the-app)) |
 | `cairo gen` | PHP classes, service interfaces and clients for `.proto` files ([gRPC](grpc.md)), as the runtime's `cairo gen`; needs no runtime |
 | `cairo stubs` | Requires `cairophp/stubs` of the app's Cairo as a dev package ([IDE and static analysis](ide.md)) |
 | `cairo skills publish` | The skills of the app's Cairo release for coding agents ([below](#skills-for-coding-agents)) |
@@ -229,33 +231,89 @@ The release's runtime has the extensions that
 own, which `build:` in `cairo.yml` describes and `cairo build` makes:
 
 ```sh
-cairo ext add ldap soap                    # PHP's own extensions
-cairo ext add --pecl imagick redis-6.1.0   # from PECL, the newest or a version
-cairo ext list                     # the runtime's, and the app's
-cairo build
+cairo ext add ldap soap                 # PHP's own extensions
+cairo ext add --pecl apcu               # from PECL: the newest stable release, or apcu-5.1.28
+cairo ext add --pie phpredis/phpredis   # a PIE package of Packagist's
+cairo ext add --folder ext/billing      # an extension in a folder of the app
+cairo build                             # .cairo/bin/cairo-runtime
 ```
 
 ```yaml
 build:
   extensions: [ldap, soap]
-  pecl: [imagick, redis-6.1.0]
+  pecl: [apcu]
+  pie:
+    - package: phpredis/phpredis
+      version: ^6.3                     # a Composer constraint; the newest stable release without one
+      options: [--enable-redis-zstd]    # options of its configure
+  folders:
+    - path: ext/billing
+  apk: [zstd-dev, zstd-static]          # Alpine packages of the libraries they link
 ```
 
-An extension the runtime has already is not added, and a name that is not
-one of PHP's own extensions needs `--pecl`; the system libraries an
-extension needs are installed with it. With extensions, the
-app's runtime is an image: the release's
-[native image](extensions.md#the-native-image) (Debian, `-trixie`) with the
-extensions installed, built as `cairo-app-<hash>`. With native functions,
-it is a binary: the [builder](native-functions.md#building-a-binary-with-your-functions)
-builds the release's binary with the app's Go modules (`build.go`, a module
-path with its version, or a directory of the app) or its Rust package
-(`build.rust`) into `.cairo/bin/cairo-runtime`. One app has one or the
-other: a static binary cannot load extensions, so both at once are refused.
+`cairo ext add` pins each extension in `cairo.lock` as it adds it, and
+prints the pin:
 
-`cairo build` runs in Docker on every system. From then on `cairo serve`,
-`php` and `funcs` run the app's runtime, and refuse to run when `build:`,
-the release or the PHP changed since it was built: `cairo build` again.
+| Extension | Pinned by |
+|---|---|
+| PHP's own (`build.extensions`) | The release's PHP source, which the builder checks against the SHA-256 that php.net lists |
+| A PECL package (`build.pecl`) | Its version, and the SHA-256 of its archive on pecl.php.net |
+| A PIE package (`build.pie`) | Its commit, and the hash of its files (go.sum's `h1:`): GitHub makes the archive of a commit when it is asked, and promises the files, not the bytes |
+| A folder (`build.folders`) | The app's own files |
+
+A build compiles what the lock pins and nothing else: a name of `build:`
+that has no pin stops it, and `cairo ext update` pins it. `cairo ext update
+[NAME...]` also pins again, to the newest release that `cairo.yml` allows,
+and says what changed. Commit the lock with `cairo.yml`. The first pin of
+a PIE package is trusted as it is fetched, so read the repository and the
+commit that `cairo ext add` prints before you commit it. `cairo upgrade`
+keeps the pins; after a change of PHP the CLI says they were pinned for
+another one.
+
+The CLI reads Packagist's metadata itself and never runs
+[PIE](https://github.com/php/pie) or pecl. Before anything is downloaded
+it refuses a Zend extension (Xdebug: the
+[native image](extensions.md#the-native-image) and the
+[glibc binary](extensions.md#the-glibc-binary) load it as a file), a
+package that is not thread-safe, not for Linux or not for the app's PHP,
+and one that ships only binaries. Each source is unpacked inside its own
+directory and its `config.m4` read: none of its code runs on your machine.
+Packagist's security advisories of the pinned packages are printed at each
+pin and each build, and `cairo build --strict` refuses to build with one
+(PECL publishes none).
+
+`cairo ext list` shows the extensions with their pins, and the runtime's
+own; `cairo ext check` names those that `composer.json` requires
+(`ext-redis`) and the runtime lacks, with the command that adds each;
+`cairo ext remove` takes them out of both files.
+
+`cairo build` makes Cairo's static binary with the extensions and the
+native functions in it, in the release's
+[builder](native-functions.md#building-a-binary-with-your-functions),
+pinned by its digest. The builder has PHP and its libraries built already,
+so a build compiles the extensions and links: PHP is not built again. It
+runs in two steps. The first fetches each source and checks it against its
+pin; the second compiles with no network, as a user who cannot change PHP
+or its libraries, and runs the binary, which must list exactly the
+release's modules and the added ones and start a server. Docker is sent
+the pins and the folders that `build:` names, and nothing else of the app:
+no `.env`, no `.git`. Go modules (`build.go`: a module path with its
+version, or a directory of the app) and a Rust package (`build.rust`) go
+into the same binary.
+
+`cairo build --debian` builds the release's
+[native image](extensions.md#the-native-image) (Debian, `-trixie`) with the
+same pins instead, as `cairo-app-<hash>`: for an extension that needs a
+library with no static build on Alpine. Its sources are fetched and checked
+the same way, and built with `docker-php-ext-install` with no network, in a
+stage that the image does not keep. It has no native functions.
+
+`cairo build` runs in Docker on every system, and needs Docker 23 or newer
+(BuildKit). From then on `cairo serve`, `php` and `funcs` run the app's
+runtime, and refuse to run when `build:`, the pins, the release or the PHP
+changed since it was built: `cairo build` again, also after a change inside
+a folder of `build:`. The builder of Cairo 0.18 and older builds no
+extension, and the CLI says so: `cairo upgrade` first, or `--debian`.
 
 ## An image for the app
 
@@ -266,10 +324,21 @@ docker run -p 8080:8080 my-app
 ```
 
 `cairo docker` writes a `Dockerfile` for the app's release: Composer's
-packages installed with `--no-dev` in a stage of their own, the app's own
-runtime where `build:` has one, and `CAIRO_LISTEN=:8080`. It writes a
-`.dockerignore` too, and leaves both alone where they exist (`--force`
-writes them again). [Docker](docker.md) says more about the image.
+packages installed with `--no-dev` in a stage of their own, the build of
+the app's own runtime where `build:` has one, as `cairo build` makes it,
+and `CAIRO_LISTEN=:8080`. It writes a `.dockerignore` too, and leaves both
+alone where they exist (`--force` writes them again).
+[Docker](docker.md) says more about the image.
+
+- `--scratch` puts the static binary on an empty image (`FROM scratch`):
+  the binary, the certificates of the authorities it trusts, `/tmp` and
+  the app, run as uid 1000. It is about the size of the binary (40 MB)
+  and the app, and has no shell: `exec()`, `shell_exec()`, `mail()` (which
+  runs sendmail) and Composer's scripts have nothing to run.
+- `--debian` builds on the release's native image, with the extensions as
+  `cairo build --debian` builds them.
+- `--strict` refuses a pinned package with an advisory, as for
+  `cairo build`.
 
 ## Skills for coding agents
 
@@ -294,6 +363,7 @@ on, and `cairo upgrade` publishes them again. Commit them with the app.
 | `CAIRO_REQUIRE_ATTESTATION` | `1`: install nothing whose [attestation](#attestations) was not checked |
 | `GITHUB_TOKEN` | Sent to GitHub's API alone, for its rate limit; never with a download |
 | `CAIRO_GITHUB_API`, `CAIRO_GITHUB_URL` | A mirror of GitHub's API and of its downloads |
+| `CAIRO_PACKAGIST_URL`, `CAIRO_PECL_URL` | A mirror of Packagist and of PECL, for `cairo ext` |
 
 The runtime's own variables ([Command line](command-line.md#environment-variables))
 reach it as they are. The CLI sets `CAIRO_CONFIG` to the app's `cairo.yml`,
