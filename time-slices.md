@@ -187,6 +187,15 @@ rows through `__get()` can keep its thread for a few slices.
 Code that stays in such a place for long is the one kind of PHP code that
 [`detectBlocking()`](blocking.md) still reports.
 
+These places are read from PHP's own internals, and they were checked
+against PHP 8.1 to 8.6. A later PHP can add a way for PHP's C code to call
+PHP code that Cairo does not know of; a slice that ended there would let
+another request run in the middle of that C code, which is memory
+corruption on the thread. Slices stay on for every PHP version, so on a
+PHP newer than 8.6, turn them off until a Cairo release says it has been
+checked: `CAIRO_TIME_SLICE=0`, `cairo serve --time-slice 0` or
+`App::timeSlice(0)`.
+
 ## Code that shares state between requests
 
 Before time slices, the code between two waits ran with no other request of
