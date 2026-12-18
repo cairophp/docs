@@ -206,9 +206,14 @@ When the fibers of two worlds take turns, the values move as the registered
 statics do above, for every static of the app at once. With 300 static
 properties, about what a booted Laravel app has (280), entering a world and
 leaving it again took 1.4 µs (two moves, about 2 ns a static each), and with
-1,000 it took 6 to 8 µs. A thread whose next fiber runs in the
-world it ran before moves nothing, and a server that makes no `World` pays
-nothing: `sleep(0)` and `async()` cost the same as before on it.
+1,000 it took 6 to 8 µs. A world that does not run keeps only the values
+that are not the declared ones, so a new world, which starts with the
+declared values, costs what its code changes: with 3,000 statics of which
+a request changes 30, making a world, running it and freeing it took 11 µs,
+where it took 15 when a world kept every value. A thread whose next fiber
+runs in the world it ran before moves nothing, and a server that makes no
+`World` pays nothing: `sleep(0)` and `async()` cost the same as before on
+it.
 `examples/worlds` has a framework in miniature with its pool of booted apps.
 
 ### One booted app for all the requests of a thread
@@ -272,9 +277,10 @@ final class Worlds
   inside a world it throws an `Error`. It returns how many values a world
   has now, statics and properties together.
 
-A switch between two worlds moves every one of those values, the kept
-properties at the same cost as the statics: entering a world and leaving it
-again took 1.1 µs with 300 values, 3.5 µs with 1,000 and 10 µs with 3,000
+A switch between two worlds looks at every one of those values and moves
+those that are not what the thread booted, the kept properties at the same
+cost as the statics: entering a world and leaving it again took 1.1 µs
+with 300 values, 3.5 µs with 1,000 and 10 µs with 3,000
 (PHP 8.6, two moves each). A Laravel app with 46 packages has about 3,100.
 `examples/worlds/shared.php` has an app in miniature that is booted once and
 served in a world for each request in flight.
