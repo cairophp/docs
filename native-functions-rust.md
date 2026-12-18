@@ -308,7 +308,9 @@ One more case is Rust's own. A function that waits holds one of the 64
 places until it returns. A handler that it called may call Go functions
 and quick Rust functions, but a Rust function that waits is refused there
 as `reentrant`: it would need a second place while the first is held, and
-with every place held that way nothing would ever return.
+with every place held that way nothing would ever return. The same holds for
+code of that handler under `Context::withoutCancel()`, and the tasks it
+starts there: they are still the handler's while it runs.
 
 ## Routes
 

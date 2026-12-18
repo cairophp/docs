@@ -158,8 +158,18 @@ It is not switched, and keeps its thread until it is out again:
 - while an error or exception handler is on that the code set since its
   last wait (`set_error_handler()` around a call that warns, and
   `restore_error_handler()` after it);
-- between a write on a persistent connection (`pfsockopen()`) and the wait
-  for its answer.
+- on a persistent connection (`pfsockopen()`), from a read or a write
+  until the code waits elsewhere, so a question and an answer that comes in
+  pieces are one request's: another request that uses the connection while
+  this one waits for its next piece gets a `RuntimeException`.
+
+PHP keeps the last error of a call for the whole thread: `error_get_last()`,
+`json_last_error()`, `preg_last_error()`, `libxml_get_errors()` and
+`openssl_error_string()`. A fiber that gives way takes its own along, so
+code that reads it after some work of its own, or after a branch, reads
+what its own call left. Settings stay the thread's, as they are across a
+wait: `libxml_use_internal_errors()`, `bcscale()`,
+`date_default_timezone_set()`, `mt_srand()`.
 
 A slice that is over while the code is inside such a place ends as soon as
 the code is out of it. That matters for the short ones that a loop enters
@@ -176,6 +186,15 @@ rows through `__get()` can keep its thread for a few slices.
 
 Code that stays in such a place for long is the one kind of PHP code that
 [`detectBlocking()`](blocking.md) still reports.
+
+These places are read from PHP's own internals, and they were checked
+against PHP 8.1 to 8.6. A later PHP can add a way for PHP's C code to call
+PHP code that Cairo does not know of; a slice that ended there would let
+another request run in the middle of that C code, which is memory
+corruption on the thread. Slices stay on for every PHP version, so on a
+PHP newer than 8.6, turn them off until a Cairo release says it has been
+checked: `CAIRO_TIME_SLICE=0`, `cairo serve --time-slice 0` or
+`App::timeSlice(0)`.
 
 ## Code that shares state between requests
 

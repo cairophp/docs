@@ -16,7 +16,8 @@ cairo serve --watch   # http://127.0.0.1:8000
 
 The script installs into `~/.local/bin` (`CAIRO_BIN` names another
 directory, `CAIRO_CLI_VERSION` a release) and checks the binary against the
-release's `SHA256SUMS` first. On Windows, download `cairo-windows-amd64.exe`
+release's `SHA256SUMS` first, and against its attestation where `gh` is
+installed and signed in ([attestations](#attestations)). On Windows, download `cairo-windows-amd64.exe`
 from the [releases](https://github.com/cairophp/cli/releases) and rename it
 `cairo.exe`. With Go: `go install github.com/cairophp/cli/cmd/cairo@latest`.
 
@@ -63,7 +64,11 @@ work in an app that has no `cairo.yml` yet.
 the app runs on, the php.ini it uses, its PHP threads, its limits and its
 servers. The runtime and the CLI read it with the same code. A command
 finds the app as git finds a repository: the `cairo.yml` in the current
-directory or above it.
+directory or above it, through directories that you or root own. As git
+refuses a repository of another user's, the CLI stops at a directory of
+another user's and refuses a `cairo.yml` or `cairo.lock` that belongs to
+one: in `/tmp` or a shared folder, another user's file would choose the
+runtime that runs as you.
 
 `cairo.lock`, next to it, is the exact release (`v0.18.1`) and the SHA-256 of
 each file of it that the CLI downloads, so every machine of the app runs the
@@ -77,16 +82,49 @@ same bytes:
     "linux-amd64": {"name": "cairo-php8.4-linux-amd64", "sha256": "..."},
     "linux-arm64": {"name": "cairo-php8.4-linux-arm64", "sha256": "..."}
   },
-  "image": "ghcr.io/cairophp/cairo:0.18.1-php8.4"
+  "image": "ghcr.io/cairophp/cairo:0.18.1-php8.4@sha256:..."
 }
 ```
+
+The image is locked by its digest too, read from the registry when the
+lock is written, so Docker mode and the Dockerfile that `cairo docker`
+writes run the same image on every machine (where the registry cannot be
+read, by its tag, with a word). A lock is read only as the CLI writes it:
+a field that names another file, path or image is refused.
 
 Commit both files. A command writes the lock when it is missing, or when
 `cairo.yml` asks for another release or PHP than the lock has
 (`cairo: "0.19"` with a lock of 0.18.1). Every download is checked against
-the release's `SHA256SUMS`, and the runtime of the lock against the lock by
-`cairo install` and `cairo doctor`. The runtimes are kept in `$CAIRO_HOME`
-(`~/.cairo` by default): `runtimes/v0.18.1/php8.4/cairo-runtime`.
+the release's `SHA256SUMS` and its [attestation](#attestations), and the
+runtime of the lock against the lock before it runs. The runtimes are kept
+in `$CAIRO_HOME` (`~/.cairo` by default):
+`runtimes/v0.18.1/php8.4/cairo-runtime`.
+
+### Attestations
+
+A release's files have GitHub's build provenance: signed through Sigstore,
+it says which workflow built a file, from which commit. The CLI checks it
+for every runtime it installs, the skills archive and itself on
+`cairo upgrade --cli`: the file must be vouched for by the repository's
+`release.yml` for that release (on the tag, or on main for a release run by
+hand). In Docker it checks the lock's image by its digest, built by
+`image.yml`, and `cairo build` checks the image it starts from. The
+attestation is the release's `attestation.sigstore.json`, or GitHub's
+attestations API.
+
+- A file that an attestation does not vouch for is refused.
+- A release from before attestations (Cairo up to 0.18, the CLI up to 0.1)
+  has none, and a check can fail to be made (GitHub or Sigstore out of
+  reach): the file is installed with a warning that says so.
+- `CAIRO_REQUIRE_ATTESTATION=1` refuses both.
+
+Sigstore's roots are kept in `$CAIRO_HOME/sigstore`.
+
+`cairo status`, `stop` and `logs` speak only to a socket of yours in a
+directory that you alone may use, and `cairo logs` writes control
+characters as text on a terminal. `cairo build` mounts the app read-only
+into the builder, which writes only `.cairo/bin`: the build scripts of the
+app's crates and modules run there.
 
 ## Commands
 
@@ -177,7 +215,8 @@ Read the [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md)
 and [Upgrading](upgrading.md) before you move to another minor version.
 
 `cairo upgrade --cli` replaces the CLI with its newest release, checked
-against the release's `SHA256SUMS`, and changes nothing of the app. On
+against the release's `SHA256SUMS` and its attestation, and changes nothing
+of the app. On
 Windows the old file is kept beside it as `cairo.exe.old` until the next
 command removes it. A CLI installed with `go install` is upgraded the same
 way, or with `go install` again.
@@ -252,6 +291,7 @@ on, and `cairo upgrade` publishes them again. Commit them with the app.
 |---|---|
 | `CAIRO_HOME` | Where the runtimes and the skills are kept (`~/.cairo` by default) |
 | `CAIRO_RUNTIME=docker` | Runs the runtime in Docker on Linux too |
+| `CAIRO_REQUIRE_ATTESTATION` | `1`: install nothing whose [attestation](#attestations) was not checked |
 | `GITHUB_TOKEN` | Sent to GitHub's API alone, for its rate limit; never with a download |
 | `CAIRO_GITHUB_API`, `CAIRO_GITHUB_URL` | A mirror of GitHub's API and of its downloads |
 
