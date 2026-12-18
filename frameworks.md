@@ -35,6 +35,15 @@ own options ([Frameworks](configuration.md#frameworks)). `cairo init
 --laravel` or `--symfony` of the [cairo CLI](cairo-cli.md#cairo-init) sets
 such an app up.
 
+The Laravel package ([cairophp/laravel](https://github.com/cairophp/laravel))
+takes database connections and Redis clients from pools of the thread. What
+a request leaves on such a connection (session variables, the time zone, the
+transaction isolation, temporary tables, locks) reaches the next request that
+has it unless its `pool` entry says `'reset' => true`: on PostgreSQL the
+session is made as new (`DISCARD ALL`), on SQLite a changed connection is
+closed, and on MySQL and MariaDB the connection is not pooled. The
+package's README has the table for each driver.
+
 Most framework apps keep request state in services and globals, so run them
 with `->concurrency('isolated')` until they are known to be fiber-safe. See
 `examples/frameworks`. PSR-15 apps find their PSR-7 objects by themselves:
