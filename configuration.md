@@ -150,7 +150,7 @@ assertions compiled out.
 | `http[].listen` | required | The address of an HTTP server; `http()` with no address is the first |
 | `http[].public_dir` | none | Files served before the routes (`publicDir()`) |
 | `http[].static` | none | URL prefix to directory (`static()`) |
-| `http[].compress` | off | `true`, or `encodings` (`zstd`, `gzip`, `br`), `min_bytes`, `types` ([Compression](compression.md); `compress()`) |
+| `http[].compress` | off | `true`, or `encodings` (`zstd`, `gzip`, `br`), `min_bytes`, `types`, `skip_private` ([Compression](compression.md); `compress()`) |
 | `http[].max_bodies` | 256M | The request bodies in memory at once ([HTTP server](http-server.md); `maxBodies()`) |
 | `http[].timeouts` | header `10s`, idle `120s` | `read`, `write`, `header`, `idle` (`timeouts()`) |
 | `http[].metrics` | off | `true` for `/metrics`, or a path ([Metrics](observability.md); `metrics()`) |
