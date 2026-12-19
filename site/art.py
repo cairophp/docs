@@ -36,11 +36,14 @@ CARDS = [
     ("swap", "gRPC, no protoc", "Unary and streaming calls, health and reflection. <code>cairo gen</code> writes typed classes, a service interface and a client.", "grpc", "gRPC"),
     ("pulse", "Real time", "Server-Sent Events, WebSockets with topics, and a Mercure hub in the binary. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
     ("branch", "async, channels, deadlines", "<code>async()</code>, <code>all()</code>, <code>Channel</code> and <code>select()</code>, with a context whose deadline stops the query that waits.", "concurrency", "Concurrency API"),
-    ("hook", "Your PHP, unchanged", "PDO, curl, streams, <code>sleep()</code> and DNS wait on the fiber. Any C extension does too, with one line.", "nonblocking", "Waits without a hook"),
+    ("hook", "Your PHP, unchanged", "PDO, curl, streams, <code>sleep()</code> and DNS wait on the fiber. The C extensions that were measured do too as soon as they are loaded.", "nonblocking", "Waits without a hook"),
     ("cpu", "Offload threads", "<code>Cairo\\offload()</code> runs CPU work on threads of its own, so a long loop never holds the requests of a thread.", "concurrency", "Offload"),
-    ("layers", "Every kind of app", "Fibers for new code, isolated mode for Laravel and Symfony, classic mode for WordPress, and the PHP command line.", "modes", "Modes"),
+    ("layers", "Every kind of app", "Fibers for new code, Laravel and Symfony, isolated mode for apps with globals, classic mode for WordPress, and the PHP command line.", "modes", "Modes"),
     ("clock", "Reload, no dropped request", "<code>--watch</code> in development, a signal in production: threads are replaced a quarter at a time.", "reload", "Reloading the code"),
     ("shield", "Built to be watched", "Prometheus metrics, health probes, OpenTelemetry traces, and a log that names slow requests and what blocks.", "observability", "Observability"),
+    ("code", "Your Go and Rust, inside", "Functions of your app in Go or Rust, compiled into the binary, are PHP functions: <code>Native\\Geo\\distance($a, $b)</code>. They call PHP handlers back.", "native-functions", "Native functions"),
+    ("box", "One command builds it", "The builder image compiles your Go modules and Rust library into the binary, and checks them for known vulnerabilities first.", "native-functions--building-a-binary-with-your-functions", "The builder image"),
+    ("bolt", "Cached and compressed", "<code>->cache()</code> answers repeated requests from Go without PHP, and <code>compress()</code> sends zstd, gzip or Brotli while the thread moves on.", "response-cache", "Response cache"),
 ]
 
 

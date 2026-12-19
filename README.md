@@ -16,20 +16,29 @@ These pages describe the `main` branch of Cairo;
 which release has what. Paths such as `examples/greeter` are in the Cairo
 repository.
 
+For coding agents, the site has every page as Markdown: the index is
+[llms.txt](https://cairophp.github.io/docs/llms.txt) and all pages in one
+file [llms-full.txt](https://cairophp.github.io/docs/llms-full.txt). In an
+app, `cairo skills publish` writes skills with these pages, of the release
+the binary is, where Claude Code, Codex, Copilot, Cursor and Gemini CLI find
+them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
+
 ## Start
 
 - [Install, supported platforms and known limitations](install.md)
+- [The cairo CLI: set an app up, run it, upgrade it and build its image](cairo-cli.md)
+- [cairo.yml: an app's settings in one file](configuration.md)
 - [Docker: the official image](docker.md)
 - [Adding PHP extensions: the native image and static builds](extensions.md)
 - [How it works](how-it-works.md)
 - [How Cairo works, animated: a request through the whole process](https://cairophp.github.io/docs/how-cairo-works.html)
 - [Stability: what a release may change](stability.md)
-- [Upgrading to 0.13](upgrading.md)
+- [Upgrading to 0.18](upgrading.md)
 
 ## API
 
 - [PHP API: every class and function](api.md)
-- [Command line: `cairo serve`, `php`, `gen` and the environment](command-line.md)
+- [Command line: `cairo serve`, `php`, `gen`, `funcs`, `skills`, `admin` and the environment](command-line.md)
 
 ## Serving
 
@@ -55,6 +64,7 @@ repository.
 - [Runtime hooks](runtime-hooks.md)
 - [Extensions and other waits without a hook](nonblocking.md)
 - [Which level each extension can take](extension-levels.md)
+- [Time slices](time-slices.md)
 - [Finding blocking code](blocking.md)
 - [Slow request log](slow-requests.md)
 - [Heavy routes](heavy-routes.md)
@@ -66,6 +76,13 @@ repository.
 - [Connection pools](pools.md)
 - [Cairo\Net](net.md)
 
+## Native code
+
+- [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14, as PHP functions from 0.15)
+- [Native functions in Rust](native-functions-rust.md) (0.15)
+- [Native routes: HTTP routes that Go or Rust answers](native-routes.md)
+- [The wire format between Go and PHP](wire-format.md)
+
 ## Running applications
 
 - [PHP command line: artisan, bin/console and Composer on the Cairo binary](cli.md)
@@ -74,8 +91,11 @@ repository.
 - [Frameworks: PSR-15, Symfony and Laravel](frameworks.md)
 - [Compatibility: the apps and frameworks tested on Cairo](compatibility.md)
 - [Reloading the code: `--watch` and the reload signal](reload.md)
+- [The admin API: status, reload, drain, stop and logs of a running server](admin-api.md)
 - [Thread supervision](supervision.md)
+- [Overload: more requests than the server can run](overload.md)
 - [Metrics, health probes and tracing](observability.md)
+- [Datadog and other tracing extensions](datadog.md)
 
 ## Tooling
 
@@ -90,7 +110,12 @@ this repository and link it from the Cairo pull request.
 
 These pages are also the website. `site/build.py` turns them into the landing
 page and the docs site, with two tabs: Guides, the pages listed in
-[guides/README.md](guides/README.md), and Reference, the pages listed above.
+[guides/README.md](guides/README.md), and Reference, the pages listed above. It also writes them as Markdown for coding agents
+(`site/agents.py`: `llms.txt`, `llms-full.txt` and `md/`, where an
+illustration is its code and its steps as text), which cairophp/cairo copies
+into the skills of `cairo skills publish`. So write a page that reads on its
+own without its illustration, and keep the steps of an illustration complete
+sentences.
 `.github/workflows/site.yml` publishes the result with GitHub Pages on every
 push to `main`. A page appears there once it is in one of the two lists, and
 its file name must be unique across both folders: it is the page's address
@@ -114,7 +139,7 @@ code blocks start with the file's name (`<?php // server.php`), so a reader
 knows where each one goes.
 
 [api.md](api.md) is generated from the stubs of a release:
-`python3 site/api.py path/to/stubs/cairo.php v0.13.3 > api.md`.
+`python3 site/api.py path/to/stubs/cairo.php v0.18.0 > api.md`.
 
 A line `<!-- illustration: name -->` in a page shows an animated illustration
 there on the site (GitHub shows nothing): the code on the left and what Cairo

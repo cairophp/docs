@@ -13,7 +13,7 @@ IP and a domain name pointing at it.
 
 ```dockerfile
 # Dockerfile
-FROM ghcr.io/cairophp/cairo:0.13
+FROM ghcr.io/cairophp/cairo:0.18
 COPY --chown=cairo:cairo . /app
 ```
 
@@ -36,12 +36,12 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --prefer-dist --optimize-autoloader
 
-FROM ghcr.io/cairophp/cairo:0.13
+FROM ghcr.io/cairophp/cairo:0.18
 COPY --chown=cairo:cairo . /app
 COPY --from=vendor --chown=cairo:cairo /app/vendor /app/vendor
 ```
 
-Pin the minor version (`0.13`): before 1.0 a minor release may change the
+Pin the minor version (`0.18`): before 1.0 a minor release may change the
 PHP API ([Stability](../stability.md)). An app that needs a PHP extension
 the binary lacks (phpredis, imagick, mongodb) builds on the native image
 instead: [Adding PHP extensions](../extensions.md).
@@ -77,7 +77,7 @@ return $app;
 
 ```dockerfile
 # Dockerfile
-FROM ghcr.io/cairophp/cairo:0.13
+FROM ghcr.io/cairophp/cairo:0.18
 USER root
 RUN mkdir -p /var/lib/cairo/certs && chown cairo:cairo /var/lib/cairo/certs
 COPY --chown=cairo:cairo . /app
@@ -119,7 +119,9 @@ Everything about bodies, paths and headers that reaches PHP:
 ## 4. How many threads
 
 `$app->threads()` (or `--threads`) is the number of PHP request threads;
-the default is one per CPU core.
+the default is one per CPU that the process may use. In a container with a
+CPU limit that is the limit, not the host's CPUs
+([Docker](../docker.md)).
 
 - **Fiber mode**: one thread holds many requests, so threads follow the
   CPU, not the traffic. The default is right; a little more (1.5 per core)
@@ -129,7 +131,12 @@ the default is one per CPU core.
   database use no CPU, so start at about 4 per core and watch the slowest
   requests (the p99 of the metrics) as you raise it.
 
-`$app->offloadThreads()` is for `offload()` jobs, one per core by default.
+`$app->offloadThreads()` is for `offload()` jobs, as many as the request
+threads by default.
+By default an offload thread loads your app when its first job comes, so an
+app without `offload()` pays nothing for them, and the first job on each
+thread waits for the app's boot there. Name a number and they load the app
+as the server starts, as the request threads do.
 Each thread has its own `memory_limit`, so the machine needs about
 threads times `memory_limit` at the worst.
 

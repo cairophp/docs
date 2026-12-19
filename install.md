@@ -1,5 +1,19 @@
 # Install
 
+For an app, install the [cairo CLI](cairo-cli.md) (new with 0.18), on
+Linux, macOS or Windows. It installs the Cairo runtime that each app pins in
+its [cairo.yml](configuration.md), checked against the release, and runs it
+in Docker where Linux is not:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
+cairo init
+```
+
+The rest of this page is the runtime itself, which the CLI installs as
+`cairo-runtime` and which you can install on its own as `cairo` (a server,
+an image of your own).
+
 Cairo ships as one static binary for Linux on amd64 and arm64, with PHP,
 opcache and the extensions built in. There is one binary for each PHP that
 Cairo supports, 8.3, 8.4, 8.5 and 8.6, and the default has the newest. Nothing else is needed at run time, not even
@@ -16,8 +30,11 @@ the AGPL-3.0 and not, like Cairo, under Apache-2.0;
 source.
 
 The script picks the binary for your machine and checks it against the
-release's `SHA256SUMS` before it installs anything. `CAIRO_PHP=8.4` picks
-the binary with PHP 8.4, `CAIRO_VERSION=v0.13.3` a release and
+release's `SHA256SUMS` before it installs anything, and against the
+release's attestation (below) where GitHub's CLI, `gh`, is installed and
+signed in. Where it cannot check that, it says so and installs;
+`CAIRO_REQUIRE_ATTESTATION=1` makes it refuse instead. `CAIRO_PHP=8.4` picks
+the binary with PHP 8.4, `CAIRO_VERSION=v0.18.0` a release and
 `CAIRO_INSTALL_DIR` another directory:
 
 ```sh
@@ -33,16 +50,28 @@ hand, download from the
 [releases page](https://github.com/cairophp/cairo/releases):
 
 ```sh
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.13.3/cairo-linux-amd64
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.13.3/SHA256SUMS
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.18.0/cairo-linux-amd64
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.18.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 cairo-linux-amd64 /usr/local/bin/cairo
+```
+
+From the release after 0.18, each file of a release has GitHub's build
+provenance: which workflow run and commit built it, signed by GitHub
+through Sigstore, so a file and `SHA256SUMS` that were swapped together do
+not pass. The release carries it as `attestation.sigstore.json`, and each
+image has its own beside it in the registry:
+
+```sh
+gh attestation verify cairo-linux-amd64 --repo cairophp/cairo \
+    --signer-workflow cairophp/cairo/.github/workflows/release.yml
+gh attestation verify oci://ghcr.io/cairophp/cairo:0.19-php8.4 --repo cairophp/cairo
 ```
 
 In a container, use the official image ([Docker](docker.md)):
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.13
+FROM ghcr.io/cairophp/cairo:0.18
 COPY --chown=cairo:cairo . /app
 ```
 
