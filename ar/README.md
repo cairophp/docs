@@ -11,17 +11,17 @@
 - [التثبيت والمنصات المدعومة والقيود المعروفة](install.md)
 - [The cairo CLI: set an app up, run it, upgrade it and build its image](cairo-cli.md)
 - [cairo.yml: an app's settings in one file](configuration.md)
-- [Docker: الصورة الرسمية](docker.md)
-- [إضافة امتدادات PHP: الصورة الأصلية والبناءات الثابتة](extensions.md)
+- [Docker: the official image](docker.md)
+- [Adding PHP extensions: the native image and static builds](extensions.md)
 - [كيف يعمل](how-it-works.md)
 - [كيف يعمل Cairo بالرسوم المتحركة: طلب عبر العملية كلها](https://cairophp.github.io/docs/how-cairo-works.html)
 - [الاستقرار: ما الذي يجوز للإصدار أن يغيّره](stability.md)
-- [الترقية إلى 0.13](upgrading.md)
+- [Upgrading to 0.18](upgrading.md)
 
 ## واجهة البرمجة
 
-- [PHP API: كل صنف ودالة](api.md)
-- [سطر الأوامر: ‏`cairo serve` و `php` و `gen` والبيئة](command-line.md)
+- [PHP API: every class and function](api.md)
+- [Command line: `cairo serve`, `php`, `gen`, `funcs`, `skills`, `admin` and the environment](command-line.md)
 
 ## تقديم الخدمة
 
@@ -46,7 +46,7 @@
 - [المتغيرات الساكنة المحلية للطلب (Request-local statics)](request-local.md)
 - [خطافات التشغيل (Runtime hooks)](runtime-hooks.md)
 - [الامتدادات والانتظارات الأخرى التي لا تملك خطافًا](nonblocking.md)
-- [المستوى الذي يمكن لكل امتداد أن يبلغه](extension-levels.md)
+- [Which level each extension can take](extension-levels.md)
 - [Time slices](time-slices.md)
 - [البحث عن الشيفرة الحاجبة](blocking.md)
 - [سجل الطلبات البطيئة](slow-requests.md)
@@ -82,5 +82,5 @@
 
 ## الأدوات
 
-- [IDE والتحليل الثابت](ide.md)
+- [IDE and static analysis](ide.md)
 - [بناء Cairo وإعدادات PHP والملف الثابت](building.md)
