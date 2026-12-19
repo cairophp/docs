@@ -4,19 +4,34 @@
 
 ## ابدأ هنا
 
-- [أول تطبيق لك: واجهة JSON في عشر دقائق](first-app.md): ثبّت Cairo، وعرّف المسارات في `server.php`، وشاهد خيط PHP واحدًا يخدم 50 طلبًا تنتظر في وقت واحد.
-- [أي وضع يحتاجه تطبيقي؟](choose-a-mode.md): Fiber أو معزول أو كلاسيكي، في أربعة أسئلة.
+- [أول تطبيق لك: واجهة JSON في عشر دقائق](first-app.md)
+  declare routes in `server.php`, and see one PHP thread serve 50 waiting
+  requests at once.
+- [أي وضع يحتاجه تطبيقي؟](choose-a-mode.md)
+  classic, in four questions.
 
 ## ابنِ الخدمات
 
-- [واجهة REST على PostgreSQL](rest-api.md): مجمّع اتصالات ومهل، ورد 503 بدل تراكم الطلبات.
-- [خدمة gRPC وعميلها](grpc-service.md): ملف `.proto`، والأصناف المولّدة، والتدفقات، وواجهة HTTP أمامها.
-- [استدعاء عدة خدمات معًا](parallel-calls.md): ‏`async()` و `all()` ومهلة للصفحة كلها.
-- [انقل عمل وحدة المعالجة المركزية (CPU) بعيدًا عن الطلب](offload-work.md): مصغّرات الصور على خيوط التفريغ.
-- [تصدير متدفق وتحديثات مباشرة](live-updates.md): ملف CSV بمليون صف، وأحداث Server-Sent Events والمواضيع.
-- [غرفة دردشة بـ WebSockets](chat-room.md): الغرف والبث والحدود.
-- [إشعارات خاصة مع مركز Mercure](mercure-notifications.md): المركز داخل الملف التنفيذي، مع اشتراكات موقّعة.
-- [الأوامر وعمّال الطوابير](workers.md): ‏`cairo php`، وعامل يشغّل أربع مهام في وقت واحد ويتوقف بشكل سليم.
+- [واجهة REST على PostgreSQL](rest-api.md)
+  a 503 instead of a pile-up.
+- [خدمة gRPC وعميلها](grpc-service.md)
+  generated classes, streams, and an HTTP front for it.
+- [استدعاء عدة خدمات معًا](parallel-calls.md)
+  and a deadline for the whole page.
+- [انقل عمل وحدة المعالجة المركزية (CPU) بعيدًا عن الطلب](offload-work.md)
+  offload threads.
+- [تصدير متدفق وتحديثات مباشرة](live-updates.md)
+  million rows, Server-Sent Events and topics.
+- [غرفة دردشة بـ WebSockets](chat-room.md)
+- [إشعارات خاصة مع مركز Mercure](mercure-notifications.md)
+  the hub in the binary, with signed subscriptions.
+- [الأوامر وعمّال الطوابير](workers.md)
+  runs four jobs at once and stops cleanly.
+- [Go and PHP in one app](go-and-php.md): an uptime monitor on
+  PostgreSQL, where Go checks the sites on its own schedule and PHP keeps
+  the data; PHP calls Go and Go calls PHP.
+- [Rust and PHP in one app](rust-and-php.md): the same uptime monitor with
+  its checks written in Rust; PHP calls Rust and Rust calls PHP.
 
 ## شغّل إطارك
 

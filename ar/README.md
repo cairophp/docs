@@ -9,6 +9,8 @@
 ## البداية
 
 - [التثبيت والمنصات المدعومة والقيود المعروفة](install.md)
+- [The cairo CLI: set an app up, run it, upgrade it and build its image](cairo-cli.md)
+- [cairo.yml: an app's settings in one file](configuration.md)
 - [Docker: الصورة الرسمية](docker.md)
 - [إضافة امتدادات PHP: الصورة الأصلية والبناءات الثابتة](extensions.md)
 - [كيف يعمل](how-it-works.md)
@@ -45,6 +47,7 @@
 - [خطافات التشغيل (Runtime hooks)](runtime-hooks.md)
 - [الامتدادات والانتظارات الأخرى التي لا تملك خطافًا](nonblocking.md)
 - [المستوى الذي يمكن لكل امتداد أن يبلغه](extension-levels.md)
+- [Time slices](time-slices.md)
 - [البحث عن الشيفرة الحاجبة](blocking.md)
 - [سجل الطلبات البطيئة](slow-requests.md)
 - [المسارات الثقيلة](heavy-routes.md)
@@ -56,6 +59,13 @@
 - [مجمّعات الاتصالات](pools.md)
 - [Cairo\Net](net.md)
 
+## الشيفرة الأصلية
+
+- [Native functions: Go code that PHP calls, and PHP code that Go calls](native-functions.md) (0.14, as PHP functions from 0.15)
+- [Native functions in Rust](native-functions-rust.md) (0.15)
+- [Native routes: HTTP routes that Go or Rust answers](native-routes.md)
+- [The wire format between Go and PHP](wire-format.md)
+
 ## تشغيل التطبيقات
 
 - [سطر أوامر PHP: artisan و bin/console و Composer على ملف Cairo التنفيذي](cli.md)
@@ -64,8 +74,11 @@
 - [الأطر: PSR-15 و Symfony و Laravel](frameworks.md)
 - [التوافق: التطبيقات والأطر المختبرة على Cairo](compatibility.md)
 - [إعادة تحميل الشيفرة: ‏`--watch` وإشارة إعادة التحميل](reload.md)
+- [The admin API: status, reload, drain, stop and logs of a running server](admin-api.md)
 - [الإشراف على الخيوط](supervision.md)
+- [Overload: more requests than the server can run](overload.md)
 - [المقاييس وفحوص الصحة والتتبع](observability.md)
+- [Datadog and other tracing extensions](datadog.md)
 
 ## الأدوات
 
