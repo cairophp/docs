@@ -1,7 +1,14 @@
 # Command line
 
-Everything the `cairo` binary takes, in one place. `cairo` with no
+Everything the Cairo runtime takes, in one place. `cairo` with no
 arguments prints the same summary.
+
+From 0.18 the command you type in an app is usually the
+[cairo CLI](cairo-cli.md), which installs the runtime that the app pins as
+`cairo-runtime` and hands `serve`, `php` and `funcs` to it with the app's
+[cairo.yml](configuration.md): their flags are the ones below. The runtime
+installed on its own (`install.sh` of cairophp/cairo, the image) still
+answers to `cairo`.
 
 ## `cairo serve`
 
@@ -9,6 +16,7 @@ arguments prints the same summary.
 cairo serve server.php [options]     # a declaration: the servers server.php returns
 cairo serve public/                  # a folder of scripts, served as PHP-FPM serves it
 cairo serve public/index.php         # one front controller, or Symfony's (with cairophp/symfony-runtime)
+cairo serve                          # cairo.yml's app.entry, or else server.php
 ```
 
 What `cairo serve` does with its argument:
@@ -21,15 +29,19 @@ What `cairo serve` does with its argument:
 
 | Option | Default | What it does |
 |---|---|---|
-| `--threads N` | one per CPU core | PHP request threads. Overrides `$app->threads()` |
-| `--offload-threads N` | one per CPU core | PHP threads for `Cairo\offload()` jobs. Overrides `$app->offloadThreads()` |
-| `--php-ini FILE` | `$CAIRO_PHP_INI`, then `$PHPRC`, then PHP's own search | A `php.ini` file, or a directory that holds one. Never the current directory |
-| `--grace 30s` | 30 s | How long a stop waits for the requests in flight ([Thread supervision](supervision.md)) |
-| `--drain 5s` | 0 | After a stop signal, how long to keep serving while `/readyz` answers 503 ([Health probes](observability.md#health-and-readiness-probes)) |
+| `--threads N` | one per CPU the process may use: the machine's, or [a container's CPU limit](docker.md) | PHP request threads. Overrides `$app->threads()` |
+| `--offload-threads N` | as `--threads` | PHP threads for `Cairo\offload()` jobs. Overrides `$app->offloadThreads()`. With a number they load the app as the server starts; by default each loads it at its first job |
+| `--config FILE` | `$CAIRO_CONFIG`, then `cairo.yml` in the current directory | New in 0.18. The [cairo.yml](configuration.md) to go by. The runtime looks no further up; the CLI finds the app's file and names it |
+| `--php-ini FILE` | `$CAIRO_PHP_INI`; with a cairo.yml, its `php_ini` or none; else `$PHPRC`, then PHP's own search | A `php.ini` file, or a directory that holds one. Never the current directory ([php.ini](configuration.md#phpini)) |
+| `--grace 30s` | cairo.yml's `limits.grace`, else 30 s | How long a stop waits for the requests in flight ([Thread supervision](supervision.md)) |
+| `--drain 5s` | cairo.yml's `limits.drain`, else 0 | After a stop signal, how long to keep serving while `/readyz` answers 503 ([Health probes](observability.md#health-and-readiness-probes)) |
+| `--admin-socket auto` | cairo.yml's `admin.socket`, `auto`; `off` without a cairo.yml | New in 0.18. Where the [admin API](admin-api.md) listens: `auto` (a place known from the app's directory), a path, or `off` |
 | `--watch` | off | Reload the code when a file changes: new threads, no dropped request ([Reloading the code](reload.md)) |
 | `--watch-path PATH` | the server file's directory | What `--watch` looks at instead; repeatable, and implies `--watch` |
-| `--listen :8080` | `:8080` | The address, for a folder or a plain script. A declaration names its own addresses |
+| `--listen :8080` | `:8080` | The address, for a folder or a plain script, or for the first HTTP server of cairo.yml. A declaration names its own addresses |
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
+| `--time-slice 5ms` | 5 ms | For how long a request computes before the thread's other requests get their turn; `0` for until it waits ([Time slices](time-slices.md)). Overrides `$app->timeSlice()` |
+| `--huge-pages=false` | on | Do not ask the kernel for [huge pages](docker.md#huge-pages) for opcache's memory |
 | `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
 
 Signals:
@@ -40,6 +52,9 @@ Signals:
 | `SIGUSR1` | Reload the code: each thread is replaced by one that ran `server.php` anew, a quarter of them at a time. Code that fails to load replaces nothing. A changed declaration (new routes, servers or addresses) is refused: restart for it |
 
 Logs go to stderr, one structured line each (`time=... level=INFO msg=...`).
+
+A flag comes before cairo.yml, which comes before server.php
+([cairo.yml](configuration.md)).
 
 ## `cairo php`
 
@@ -76,19 +91,92 @@ client for each, from `.proto` files ([gRPC](grpc.md)).
 | `--out DIR` | `gen` | Where the files go; an `autoload.php` there loads them |
 | `-I DIR` | none | More directories to look for the files a `.proto` imports, after its own directory; repeatable |
 
+The [cairo CLI](cairo-cli.md) has the same command, which needs no runtime.
+
+## `cairo funcs`
+
+New in 0.14. Lists the
+[native functions](native-functions.md) compiled into the binary,
+one a line: the name, `quick` (it runs on the calling PHP thread) or `waits`
+(it runs in Go while the fiber is suspended), the Go types of its
+argument and result and, from 0.15, the PHP function it is.
+
+```
+$ cairo funcs
+geo.distance  quick  geo.Points -> float64  Native\Geo\distance($from, $to)
+geo.geocode   waits  geo.Query -> geo.Place  Native\Geo\geocode($q)
+```
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--stubs DIR` | none | New in 0.15. Writes the PHP functions as stubs for editors and static analysis instead of listing them: a file for each namespace (`DIR/Native/Geo/functions.php`), and prints the files it wrote ([Editors and static analysis](native-functions.md#editors-and-static-analysis)) |
+
+## `cairo skills publish`
+
+New in 0.15.2. Writes skills for coding agents
+(Claude Code, Codex, Copilot, Cursor, Gemini CLI and others) into the app in
+the working directory, so an agent that works on the app knows how to build
+on Cairo: the modes, HTTP and gRPC, the concurrency API, non-blocking
+extensions, native functions, deployment and the usual pitfalls, with the
+best practice for each. The skills are in the binary and name its version,
+so they describe the release that serves the app.
+
+```
+$ cairo skills publish --laravel
+.agents/skills/cairo
+.agents/skills/cairo-laravel
+.claude/skills/cairo
+.claude/skills/cairo-laravel
+```
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--laravel` | off | Adds `cairo-laravel`: the runtime ([cairophp/laravel](https://github.com/cairophp/laravel)) and the Octane driver |
+| `--symfony` | off | Adds `cairo-symfony`: the Symfony runtime ([cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime)) |
+| `--dir DIR` | `.agents/skills` and `.claude/skills` | Writes into this directory instead; repeat it for several |
+
+Each skill is a folder with a `SKILL.md`. The files of a skill are replaced
+each time, and any other file is left alone. Commit them with the app, and
+publish again after the app moves to another Cairo release. The
+[cairo CLI](cairo-cli.md#skills-for-coding-agents) has the same command,
+which writes the skills of the app's release and publishes them again on
+`cairo upgrade`.
+
+## `cairo admin`
+
+New in 0.18. Asks the server of the app in the current directory, through
+its [admin API](admin-api.md):
+
+```sh
+cairo admin info | stats | config    # what it runs, its threads, its settings (JSON)
+cairo admin reload | drain | stop
+cairo admin logs [-f]
+```
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--socket PATH` | the socket of the cairo.yml in the current directory | The admin socket of another server |
+| `-f` | off | With `logs`: go on with the new lines |
+
 ## `cairo version`
 
-Prints the version: `cairo v0.13.3`.
+Prints the version: `cairo v0.18.0`. From 0.14, a binary that the
+[builder](native-functions.md#building-a-binary-with-your-functions) made
+also lists the Go modules that were added to it, each with its version and
+checksum.
 
 ## Environment variables
 
 | Variable | Read by | What it does |
 |---|---|---|
+| `CAIRO_CONFIG` | `serve`, `php`, `admin` | The cairo.yml, as `--config` ([cairo.yml](configuration.md)) |
 | `CAIRO_PHP_INI` | `serve`, `php` | The `php.ini` file or directory, as `--php-ini` |
-| `PHPRC` | `serve`, `php` | PHP's own: where to look for `php.ini` when neither of the above is set |
+| `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false` |
+| `CAIRO_TIME_SLICE` | `serve` | As `--time-slice`: `10ms`, or `0` for none |
+| `PHPRC` | `serve`, `php` | PHP's own: where to look for `php.ini` when neither of the above is set and there is no cairo.yml |
 | `CAIRO_SCHEDULER=off` | `php` | Run the script with no fiber scheduler, for a program with an event loop of its own ([PHP command line](cli.md#programs-with-their-own-event-loop)) |
 | `CAIRO_PHP_CLI` | `php` | Hand every `cairo php` command to another PHP binary ([PHP command line](cli.md)) |
-| `GOMAXPROCS` | `serve` | Unset, Cairo gives Go one processor per CPU core plus one per PHP thread, so a PHP thread never waits for Go. Set, it is used as it is |
+| `GOMAXPROCS` | `serve` | Unset, Cairo gives Go one processor per CPU the process may use (a container's CPU limit counts) plus one per PHP thread, so a PHP thread never waits for Go. Set, it is used as it is, and the default number of PHP threads is one per CPU of the machine |
 | `GOGC` | `serve` | Unset, Cairo sets Go's collector to 400: Go's heap is small, since request data lives in PHP. Set, it is used as it is |
 | `OTEL_*` | `serve` | The OpenTelemetry settings of `$app->tracing()` ([Tracing](observability.md#tracing)) |
 

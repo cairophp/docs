@@ -30,7 +30,8 @@ request meanwhile. This is why one PHP thread can hold thousands of
 requests that wait on databases and APIs. Code must keep its request state
 on the `Request`, in [Context values](context-values.md) or in
 [request-local statics](request-local.md), because other requests run on
-the same thread.
+the same thread. A request that computes instead of waiting gives way to
+them every 5 ms ([time slices](time-slices.md)).
 
 What PHP keeps once for a thread follows from that:
 
@@ -55,7 +56,8 @@ What PHP keeps once for a thread follows from that:
 ## Isolated mode
 
 A thread runs one request at a time, and the requests that find every
-thread busy wait in Go, in one first-in, first-out queue. The superglobals
+thread busy wait in Go, in one queue ([overload](overload.md) says in which
+order). The superglobals
 are filled, `echo` and `header()` are the answer, and after each request
 Cairo clears them and runs your resets. Inside a request, `async()` tasks
 still run in fibers of that request, so their waits overlap. See

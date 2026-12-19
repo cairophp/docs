@@ -14,7 +14,13 @@ any method. PSR-15 handlers get a PSR-7 request built with nyholm/psr7 or
 guzzlehttp/psr7, whichever is installed. It carries headers, query, cookies,
 the parsed form, uploaded files, and route parameters as attributes. Symfony
 and Laravel kernels get an HttpFoundation request, and `terminate()` runs
-after the response is sent and may use the database as a handler does.
+after the response is sent and may use the database as a handler does. That
+request is made as a front controller under PHP-FPM makes it
+(`Request::createFromGlobals()`): from what `$_GET`, `$_POST`, `$_COOKIE`,
+`$_FILES` and `$_SERVER` would hold, by the request class's constructor, or
+by the factory the app gave Symfony (`Request::setFactory()`). So it has the
+headers its client sent and no others, and `getRequestUri()` is the client's
+own text.
 Streamed responses (`StreamedResponse`, Laravel's `response()->stream()`
 and `eventStream()`) are sent while their callback writes them, and file
 responses are sent in pieces, or by Go once the app trusts `X-Sendfile`:
@@ -22,6 +28,21 @@ see [Streamed answers](streaming.md). The request's
 `Cairo\Context` is the `cairo.context` attribute. `Cairo\Http\Adapter` does the
 conversions by hand: `psr15()`, `symfony()`, `toPsr7()`, `fromPsr7()`,
 `toSymfony()` and `fromSymfony()`.
+
+A Laravel or Symfony app that has a [cairo.yml](configuration.md) is served
+on the file's HTTP server, and what the file sets wins over the package's
+own options ([Frameworks](configuration.md#frameworks)). `cairo init
+--laravel` or `--symfony` of the [cairo CLI](cairo-cli.md#cairo-init) sets
+such an app up.
+
+The Laravel package ([cairophp/laravel](https://github.com/cairophp/laravel))
+takes database connections and Redis clients from pools of the thread. What
+a request leaves on such a connection (session variables, the time zone, the
+transaction isolation, temporary tables, locks) reaches the next request that
+has it unless its `pool` entry says `'reset' => true`: on PostgreSQL the
+session is made as new (`DISCARD ALL`), on SQLite a changed connection is
+closed, and on MySQL and MariaDB the connection is not pooled. The
+package's README has the table for each driver.
 
 Most framework apps keep request state in services and globals, so run them
 with `->concurrency('isolated')` until they are known to be fiber-safe. See
@@ -113,7 +134,11 @@ Flex, add it to `config/bundles.php`), gives a fiber-mode app sessions that
 are their requests' own: Symfony's session service on a storage that does
 not go through PHP's session module, with the cookie, lifetime and save
 handler of `framework.session` (the files of the save path, or the app's
-handler service). An id that the store does not know is never taken over;
+handler service). With the files, a session's file is a regular file of
+the server's user, made 0600, never a link (as PHP's own handler has it);
+with no save path, they are in a directory of their own in the system's
+temporary directory, 0700, which is refused when anyone else may use it.
+An id that the store does not know is never taken over;
 with the files a session is locked while a request has it open, so two
 requests of one visitor take turns; and the data is stored with
 `serialize()`, not in PHP's session format, so a session written under

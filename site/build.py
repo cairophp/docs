@@ -8,6 +8,7 @@ Reads the Markdown pages of cairophp/docs and src/, and writes two copies:
   out/artifact/  the same, with index.html as a body fragment for a claude.ai Artifact
   out/pages/ar/  the Arabic site, when there is an ar/ folder of pages (see README.md)
   how-cairo-works.html (src/how-cairo-works.html, copied as it is) is in both
+  llms.txt, llms-full.txt and md/: the pages as Markdown for coding agents (agents.py)
 The logo is src/logos/cairo.svg, and the favicon src/logos/favicon.svg.
 Needs mistune 3 and Pygments.
 """
@@ -24,6 +25,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name, PhpLexer
 from pygments.util import ClassNotFound
 
+import agents
 import art
 import ill
 import scenes_blocking
@@ -34,7 +36,7 @@ import scenes_modes
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-RELEASE = "v0.13.3"
+RELEASE = "v0.18.0"
 SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES + scenes_levels.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -238,8 +240,9 @@ def check_parity(groups, english, lang: str) -> None:
         sys.exit(f"build: the {lang} list pages must name the same pages, in the same groups and order, as the English ones")
 
 
-def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> str:
-    """The one-page site in one language. A page with no translation in the language's folder is shown in English."""
+def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> tuple:
+    """The one-page site in one language, and the pages as Markdown for agents.py (English is the one used).
+    A page with no translation in the language's folder is shown in English."""
     ui = UI[lang]
     src = docs if lang == "en" else docs / lang
     guides_home, guide_groups = load_nav(src / "guides" / "README.md")
@@ -258,7 +261,7 @@ def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> str:
             sys.exit(f"build: two pages are named {pid}.md; a page's file name is its address on the site")
         seen.add(pid)
 
-    sections, index = [], []
+    sections, index, markdown = [], [], []
     for i, (pid, title, group, tab, src_name, folder) in enumerate(order):
         fallback = False
         if pid == "guides":
@@ -270,6 +273,7 @@ def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> str:
             text = fix_source(pid, ((docs if fallback else src) / src_name).read_text())
         body = render(text, pid, folder, UI["en"] if fallback else ui)
         tab_name = ui[tab]
+        markdown.append((pid, title, group, tab_name, text, folder))
         index.append({"id": pid, "title": re.sub(r"`", "", title), "tab": tab_name, "text": plain_text(body)})
         body = ill.expand(body, SCENES, pid)
         same = [o for o in order if o[3] == tab]
@@ -307,22 +311,23 @@ def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> str:
     for key, value in ui.items():
         tpl = tpl.replace("{{UI_%s}}" % key.upper(), html.escape(value))
     tpl = (tpl.replace("{{ROOT}}", prefix(lang)).replace("{{LANG_SWITCH}}", lang_switch(lang, list(langs)))
-              .replace("{{LANG_JS}}", lang_js(list(langs))))
-    return (tpl.replace("{{LOGO}}", logo_svg()).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
-               .replace("{{RELEASE}}", RELEASE).replace("{{PAGES}}", "".join(sections))
-               .replace("{{INDEX}}", json.dumps(index, ensure_ascii=False).replace("</", "<\\/")))
+           .replace("{{LANG_JS}}", lang_js(list(langs))))
+    body = (tpl.replace("{{LOGO}}", logo_svg()).replace("{{NAV}}", "".join(nav)).replace("{{TABS}}", tabs)
+            .replace("{{RELEASE}}", RELEASE).replace("{{PAGES}}", "".join(sections))
+            .replace("{{INDEX}}", json.dumps(index, ensure_ascii=False).replace("</", "<\\/")))
+    return body, markdown
 
 
-BENCH = {  # requests/s, 2026-11-21, one machine: fullbench-2026-11-19/rerun-2026-11-21/README.md
+BENCH = {  # requests/s, 2026-12-05, one machine: cairophp/benchmarks README, "Results (2026-12-05, Cairo v0.13.1)"
     "servers": ["Cairo", "Swoole", "ReactPHP", "Amp", "FrankenPHP", "RoadRunner", "nginx + FPM"],
     "rows": {
-        "hello": [49706, 153997, 34916, 13282, 11485, 11470, 10828],
-        "json": [51162, 161837, 34030, 13672, 11353, 11478, 11395],
-        "cpu": [3996, 5151, 4520, 3886, 2973, 3519, 3357],
-        "sleep": [11990, 12129, 12127, 11064, 1968, 1933, 1939],
-        "curl": [11267, 11010, 6381, 2612, 1890, 1857, 1839],
-        "pgsql": [19033, 15058, 9684, 6574, 4944, 6484, 6370],
-        "mysql": [26403, 37091, 8933, 3971, 6895, 9241, 7845],
+        "hello": [47682, 204755, 44852, 19345, 10485, 10557, 15286],
+        "json": [48235, 160044, 40612, 19028, 12523, 12252, 15027],
+        "cpu": [5640, 6729, 6267, 5459, 3836, 4310, 4288],
+        "sleep": [12313, 12247, 12055, 11886, 1970, 1944, 1944],
+        "curl": [11307, 11218, 7785, 3378, 1897, 1851, 1862],
+        "pgsql": [24289, 16290, 11748, 7943, 5244, 6365, 6080],
+        "mysql": [29775, 45227, 13903, 5186, 7954, 7628, 7865],
     },
 }
 
@@ -443,12 +448,46 @@ $http->get('/links/{id}', function (Request $req) use ($db): Response {
 });
 """
 
-INSTALL_BIN = """curl -fsSL https://raw.githubusercontent.com/cairophp/cairo/main/install.sh | bash
+INSTALL_CLI = """curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
+cairo init
+cairo serve --watch
+"""
+
+INSTALL_GO = """go install github.com/cairophp/cli/cmd/cairo@latest
+cairo init
+cairo serve --watch
+"""
+
+INSTALL_RUNTIME = """curl -fsSL https://raw.githubusercontent.com/cairophp/cairo/main/install.sh | bash
+cairo serve server.php
+"""
+
+# What a developer pastes into a coding agent. Plain text: the agent reads
+# it, so it names each command and file in full, and never guesses the
+# framework (the CLI does not either): it asks.
+INSTALL_AGENT = """Set this project up to run on Cairo, the PHP application server (https://github.com/cairophp/cairo), and learn how to build on it.
+
+1. Install the cairo CLI, unless `cairo version` already works:
+- Linux or macOS: curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
+- Windows: go install github.com/cairophp/cli/cmd/cairo@latest, or download cairo-windows-amd64.exe from https://github.com/cairophp/cli/releases, check it against that release's SHA256SUMS and save it as cairo.exe on the PATH.
+On macOS and Windows the Cairo runtime runs in Docker, so Docker must be running.
+
+2. In the project's root, run `cairo init` unless there is a cairo.yml already. Add --laravel for a Laravel app or --symfony for a Symfony app. If you are not sure which framework the app uses, ask me: never guess.
+
+3. Run `cairo skills publish`, with the same --laravel or --symfony flag. It writes the skills of the app's Cairo release into .agents/skills and .claude/skills.
+
+4. Before you write any code for Cairo, read .agents/skills/cairo/SKILL.md, and cairo-laravel/SKILL.md or cairo-symfony/SKILL.md beside it, and follow them for everything you build here. Their references/ and docs/ folders hold the details, and https://cairophp.github.io/docs/llms.txt is the whole documentation.
+
+5. Run `cairo serve --watch`, check that http://127.0.0.1:8000 answers, and tell me what you set up.
 """
 
 
 def panel(src: str, lang: str) -> str:
-    return f'<button type="button" class="copy">Copy</button><pre class="hl"><code>{hl(src, lang)}</code></pre>'
+    return f'<button type="button" class="copy">Copy</button>{block(src, lang)}'
+
+
+def block(src: str, lang: str) -> str:
+    return f'<pre class="hl"><code>{hl(src, lang)}</code></pre>'
 
 
 def build_landing() -> str:
@@ -459,7 +498,9 @@ def build_landing() -> str:
         "LOGO": lg, "CARDS": art.cards_html(), "RELEASE": RELEASE,
         "HERO_BG": " ".join(re.sub(r"<!--.*?-->", "", (SRC / "hero-bg.svg").read_text(), flags=re.S).split()),
         "ICON_GITHUB": art.icon("github"), "ICON_ARROW": art.icon("arrow"), "ICON_THEME": art.icon("theme"),
-        "INSTALL_BIN": panel(INSTALL_BIN, "sh"), "CODE_HERO": panel(CODE_HERO, "php"),
+        "INSTALL_CLI": block(INSTALL_CLI, "sh"), "INSTALL_GO": block(INSTALL_GO, "sh"),
+        "INSTALL_RUNTIME": block(INSTALL_RUNTIME, "sh"), "INSTALL_AGENT": block(INSTALL_AGENT, "text"),
+        "CODE_HERO": panel(CODE_HERO, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),
         "BENCH_HEAD": head, "BENCH_ROWS": rows, "BARS": bars,
@@ -489,7 +530,9 @@ LANDING_JS = """<script>
   document.addEventListener('click', function (e) {
     var b = e.target.closest('.copy');
     if (!b) return;
-    var text = b.parentNode.querySelector('pre').innerText;
+    // The install card has one button, for the tab that is open.
+    var pre = b.dataset.copy ? document.querySelector(b.dataset.copy + ' [role="tabpanel"]:not([hidden]) pre') : b.parentNode.querySelector('pre');
+    var text = pre.innerText;
     try { navigator.clipboard.writeText(text).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }, function () {}); } catch (err) {}
   });
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -533,7 +576,10 @@ def main():
                 css += (SRC / "locales.css").read_text()
             if (SRC / f"{lang}.css").exists():
                 css += (SRC / f"{lang}.css").read_text()
-            body = build_docs(docs, lang, langs) + ill_js
+            page, pages_md = build_docs(docs, lang, langs)
+            if lang == "en":
+                markdown = pages_md  # the agents' copy is the English site
+            body = page + ill_js
             d = out if lang == "en" else out / lang
             d.mkdir(parents=True, exist_ok=True)
             (d / "docs.html").write_text(head(ui["title"], ui["desc"], css, False, lang, prefix(lang), alternates(langs))
@@ -542,6 +588,7 @@ def main():
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
         # The animated explainer is a page of its own, complete as it is.
         (out / "how-cairo-works.html").write_text((SRC / "how-cairo-works.html").read_text())
+        agents.write(out, markdown, SCENES, RELEASE)
     print("built", ROOT / "out")
 
 

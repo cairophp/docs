@@ -90,8 +90,16 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 h1 { font-size: clamp(2.5rem, 5.6vw, 4rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.045em; }
 h1 .accent { color: var(--accent); display: block; }
 .lede { color: var(--muted); font-size: 1.12rem; margin: 1.3rem 0 1.8rem; max-width: 34rem; }
-.install { margin-top: 1.6rem; position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--code-bg); }
-.install pre { margin: 0; padding: 0.75rem 4.5rem 0.75rem 1rem; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; }
+.install { margin-top: 1.6rem; position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--code-bg); min-width: 0; }
+.install-bar { display: flex; align-items: center; gap: 0.5rem; padding-right: 0.5rem; border-bottom: 1px solid var(--line); }
+.install .tabs { flex: 1; min-width: 0; padding-left: 0.4rem; border-bottom: 0; }
+.install .copy { position: static; flex: none; }
+.install .tabs [role="tab"] { font-size: 0.8rem; padding: 0.55rem 0.65rem; }
+.install pre { margin: 0; padding: 0.75rem 1rem; font-size: 0.8rem; line-height: 1.6; overflow-x: auto; }
+.install .agent pre { max-height: 15rem; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.76rem; }
+.install-note { margin: 0; padding: 0 1rem 0.7rem; font-size: 0.8rem; color: var(--muted); }
+.install-note.top { padding: 0.65rem 1rem 0; }
+.install-note code { font-size: 0.75rem; }
 .hero-demo { display: grid; gap: 0.9rem; min-width: 0; }
 .win { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--code-bg); overflow: hidden; min-width: 0; }
 .win-bar { display: flex; align-items: center; gap: 0.4rem; height: 34px; padding: 0 0.9rem; border-bottom: 1px solid var(--line); font: 500 0.75rem var(--mono); color: var(--dim); background: var(--bg); }
@@ -212,7 +220,7 @@ h1 .accent { color: var(--accent); display: block; }
 }
 @media (max-width: 620px) {
   body { font-size: 16px; }
-  .nav-row { gap: 1.1rem; } .nav nav { gap: 1rem; font-size: 0.9rem; } .nav nav a[href="#benchmarks"] { display: none; }
+  .nav-row { gap: 0.8rem; } .nav nav { gap: 0.8rem; font-size: 0.9rem; } .nav nav a[href="#benchmarks"] { display: none; }
   .path-grid, .cards, .steps { grid-template-columns: minmax(0, 1fr); }
   .gh span { display: none; }
   .win pre, .editor pre { font-size: 0.74rem; }

@@ -92,7 +92,7 @@ password_hash($secret, PASSWORD_BCRYPT, ['cost' => 14]);
              lines=["$client->get"], at={"B": ("t1", 0, "block")}, show=("blocks",), held=("t1",)),
         Step("Name the extension once, with `$app->nonBlocking([...])`, and the same wait parks the fiber like a hooked one.",
              lines=["$client->get"], at={"B": ("park", 1)}, show=("listed",)),
-        Step("C does not wait at all: it computes. A fiber that never waits never gives its thread up, and no hook can change that.",
+        Step("C does not wait at all: it computes, inside one call of a C function. A fiber gives way between two lines of PHP, never inside such a call, and no hook can change that.",
              lines=["password_hash"], at={"C": ("t1", 0)}, show=("busy",), held=("t1",)),
         Step("Send such work to `offload()`. It runs on threads of its own, and the request's fiber parks until the result is back.",
              lines=["password_hash"], at={"C": ("park", 2), "J": ("off", 0, "run")}, show=("moved",)),

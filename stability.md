@@ -16,8 +16,8 @@ Versions follow [Semantic Versioning](https://semver.org/):
   under that release, with an "Upgrading" note that says what to use instead.
 - **From 1.0 on**, only a major release may break an API.
 
-So pin the minor version: `ghcr.io/cairophp/cairo:0.13` for the image, `^0.13`
-for the stubs package (Composer treats `^0.13` as "0.13.x only"), and read the
+So pin the minor version: `ghcr.io/cairophp/cairo:0.18` for the image, `^0.18`
+for the stubs package (Composer treats `^0.18` as "0.18.x only"), and read the
 Upgrading note before you move to the next one.
 
 ## What counts as the API
@@ -28,14 +28,26 @@ Covered by the rules above:
   [stubs package](ide.md) declares.
 - The `cairo` command line: its commands, flags and environment variables.
 - What `cairo gen` writes, as far as your code calls it.
+- From 0.14: the Go package at the root of the module,
+  `github.com/cairophp/cairo`, that [native functions](native-functions.md)
+  are written with (`cairo.Func`, `QuickFunc`, `Error`, `Call`, `OnStart`),
+  the kinds of failure that page lists, and the options of the builder
+  image.
+- From 0.15: the PHP function that a native function is (its name in the
+  namespace `Native\` and how its parameters come from the argument's
+  fields), and the Rust crate `cairo` that
+  [native functions in Rust](native-functions-rust.md) are written with
+  (`module!`, `Context`, `Error`, `call`).
 - Documented behaviour of the hooked PHP functions (which calls suspend only
   their fiber).
 
 Not covered, and free to change in any release:
 
 - Anything under `Cairo\Internal\`.
-- The Go packages (all are `internal/`) and the format in which PHP and Go
-  talk to each other.
+- The Go packages under `internal/`.
+- The [format in which PHP and Go talk to each other](wire-format.md). It
+  has a version, though: a change that code outside Cairo would have to
+  follow raises the number.
 - The wording of log lines and error messages, and the fields of the
   diagnostics (slow log, heavy routes, leak and blocking reports).
 - Performance numbers.
