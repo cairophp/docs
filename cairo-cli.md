@@ -317,8 +317,9 @@ stage that the image does not keep. It has no native functions.
 `cairo build` runs in Docker on every system, and needs Docker 23 or newer
 (BuildKit). From then on `cairo serve`, `php` and `funcs` run the app's
 runtime, and refuse to run when `build:`, the pins, the release or the PHP
-changed since it was built: `cairo build` again, also after a change inside
-a folder of `build:`. The builder of Cairo 0.18 and older builds no
+changed since it was built, or a file of a folder that `build:` names (the
+app's own extension, Go module or Rust package; hidden files and cargo's
+`target` do not count): `cairo build` again. The builder of Cairo 0.18 and older builds no
 extension, and the CLI says so: `cairo upgrade` first, or `--debian`.
 
 ## An image for the app
