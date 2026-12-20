@@ -106,17 +106,23 @@ A release's files have GitHub's build provenance: signed through Sigstore,
 it says which workflow built a file, from which commit. The CLI checks it
 for every runtime it installs, the skills archive and itself on
 `cairo upgrade --cli`: the file must be vouched for by the repository's
-`release.yml` for that release (on the tag, or on main for a release run by
-hand). In Docker it checks the lock's image by its digest, built by
+`release.yml` (on the tag, or on main for a release run by hand) at the
+commit that the release's tag names. In Docker it checks the lock's image by its digest, built by
 `image.yml`, and `cairo build` checks the image it starts from. The
 attestation is the release's `attestation.sigstore.json`, or GitHub's
 attestations API.
 
 - A file that an attestation does not vouch for is refused.
-- A release from before attestations (Cairo up to 0.18, the CLI up to 0.1)
-  has none, and a check can fail to be made (GitHub or Sigstore out of
-  reach): the file is installed with a warning that says so.
-- `CAIRO_REQUIRE_ATTESTATION=1` refuses both.
+- A release from before attestations (Cairo up to 0.18.0, the CLI up to
+  0.1.1) has none: its files are installed with a warning that says so,
+  as they are when their check could not be made.
+- Every later release has one. A later release that shows none, or whose
+  check could not be made (GitHub or Sigstore out of reach), is refused: an
+  attestation that is missing was taken away.
+- `CAIRO_REQUIRE_ATTESTATION=0` installs what could not be checked with a
+  warning, for a network that cannot reach Sigstore, and `=1` refuses the
+  older releases too. An attestation that does not vouch is refused
+  whatever the setting.
 
 Sigstore's roots are kept in `$CAIRO_HOME/sigstore`.
 
@@ -360,7 +366,7 @@ on, and `cairo upgrade` publishes them again. Commit them with the app.
 |---|---|
 | `CAIRO_HOME` | Where the runtimes and the skills are kept (`~/.cairo` by default) |
 | `CAIRO_RUNTIME=docker` | Runs the runtime in Docker on Linux too |
-| `CAIRO_REQUIRE_ATTESTATION` | `1`: install nothing whose [attestation](#attestations) was not checked |
+| `CAIRO_REQUIRE_ATTESTATION` | What becomes of a download whose [attestation](#attestations) could not be checked. Unset: refused for a release that has attestations, a warning for an older one. `1`: refused for every release. `0`: a warning for every release |
 | `GITHUB_TOKEN` | Sent to GitHub's API alone, for its rate limit; never with a download |
 | `CAIRO_GITHUB_API`, `CAIRO_GITHUB_URL` | A mirror of GitHub's API and of its downloads |
 | `CAIRO_PACKAGIST_URL`, `CAIRO_PECL_URL` | A mirror of Packagist and of PECL, for `cairo ext` |
