@@ -171,6 +171,40 @@ PHP page the same as before.
   for a Laravel, a Symfony or a plain PHP page. PHP's own switch for them,
   `USE_ZEND_ALLOC_HUGE_PAGES=1` in the server's environment, still works.
 
+`cairo serve` runs its code from huge pages too: Go's, Cairo's and PHP's,
+in the binary or, in the `-trixie` images, in `libphp.so`. The CPU keeps the
+addresses of a few hundred pages of code at hand, and a request runs through
+more code than that on pages of 4 KiB, so as the server starts, before
+anything else runs, it copies its code into memory on huge pages and runs it
+from there.
+Measured with two static binaries side by side: 2.4 to 3.6% less CPU on a
+Laravel and a Symfony page, 1.3 to 2.3% on a plain PHP page.
+
+- The copy is the server's own memory: 28 MiB for the static binary, once
+  more for each server on the machine. A server's RSS grew by 9 to 12 MB,
+  because the pages of the file that it ran its code from were counted in
+  it before. It starts in the same time.
+- It needs transparent huge pages at `madvise` or `always` too, but not
+  Linux 6.1. `--huge-pages=false` or `CAIRO_HUGE_PAGES=off` leaves the code
+  in its files, and `cairo php` always does.
+- A newer kernel can map a file's code on huge pages by itself, where its
+  cache of the file holds pages that large (a file that was just written,
+  on a file system that caches in large folios). Then the server leaves
+  that code there and makes no copy of it.
+- To see it: the code that moved is the mapping named `[anon:cairo code]`
+  in `/proc/$(pidof cairo)/maps` (a kernel without names for memory shows
+  it with none), and its `AnonHugePages` in `smaps` is how much of it is on
+  huge pages.
+- A profiler such as `perf` reads the symbols of code from its file and
+  finds none for code that moved: profile a server started with
+  `--huge-pages=false`.
+- Where the copy cannot be made, the server logs
+  `cairo: the code stays on pages of 4 KiB` and runs as before. A system
+  that allows no new executable memory (systemd's
+  `MemoryDenyWriteExecute=yes`, SELinux's `deny_execmem`) is such a case,
+  and there PHP's JIT must be off too (`opcache.jit=disable`), or the
+  server does not start.
+
 ## Laravel in the image
 
 Laravel runs on Cairo through Octane and the
