@@ -27,6 +27,12 @@ What `cairo serve` does with its argument:
 | A front controller with Symfony's runtime set to `Cairo\Symfony\Runtime` | the Symfony app, in isolated mode unless its options say fibers ([Frameworks](frameworks.md#symfony-through-its-front-controller)) |
 | A folder, or a PHP file that declares no `Cairo\App` | [classic mode](classic.md) with no declaration: each request runs its script, as under PHP-FPM |
 
+The options stand on either side of that argument:
+`cairo serve --threads 4 server.php --listen :8098` reads both. Before 0.19
+the options after the argument were dropped without a word when one stood
+before it. A second argument is an error that names both, and after `--`
+nothing is an option. `cairo admin` reads its options the same way.
+
 | Option | Default | What it does |
 |---|---|---|
 | `--threads N` | one per CPU the process may use: the machine's, or [a container's CPU limit](docker.md) | PHP request threads. Overrides `$app->threads()` |
