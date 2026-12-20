@@ -41,7 +41,7 @@ What `cairo serve` does with its argument:
 | `--listen :8080` | `:8080` | The address, for a folder or a plain script, or for the first HTTP server of cairo.yml. A declaration names its own addresses |
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
 | `--time-slice 5ms` | 5 ms | For how long a request computes before the thread's other requests get their turn; `0` for until it waits ([Time slices](time-slices.md)). Overrides `$app->timeSlice()` |
-| `--huge-pages=false` | on | Do not ask the kernel for [huge pages](docker.md#huge-pages) for opcache's memory |
+| `--huge-pages=false` | on | Run Cairo's code and opcache's memory on pages of 4 KiB, not [huge pages](docker.md#huge-pages) |
 | `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
 
 Signals:
