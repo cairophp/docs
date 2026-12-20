@@ -157,8 +157,9 @@ What the build is safe against:
 - **The build reading the app.** Docker is sent the pins and the folders
   that `build:` names: no `.env`, no `.git`.
 - **Known vulnerabilities.** Packagist's advisories of the pinned PIE
-  packages are printed; `--strict` refuses to build with one. PECL
-  publishes none.
+  packages are printed; `--strict` refuses to build with one, and with
+  one whose affected versions it cannot read, because that one may apply:
+  it is named, for you to check. PECL publishes none.
 
 A library that an extension links needs its static version on Alpine: name
 its packages in `build.apk` of `cairo.yml` (`zstd-dev`, `zstd-static`). An

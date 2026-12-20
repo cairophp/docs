@@ -195,9 +195,14 @@ Laravel and a Symfony page, 1.3 to 2.3% on a plain PHP page.
   in `/proc/$(pidof cairo)/maps` (a kernel without names for memory shows
   it with none), and its `AnonHugePages` in `smaps` is how much of it is on
   huge pages.
-- A profiler such as `perf` reads the symbols of code from its file and
-  finds none for code that moved: profile a server started with
-  `--huge-pages=false`.
+- A tool that finds code by its file finds none for code that moved: a
+  profiler (`perf`, and the eBPF profilers that run for a whole machine,
+  such as Parca and Pyroscope) has no symbols for it, and a probe on a
+  function of the binary (a uprobe, `bpftrace`) is not reached. Profile or
+  trace a server started with `--huge-pages=false`.
+- A security agent that reports executable memory with no file behind it
+  reports this copy. It is the binary's own code, byte for byte; turn the
+  move off where such a report is not wanted.
 - Where the copy cannot be made, the server logs
   `cairo: the code stays on pages of 4 KiB` and runs as before. A system
   that allows no new executable memory (systemd's

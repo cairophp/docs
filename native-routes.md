@@ -132,7 +132,10 @@ $http->get('/api/orders/{id}', new RustRoute('orders.show'));
   within `post_max_size` (413 past it) and within the bodies the server
   holds in memory at a time (`maxBodies()`, 503 past it). It counts there
   twice while the function runs, once for the server's copy and once for
-  the function's own.
+  the function's own, and once while the call waits for a place. So a
+  server with a Rust route needs a `maxBodies()` of twice `post_max_size`
+  at least, and does not start with less: its largest body would be
+  refused whenever it came.
 - **The response**'s status, headers and body are sent as they are. Cairo
   writes the length: a `content-length` header of yours is left out.
 - **It runs as a function that waits does**: on a thread of its own,
