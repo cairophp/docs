@@ -67,7 +67,10 @@ a working app with one.
   link only that you or root made (name another user's with
   `CAIRO_CONFIG`). `cairo admin` takes the socket from the same file under
   the same rule. The PHP that
-  the script starts (`PHP_BINARY`) goes by the same file.
+  the script starts (`PHP_BINARY`) goes by the same file, and reads it
+  under the same rule again: a file that someone else put in its place
+  meanwhile is refused there too. A file that the script names in
+  `CAIRO_CONFIG` for it is read as any named file.
 - The binary run as PHP itself (installed as `php`, as in the images, or
   started with PHP's own arguments) reads only the file that
   `CAIRO_CONFIG` names, never one in the directory it runs in: `php -l`
