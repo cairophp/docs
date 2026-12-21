@@ -64,11 +64,15 @@ work in an app that has no `cairo.yml` yet.
 the app runs on, the php.ini it uses, its PHP threads, its limits and its
 servers. The runtime and the CLI read it with the same code. A command
 finds the app as git finds a repository: the `cairo.yml` in the current
-directory or above it, through directories that you or root own. As git
-refuses a repository of another user's, the CLI stops at a directory of
-another user's and refuses a `cairo.yml` or `cairo.lock` that belongs to
-one: in `/tmp` or a shared folder, another user's file would choose the
-runtime that runs as you.
+directory or above it, through directories that are yours, or root's that
+only root may write. As git refuses a repository of another user's, the
+CLI stops at a directory of another user's, or one that others may write
+and that is not yours (`/tmp`, a shared `/srv`), and refuses a `cairo.yml`
+or `cairo.lock` that belongs to one, or that is a link another user made:
+there, another user's file would choose the runtime that runs as you. It
+goes up the directories as they are, not as links name them, and reads a
+`cairo.yml` or `cairo.lock` only when it is a file (not a FIFO or a
+device).
 
 `cairo.lock`, next to it, is the exact release (`v0.18.1`) and the SHA-256 of
 each file of it that the CLI downloads, so every machine of the app runs the

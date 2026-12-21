@@ -63,7 +63,10 @@ a working app with one.
   [CLI](cairo-cli.md) does, and names the file it found.
 - `cairo php` in that directory starts PHP with the file's php.ini and its
   `ini:` settings, before its own `-d` options, when the file belongs to
-  you or to root (name another user's with `CAIRO_CONFIG`). The PHP that
+  you or to root, and is a file (not a FIFO or a device) reached through a
+  link only that you or root made (name another user's with
+  `CAIRO_CONFIG`). `cairo admin` takes the socket from the same file under
+  the same rule. The PHP that
   the script starts (`PHP_BINARY`) goes by the same file.
 - The binary run as PHP itself (installed as `php`, as in the images, or
   started with PHP's own arguments) reads only the file that
