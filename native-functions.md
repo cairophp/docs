@@ -460,7 +460,11 @@ Run as root, the image's own user, `cairo-build` runs the build as the
 user `builder` (uid 10001): an extension's configure and make and a Rust
 crate's build script never run as root. The folders and files it is given
 must be readable by that user, and only the binary is written where `-o`
-says. A build that needs no network to fetch can also run with
+says. `builder` cannot change root's PHP, its libraries or its tools, but
+it can change the builder's own scripts (`cairo-build`, `build-static.sh`),
+Cairo's Go source in the image and Go's build cache: in a Dockerfile of
+your own, run no step as root after one that builds code you do not
+trust as `builder`. A build that needs no network to fetch can also run with
 `--network none`.
 
 Or as a stage of your app's image:

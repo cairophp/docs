@@ -304,6 +304,9 @@ it refuses a Zend extension (Xdebug: the
 package that is not thread-safe, not for Linux or not for the app's PHP,
 and one that ships only binaries. Each source is unpacked inside its own
 directory and its `config.m4` read: none of its code runs on your machine.
+A PECL archive is checked against its SHA-256 before it is unpacked; a PIE
+package, whose archive GitHub makes anew, by the hash of its files once it
+is unpacked.
 Packagist's security advisories of the pinned packages are printed at each
 pin and each build, and `cairo build --strict` refuses to build with one
 (PECL publishes none).
