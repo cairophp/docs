@@ -72,7 +72,14 @@ or `cairo.lock` that belongs to one, or that is a link another user made:
 there, another user's file would choose the runtime that runs as you. It
 goes up the directories as they are, not as links name them, and reads a
 `cairo.yml` or `cairo.lock` only when it is a file (not a FIFO or a
-device).
+device). Where it stops at a `cairo.yml` in a folder of root's that others
+may write, it says so. `CAIRO_CONFIG=path/cairo.yml` names the file instead,
+as it does for the runtime: the CLI reads that file, under the same checks,
+and the `cairo.lock` beside it, and looks for no other. A command that the
+runtime starts has it set to the app's file already.
+
+On Windows, files have no Unix owner, and the CLI checks none there: only
+that a `cairo.yml` or `cairo.lock` is a file.
 
 `cairo.lock`, next to it, is the exact release (`v0.18.1`) and the SHA-256 of
 each file of it that the CLI downloads, so every machine of the app runs the
@@ -370,6 +377,7 @@ on, and `cairo upgrade` publishes them again. Commit them with the app.
 | Variable | What it does |
 |---|---|
 | `CAIRO_HOME` | Where the runtimes and the skills are kept (`~/.cairo` by default) |
+| `CAIRO_CONFIG` | The app's `cairo.yml`, instead of the one here or above; its `cairo.lock` is the one beside it |
 | `CAIRO_RUNTIME=docker` | Runs the runtime in Docker on Linux too |
 | `CAIRO_REQUIRE_ATTESTATION` | What becomes of a download whose [attestation](#attestations) could not be checked. Unset: refused for a release that has attestations, a warning for an older one. `1`: refused for every release. `0`: a warning for every release |
 | `GITHUB_TOKEN` | Sent to GitHub's API alone, for its rate limit; never with a download |
