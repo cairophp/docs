@@ -9,7 +9,7 @@ ways to give an app the extensions it needs, each with PHP's own tools:
 |---|---|---|---|
 | What it is | Cairo built against the official `php` image's own PHP | The release binary, linked against glibc, which loads extensions | The static binary with more extensions built in |
 | How you add one | `docker-php-ext-install`, `pecl install` or `install-php-extensions` in your Dockerfile, as for any `php` image | `phpize`, `./configure`, `make install` with its kit | `cairo ext add`, then `cairo build`, with the builder image |
-| Runs on | Docker (Debian trixie) | Any Linux with glibc 2.36 or newer | Any Linux, `FROM scratch` too |
+| Runs on | Docker (Debian trixie) | Any Linux with glibc 2.41 or newer | Any Linux, `FROM scratch` too |
 | Extensions | Shared (`.so`), loaded at start like PHP's | Shared (`.so`), loaded at start like PHP's | Linked in |
 
 Pick the native image when the app needs extensions and runs in a
@@ -75,8 +75,10 @@ and architecture: `cairo-php8.5-linux-amd64-gnu` and so on, and
 `cairo-linux-amd64-gnu` with the newest PHP. It has the same PHP and the same
 extensions as the static binary, and it is static too except for glibc, which
 it uses from the system: that is what lets it load an extension. It needs
-glibc 2.36 or newer (Debian 12, Ubuntu 24.04, RHEL 10 and the distributions
-of their time), and runs on any of them.
+glibc 2.41 or newer (Debian 13, Ubuntu 25.04, Fedora 42 and the distributions
+of their time), and runs on any of them. Up to Cairo 0.18 it was built on
+Debian 12 and needed glibc 2.36: on Debian 12, Ubuntu 24.04 or RHEL 10, use
+the static binary or an image.
 
 An extension must be built for exactly that PHP, so the release has a kit
 next to each glibc binary, `cairo-php8.5-linux-amd64-gnu-dev.tar.gz`: that
@@ -198,7 +200,7 @@ an hour on four cores). It is for a binary of your own outside an app:
 ```sh
 git clone https://github.com/cairophp/cairo && cd cairo
 docker build -f Dockerfile.static --output dist \
-  --build-arg PHP_VERSION=8.5.13 \
+  --build-arg PHP_VERSION=8.5.14 \
   --build-arg PECL_EXTENSIONS="apcu-5.1.28=ca9c1820810a168786f8048a4c3f8c9e3fd941407ad1553259fb2e30b5f057bf" \
   --build-arg EXTRA_EXTENSIONS="--enable-apcu --enable-shmop" .
 ./dist/cairo php -m

@@ -353,7 +353,7 @@ COPY --chown=cairo:cairo . /app
 
 There is an image with Rust for each PHP that a release ships, on musl
 (`0.18-php8.6-rust`) and on glibc (`0.18-php8.6-gnu-rust`), for amd64 and
-arm64. It has Rust 1.97.
+arm64. It has Rust 1.100.
 
 - **Commit your `Cargo.lock`.** The builder builds exactly what it says
   (`cargo build --release --locked`) and refuses a package without one.
