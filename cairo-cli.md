@@ -137,7 +137,8 @@ attestations API.
   again at its next use.
 - Every later release has one. A later release that shows none, or whose
   check could not be made (GitHub or Sigstore out of reach), is refused: an
-  attestation that is missing was taken away.
+  attestation that is missing was taken away. So the first use of such a
+  release, or of its image, on a machine needs the network once.
 - `CAIRO_REQUIRE_ATTESTATION=0` installs what could not be checked with a
   warning, for a network that cannot reach Sigstore, and `=1` refuses the
   older releases too. An attestation that does not vouch is refused
