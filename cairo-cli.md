@@ -117,9 +117,9 @@ A release's files have GitHub's build provenance: signed through Sigstore,
 it says which workflow built a file, from which commit. The CLI checks it
 for every runtime it installs, the skills archive and itself on
 `cairo upgrade --cli`: the file must be vouched for by the repository's
-`release.yml` (on the tag, or on main for a release run by hand) at the
+`release.yml`, run by the push of the release's tag, at the
 commit that the release's tag names. In Docker it checks the lock's image by its digest, built by
-`image.yml`, and `cairo build` checks the image it starts from. The
+`image.yml` at the release's tag, and `cairo build` checks the image it starts from. The
 attestation is the release's `attestation.sigstore.json`, or GitHub's
 attestations API.
 
