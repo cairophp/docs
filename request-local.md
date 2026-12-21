@@ -99,6 +99,9 @@ none, and after a wait of any kind (a sleep, a query, an `await()`, a call
 into Go, a [time slice](time-slices.md) that made it give way) it reads what
 its own calls left, whatever the thread's other requests did meanwhile. The
 fibers of one request share it, as the code of one request does under PHP.
+An `offload()` job ([concurrency](concurrency.md)) begins with none either: the offload thread
+runs the jobs of every request, and a job does not read what the job before
+it left.
 
 It needs no registration and costs nothing while the requests that take
 turns on a thread hold no error. Between two requests that each hold one,
