@@ -202,7 +202,11 @@ Laravel and a Symfony page, 1.3 to 2.3% on a plain PHP page.
   trace a server started with `--huge-pages=false`.
 - A security agent that reports executable memory with no file behind it
   reports this copy. It is the binary's own code, byte for byte; turn the
-  move off where such a report is not wanted.
+  move off where such a report is not wanted. So do the tools that measure
+  or check code by its file, such as IMA, which see none for it.
+- A core dump of the server holds the copy: about 28 MiB more for the static
+  binary. Where core dumps are kept, or such tooling runs, start the server
+  with `--huge-pages=false`.
 - Where the copy cannot be made, the server logs
   `cairo: the code stays on pages of 4 KiB` and runs as before. A system
   that allows no new executable memory (systemd's
