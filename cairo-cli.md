@@ -309,7 +309,11 @@ package, whose archive GitHub makes anew, by the hash of its files once it
 is unpacked.
 Packagist's security advisories of the pinned packages are printed at each
 pin and each build, and `cairo build --strict` refuses to build with one
-(PECL publishes none).
+(PECL publishes none). A PIE package is looked up by the tagged versions
+that Packagist has for its pinned commit, not by the version `cairo.lock`
+names: a pin whose version is another commit's tag says so and gets that
+tag's advisories, and a commit that is no tagged version makes every
+advisory of the package one that may apply, which `--strict` refuses too.
 
 `cairo ext list` shows the extensions with their pins, and the runtime's
 own; `cairo ext check` names those that `composer.json` requires
