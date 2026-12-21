@@ -89,6 +89,21 @@ as a request left it, like every other ini setting there. `setlocale()` is
 the C library's and the whole process's, in every mode: do not call it in a
 request.
 
+## The last error of a call
+
+What PHP keeps of the last error of a call is each request's own too, in
+fiber and isolated mode, on a Cairo after 0.18.0: `error_get_last()`,
+`json_last_error()`, `preg_last_error()`, libxml's errors
+(`libxml_get_errors()`) and `openssl_error_string()`. A request starts with
+none, and after a wait of any kind (a sleep, a query, an `await()`, a call
+into Go, a [time slice](time-slices.md) that made it give way) it reads what
+its own calls left, whatever the thread's other requests did meanwhile. The
+fibers of one request share it, as the code of one request does under PHP.
+
+It needs no registration and costs nothing while the requests that take
+turns on a thread hold no error. Between two requests that each hold one,
+it is moved at the switch: about half a microsecond for each wait.
+
 ## Finding statics that hold request state
 
 A package that hides request state in a static you did not register leaks
