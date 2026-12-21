@@ -456,6 +456,13 @@ docker run --rm -v "$PWD:/app" ghcr.io/cairophp/cairo-builder:0.18-php8.6 \
   --with github.com/acme/geo@v1.4.0 --with /app/go/billing -o /app/bin/cairo
 ```
 
+Run as root, the image's own user, `cairo-build` runs the build as the
+user `builder` (uid 10001): an extension's configure and make and a Rust
+crate's build script never run as root. The folders and files it is given
+must be readable by that user, and only the binary is written where `-o`
+says. A build that needs no network to fetch can also run with
+`--network none`.
+
 Or as a stage of your app's image:
 
 ```dockerfile

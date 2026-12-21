@@ -106,7 +106,9 @@ quoted. An error about a value from the environment names its
 
 `--php-ini` or `CAIRO_PHP_INI` still name another file. `ini:` cannot set
 `max_execution_time` or `max_input_time`: a request's deadline is
-`Middleware::timeout()` ([Context and deadlines](context.md)).
+`Middleware::timeout()` ([Context and deadlines](context.md)). Nor can it,
+or a php.ini or `-d`, turn on `opcache.huge_code_pages`: Cairo puts its own
+code on huge pages (`--huge-pages`).
 
 The php.ini that `cairo init` writes is for production: opcache on, with
 `opcache.validate_timestamps = 0` (`--watch` and a [reload](reload.md) still
