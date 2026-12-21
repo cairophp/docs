@@ -69,6 +69,14 @@ the jobs of every request one after the other. A `putenv()` in a job is that
 job's: the next job starts again from the environment `server.php` left on
 that thread.
 
+The same holds for the rest of what a request begins with: a job begins
+with the output buffers, the values of the registered statics and the
+default locale (`Locale::setDefault()`) that the offload thread had once
+`server.php` ran, and with no seed of `mt_srand()`. A buffer that a job left
+open is dropped with what it holds. As on a request thread, an object in a
+registered static is the same object for every job and an array is a copy,
+and the time zone and the statics nobody registered are the thread's.
+
 ## The default locale
 
 In fiber mode PHP's default locale (ext/intl: `Locale::setDefault()`, the
