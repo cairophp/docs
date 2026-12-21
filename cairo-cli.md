@@ -64,11 +64,22 @@ work in an app that has no `cairo.yml` yet.
 the app runs on, the php.ini it uses, its PHP threads, its limits and its
 servers. The runtime and the CLI read it with the same code. A command
 finds the app as git finds a repository: the `cairo.yml` in the current
-directory or above it, through directories that you or root own. As git
-refuses a repository of another user's, the CLI stops at a directory of
-another user's and refuses a `cairo.yml` or `cairo.lock` that belongs to
-one: in `/tmp` or a shared folder, another user's file would choose the
-runtime that runs as you.
+directory or above it, through directories that are yours, or root's that
+only root may write. As git refuses a repository of another user's, the
+CLI stops at a directory of another user's, or one that others may write
+and that is not yours (`/tmp`, a shared `/srv`), and refuses a `cairo.yml`
+or `cairo.lock` that belongs to one, or that is a link another user made:
+there, another user's file would choose the runtime that runs as you. It
+goes up the directories as they are, not as links name them, and reads a
+`cairo.yml` or `cairo.lock` only when it is a file (not a FIFO or a
+device). Where it stops at a `cairo.yml` in a folder of root's that others
+may write, it says so. `CAIRO_CONFIG=path/cairo.yml` names the file instead,
+as it does for the runtime: the CLI reads that file, under the same checks,
+and the `cairo.lock` beside it, and looks for no other. A command that the
+runtime starts has it set to the app's file already.
+
+On Windows, files have no Unix owner, and the CLI checks none there: only
+that a `cairo.yml` or `cairo.lock` is a file.
 
 `cairo.lock`, next to it, is the exact release (`v0.18.1`) and the SHA-256 of
 each file of it that the CLI downloads, so every machine of the app runs the
@@ -88,8 +99,11 @@ same bytes:
 
 The image is locked by its digest too, read from the registry when the
 lock is written, so Docker mode and the Dockerfile that `cairo docker`
-writes run the same image on every machine (where the registry cannot be
-read, by its tag, with a word). A lock is read only as the CLI writes it:
+writes run the same image on every machine. Where the registry cannot be
+read, no lock is written: run the command again where it answers. Cairo
+0.18.0's images are taken by the digests they were published with, which
+the CLI carries, also where a lock names them by their tag alone. The CLI
+runs Cairo 0.18.0 and later: an older release cannot read `cairo.yml`. A lock is read only as the CLI writes it:
 a field that names another file, path or image is refused.
 
 Commit both files. A command writes the lock when it is missing, or when
@@ -106,19 +120,25 @@ A release's files have GitHub's build provenance: signed through Sigstore,
 it says which workflow built a file, from which commit. The CLI checks it
 for every runtime it installs, the skills archive and itself on
 `cairo upgrade --cli`: the file must be vouched for by the repository's
-`release.yml` (on the tag, or on main for a release run by hand) at the
+`release.yml`, run by the push of the release's tag, at the
 commit that the release's tag names. In Docker it checks the lock's image by its digest, built by
-`image.yml`, and `cairo build` checks the image it starts from. The
+`image.yml` at the release's tag, and `cairo build` checks the image it starts from. The
 attestation is the release's `attestation.sigstore.json`, or GitHub's
 attestations API.
 
-- A file that an attestation does not vouch for is refused.
-- A release from before attestations (Cairo up to 0.18.0, the CLI up to
-  0.1.1) has none: its files are installed with a warning that says so,
-  as they are when their check could not be made.
+- A file that an attestation does not vouch for is refused, and so is an
+  attestation that names another file or image.
+- A release from before attestations (Cairo 0.18.0, the CLI 0.1.0 and
+  0.1.1) has none: its files are taken only with the `SHA256SUMS` it was
+  published with, and Cairo 0.18.0's images only by the digests they were
+  published with, whatever the setting below says. The CLI carries both.
+- An image is checked the first time the machine runs it, and remembered
+  once it was vouched for. A file taken without its attestation is checked
+  again at its next use.
 - Every later release has one. A later release that shows none, or whose
   check could not be made (GitHub or Sigstore out of reach), is refused: an
-  attestation that is missing was taken away.
+  attestation that is missing was taken away. So the first use of such a
+  release, or of its image, on a machine needs the network once.
 - `CAIRO_REQUIRE_ATTESTATION=0` installs what could not be checked with a
   warning, for a network that cannot reach Sigstore, and `=1` refuses the
   older releases too. An attestation that does not vouch is refused
@@ -366,8 +386,9 @@ on, and `cairo upgrade` publishes them again. Commit them with the app.
 | Variable | What it does |
 |---|---|
 | `CAIRO_HOME` | Where the runtimes and the skills are kept (`~/.cairo` by default) |
+| `CAIRO_CONFIG` | The app's `cairo.yml`, instead of the one here or above; its `cairo.lock` is the one beside it |
 | `CAIRO_RUNTIME=docker` | Runs the runtime in Docker on Linux too |
-| `CAIRO_REQUIRE_ATTESTATION` | What becomes of a download whose [attestation](#attestations) could not be checked. Unset: refused for a release that has attestations, a warning for an older one. `1`: refused for every release. `0`: a warning for every release |
+| `CAIRO_REQUIRE_ATTESTATION` | What becomes of a download whose [attestation](#attestations) could not be checked. Unset: refused for a release that has attestations; one from before them goes by what it was published with. `1`: refused for every release. `0`: a warning for every release that has attestations |
 | `GITHUB_TOKEN` | Sent to GitHub's API alone, for its rate limit; never with a download |
 | `CAIRO_GITHUB_API`, `CAIRO_GITHUB_URL` | A mirror of GitHub's API and of its downloads |
 | `CAIRO_PACKAGIST_URL`, `CAIRO_PECL_URL` | A mirror of Packagist and of PECL, for `cairo ext` |

@@ -36,7 +36,9 @@ signed in. Where it cannot check that, it says so and installs;
 `CAIRO_REQUIRE_ATTESTATION=1` makes it refuse instead. A release after
 0.18.0 that shows no attestation is refused with or without `gh`, because
 each of them has one (`CAIRO_REQUIRE_ATTESTATION=0` installs it all the
-same). `CAIRO_PHP=8.4` picks
+same). A release up to 0.18.0 has none: the script installs it only with
+the `SHA256SUMS` it was published with, whose SHA-256 it carries, whatever
+`CAIRO_REQUIRE_ATTESTATION` says. `CAIRO_PHP=8.4` picks
 the binary with PHP 8.4, `CAIRO_VERSION=v0.18.0` a release and
 `CAIRO_INSTALL_DIR` another directory:
 
@@ -48,7 +50,9 @@ The binaries are named for their PHP, `cairo-php8.4-linux-amd64`, and the
 newest PHP's is also `cairo-linux-amd64`. Releases up to 0.6.0 have one
 binary, with PHP 8.5, under the plain name only. `CAIRO_LIBC=gnu` installs
 the glibc binary instead, which loads extensions, with the kit to build them
-([the glibc binary](extensions.md#the-glibc-binary)). To do the same by
+([the glibc binary](extensions.md#the-glibc-binary)). The kit is unpacked
+only into `/opt/cairo/phpA.B`, as files and folders of root's that everyone
+reads. To do the same by
 hand, download from the
 [releases page](https://github.com/cairophp/cairo/releases):
 

@@ -43,7 +43,9 @@ directory. Without one, errors are logged and not displayed. PHP's log lines
 (errors, warnings, `error_log()`) go to Cairo's logger with `source=php`,
 unless `error_log` names a file. `max_execution_time` and `max_input_time`
 stay off whatever the ini says, because each PHP thread runs one long request;
-request deadlines come from `Middleware::timeout()` and gRPC deadlines. `dl()`
+request deadlines come from `Middleware::timeout()` and gRPC deadlines. So
+does `opcache.huge_code_pages`, in `cairo serve` and in `cairo php`: Cairo
+puts its own code on huge pages itself (`--huge-pages`). `dl()`
 is not available. A server starts with mysqlnd's statistics off, which a
 php.ini can turn on again:
 [mysqlnd's statistics are off](mysql.md#mysqlnds-statistics-are-off).
