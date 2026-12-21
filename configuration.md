@@ -172,7 +172,7 @@ assertions compiled out.
 | `diagnostics.detect_blocking` | off | [Finding blocking code](blocking.md) (`detectBlocking()`) |
 | `diagnostics.detect_leaks` | off | The leak detector (`detectLeaks()`) |
 | `tracing` | off | `service`, `endpoint`, `sample` ([Tracing](observability.md); `tracing()`) |
-| `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off` and `no` too, after Cairo 0.18.0) |
+| `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off`, `no` and `0` too, in any case, after Cairo 0.18.0) |
 | `build.extensions`, `build.pecl` | none | PHP extensions of the app's own runtime, which the CLI builds ([`cairo ext`](cairo-cli.md#extensions-and-native-functions)): PHP's own by name, PECL packages as `name` or `name-version` |
 | `build.pie` | none | PIE packages: `package` (`vendor/name`), `version` (a Composer constraint) and `options` (of its configure, `--enable-x`, `--with-x=value`) |
 | `build.folders` | none | Extensions in folders of the app: `path` (below the app's folder) and `options` |
