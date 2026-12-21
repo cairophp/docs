@@ -27,6 +27,31 @@ Before 1.0 a minor version may change the PHP API ([Stability](stability.md)),
 so build on `0.18`, not on `latest`. The plain tags move to a new PHP when
 Cairo adds one: to keep your PHP too, build on `0.18-php8.6`.
 
+## Checking an image
+
+A tag such as `latest`, `0.18` or `php8.4` moves to each new release, and
+even `0.18.0` names whatever was pushed under it last. The digest is the
+image's fixed name: `docker buildx imagetools inspect
+ghcr.io/cairophp/cairo:0.18.0-php8.4` shows it, and
+`FROM ghcr.io/cairophp/cairo:0.18.0-php8.4@sha256:…` builds on that image
+and no other. A lock of the [cairo CLI](cairo-cli.md) names the images by
+their digests.
+
+From the release after 0.18.0 on, each image has GitHub's build provenance
+beside it in the registry: the image workflow made it at the commit of the
+release's tag. Check it with GitHub's CLI, `gh`, as the cairo CLI does:
+
+```sh
+gh attestation verify oci://ghcr.io/cairophp/cairo:0.19.0-php8.4 --repo cairophp/cairo \
+    --signer-workflow cairophp/cairo/.github/workflows/image.yml \
+    --source-ref refs/tags/v0.19.0
+```
+
+The images of 0.18.0 and before have no attestation (the command answers
+that none was found). The cairo CLI takes the images of 0.18.0 by the
+digests they were published with, which it carries, and refuses another
+image under their tags.
+
 With PHP 8.3 the server [cannot see opcache's restart
 coming](supervision.md#when-opcache-has-to-restart) and the threads of a
 [reload](reload.md) do not use opcache: prefer 8.4 or newer.

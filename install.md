@@ -73,12 +73,16 @@ image has its own beside it in the registry:
 gh attestation verify cairo-linux-amd64 --repo cairophp/cairo \
     --signer-workflow cairophp/cairo/.github/workflows/release.yml \
     --source-digest "$(gh api repos/cairophp/cairo/commits/tags/v0.19.0 --jq .sha)"
-gh attestation verify oci://ghcr.io/cairophp/cairo:0.19-php8.4 --repo cairophp/cairo
 ```
 
 The workflow vouches for every release it makes, so `--source-digest`, the
 commit of the release's tag, is what says that the file is this release's
-and not an older one's. `install.sh` and the cairo CLI check it.
+and not an older one's. `install.sh` and the cairo CLI check it. The images
+are checked the same way: [Checking an image](docker.md#checking-an-image).
+
+A release's files and its tag cannot change once it is published, from the
+releases published after 21 December 2026 on: what is wrong in a release is
+fixed in a new version.
 
 In a container, use the official image ([Docker](docker.md)):
 
