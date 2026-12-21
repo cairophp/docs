@@ -94,7 +94,11 @@ request.
 What PHP keeps of the last error of a call is each request's own too, in
 fiber and isolated mode, on a Cairo after 0.18.0: `error_get_last()`,
 `json_last_error()`, `preg_last_error()`, libxml's errors
-(`libxml_get_errors()`) and `openssl_error_string()`. A request starts with
+(`libxml_get_errors()`, and `libxml_get_last_error()` also where it reads
+libxml2's own), `openssl_error_string()`, `intl_get_error_code()` and
+`intl_get_error_message()`, `mysqli_connect_errno()` and
+`mysqli_connect_error()`, `socket_last_error()` with no socket and
+`posix_get_last_error()`. A request starts with
 none, and after a wait of any kind (a sleep, a query, an `await()`, a call
 into Go, a [time slice](time-slices.md) that made it give way) it reads what
 its own calls left, whatever the thread's other requests did meanwhile. The
