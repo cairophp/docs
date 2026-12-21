@@ -99,8 +99,11 @@ same bytes:
 
 The image is locked by its digest too, read from the registry when the
 lock is written, so Docker mode and the Dockerfile that `cairo docker`
-writes run the same image on every machine (where the registry cannot be
-read, by its tag, with a word). A lock is read only as the CLI writes it:
+writes run the same image on every machine. Where the registry cannot be
+read, no lock is written: run the command again where it answers. Cairo
+0.18.0's images are taken by the digests they were published with, which
+the CLI carries, also where a lock names them by their tag alone. The CLI
+runs Cairo 0.18.0 and later: an older release cannot read `cairo.yml`. A lock is read only as the CLI writes it:
 a field that names another file, path or image is refused.
 
 Commit both files. A command writes the lock when it is missing, or when
@@ -123,10 +126,15 @@ commit that the release's tag names. In Docker it checks the lock's image by its
 attestation is the release's `attestation.sigstore.json`, or GitHub's
 attestations API.
 
-- A file that an attestation does not vouch for is refused.
-- A release from before attestations (Cairo up to 0.18.0, the CLI up to
-  0.1.1) has none: its files are installed with a warning that says so,
-  as they are when their check could not be made.
+- A file that an attestation does not vouch for is refused, and so is an
+  attestation that names another file or image.
+- A release from before attestations (Cairo 0.18.0, the CLI 0.1.0 and
+  0.1.1) has none: its files are taken only with the `SHA256SUMS` it was
+  published with, and Cairo 0.18.0's images only by the digests they were
+  published with, whatever the setting below says. The CLI carries both.
+- An image is checked the first time the machine runs it, and remembered
+  once it was vouched for. A file taken without its attestation is checked
+  again at its next use.
 - Every later release has one. A later release that shows none, or whose
   check could not be made (GitHub or Sigstore out of reach), is refused: an
   attestation that is missing was taken away.
@@ -379,7 +387,7 @@ on, and `cairo upgrade` publishes them again. Commit them with the app.
 | `CAIRO_HOME` | Where the runtimes and the skills are kept (`~/.cairo` by default) |
 | `CAIRO_CONFIG` | The app's `cairo.yml`, instead of the one here or above; its `cairo.lock` is the one beside it |
 | `CAIRO_RUNTIME=docker` | Runs the runtime in Docker on Linux too |
-| `CAIRO_REQUIRE_ATTESTATION` | What becomes of a download whose [attestation](#attestations) could not be checked. Unset: refused for a release that has attestations, a warning for an older one. `1`: refused for every release. `0`: a warning for every release |
+| `CAIRO_REQUIRE_ATTESTATION` | What becomes of a download whose [attestation](#attestations) could not be checked. Unset: refused for a release that has attestations; one from before them goes by what it was published with. `1`: refused for every release. `0`: a warning for every release that has attestations |
 | `GITHUB_TOKEN` | Sent to GitHub's API alone, for its rate limit; never with a download |
 | `CAIRO_GITHUB_API`, `CAIRO_GITHUB_URL` | A mirror of GitHub's API and of its downloads |
 | `CAIRO_PACKAGIST_URL`, `CAIRO_PECL_URL` | A mirror of Packagist and of PECL, for `cairo ext` |
