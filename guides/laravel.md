@@ -171,6 +171,10 @@ Octane's events (Laravel Telescope, for one) keep working: the runtime fires
 them. Its [README](https://github.com/cairophp/laravel) has the settings,
 the connection pools and what stays shared between requests.
 
+On MySQL or MariaDB, two lines in `config/database.php` halve the round trips
+of every query, in each of the ways above:
+[One round trip a statement in Laravel](../mysql.md#one-round-trip-a-statement-in-laravel).
+
 ## 6. Reload, queues and the scheduler
 
 ```sh
