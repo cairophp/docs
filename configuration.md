@@ -8,7 +8,7 @@ the middleware and the handlers. A file is optional: an app without one is
 configured in `server.php` and with flags, as before.
 
 ```yaml
-cairo: "0.18"
+cairo: "0.19"
 php: "8.4"
 
 app:
@@ -138,7 +138,7 @@ assertions compiled out.
 
 | Key | Default | What it sets (and its `server.php` setter) |
 |---|---|---|
-| `cairo` | none | The Cairo the app runs on: `"0.18"` (the newest 0.18.x) or `"0.18.1"`. The CLI installs it; a runtime of another version warns |
+| `cairo` | none | The Cairo the app runs on: `"0.19"` (the newest 0.19.x) or `"0.19.1"`. The CLI installs it; a runtime of another version warns |
 | `php` | none | The PHP version, `"8.4"`. The CLI installs the runtime with it |
 | `app.entry` | none | The file `cairo serve` serves with no argument: `server.php`, `public/index.php` |
 | `app.framework` | `none` | `none`, `laravel` or `symfony`: what the CLI sets up and writes into the app's Dockerfile |
@@ -172,7 +172,7 @@ assertions compiled out.
 | `diagnostics.detect_blocking` | off | [Finding blocking code](blocking.md) (`detectBlocking()`) |
 | `diagnostics.detect_leaks` | off | The leak detector (`detectLeaks()`) |
 | `tracing` | off | `service`, `endpoint`, `sample` ([Tracing](observability.md); `tracing()`) |
-| `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off`, `no` and `0` too, in any case, after Cairo 0.18.0) |
+| `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off`, `no` and `0` too, in any case, from Cairo 0.19) |
 | `build.extensions`, `build.pecl` | none | PHP extensions of the app's own runtime, which the CLI builds ([`cairo ext`](cairo-cli.md#extensions-and-native-functions)): PHP's own by name, PECL packages as `name` or `name-version` |
 | `build.pie` | none | PIE packages: `package` (`vendor/name`), `version` (a Composer constraint) and `options` (of its configure, `--enable-x`, `--with-x=value`) |
 | `build.folders` | none | Extensions in folders of the app: `path` (below the app's folder) and `options` |

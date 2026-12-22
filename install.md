@@ -39,7 +39,7 @@ each of them has one (`CAIRO_REQUIRE_ATTESTATION=0` installs it all the
 same). A release up to 0.18.0 has none: the script installs it only with
 the `SHA256SUMS` it was published with, whose SHA-256 it carries, whatever
 `CAIRO_REQUIRE_ATTESTATION` says. `CAIRO_PHP=8.4` picks
-the binary with PHP 8.4, `CAIRO_VERSION=v0.18.0` a release and
+the binary with PHP 8.4, `CAIRO_VERSION=v0.19.0` a release and
 `CAIRO_INSTALL_DIR` another directory:
 
 ```sh
@@ -57,13 +57,13 @@ hand, download from the
 [releases page](https://github.com/cairophp/cairo/releases):
 
 ```sh
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.18.0/cairo-linux-amd64
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.18.0/SHA256SUMS
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.19.0/cairo-linux-amd64
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.19.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 cairo-linux-amd64 /usr/local/bin/cairo
 ```
 
-From the release after 0.18, each file of a release has GitHub's build
+From 0.19, each file of a release has GitHub's build
 provenance: which workflow run and commit built it, signed by GitHub
 through Sigstore, so a file and `SHA256SUMS` that were swapped together do
 not pass. The release carries it as `attestation.sigstore.json`, and each
@@ -87,7 +87,7 @@ fixed in a new version.
 In a container, use the official image ([Docker](docker.md)):
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.18
+FROM ghcr.io/cairophp/cairo:0.19
 COPY --chown=cairo:cairo . /app
 ```
 

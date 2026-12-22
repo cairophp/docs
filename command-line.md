@@ -166,7 +166,7 @@ cairo admin logs [-f]
 
 ## `cairo version`
 
-Prints the version: `cairo v0.18.0`. From 0.14, a binary that the
+Prints the version: `cairo v0.19.0`. From 0.14, a binary that the
 [builder](native-functions.md#building-a-binary-with-your-functions) made
 also lists the Go modules that were added to it, each with its version and
 checksum.
@@ -177,7 +177,7 @@ checksum.
 |---|---|---|
 | `CAIRO_CONFIG` | `serve`, `php`, `admin` | The cairo.yml, as `--config` ([cairo.yml](configuration.md)) |
 | `CAIRO_PHP_INI` | `serve`, `php` | The `php.ini` file or directory, as `--php-ini` |
-| `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false`; after Cairo 0.18.0, `0`, `false` and `no` as well, in any case |
+| `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false`; from 0.19, `0`, `false` and `no` as well, in any case |
 | `CAIRO_TIME_SLICE` | `serve` | As `--time-slice`: `10ms`, or `0` for none |
 | `PHPRC` | `serve`, `php` | PHP's own: where to look for `php.ini` when neither of the above is set and there is no cairo.yml |
 | `CAIRO_SCHEDULER=off` | `php` | Run the script with no fiber scheduler, for a program with an event loop of its own ([PHP command line](cli.md#programs-with-their-own-event-loop)) |
