@@ -113,7 +113,7 @@ time, and few threads at work, because the others compute. `maxRunning()`
 ```php
 $app->concurrency('isolated')
     ->threads(100)
-    ->maxRunning(4);   // about the number of CPUs
+    ->maxRunning(threads: 4);   // about the number of CPUs
 ```
 
 In `cairo.yml` it is `limits.max_running`. A request begins only while
@@ -126,7 +126,7 @@ not on the [non-blocking list](nonblocking.md)) keeps its place meanwhile.
 
 On 2 CPUs with 100 threads and 200 connections:
 
-| Requests | Without | `maxRunning(2)` |
+| Requests | Without | `maxRunning(threads: 2)` |
 |----------|---------|-----------------|
 | Only compute | 27,400 req/s, p99 74 ms | 36,000 to 39,000 req/s, p99 17 ms |
 | Fast ones beside 50 that sleep | 27,200 req/s, p99 36 ms | 31,400 req/s, p99 10 ms |
