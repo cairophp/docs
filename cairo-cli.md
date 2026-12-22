@@ -81,19 +81,19 @@ runtime starts has it set to the app's file already.
 On Windows, files have no Unix owner, and the CLI checks none there: only
 that a `cairo.yml` or `cairo.lock` is a file.
 
-`cairo.lock`, next to it, is the exact release (`v0.18.1`) and the SHA-256 of
+`cairo.lock`, next to it, is the exact release (`v0.19.1`) and the SHA-256 of
 each file of it that the CLI downloads, so every machine of the app runs the
 same bytes:
 
 ```json
 {
-  "cairo": "v0.18.1",
+  "cairo": "v0.19.1",
   "php": "8.4",
   "assets": {
     "linux-amd64": {"name": "cairo-php8.4-linux-amd64", "sha256": "..."},
     "linux-arm64": {"name": "cairo-php8.4-linux-arm64", "sha256": "..."}
   },
-  "image": "ghcr.io/cairophp/cairo:0.18.1-php8.4@sha256:..."
+  "image": "ghcr.io/cairophp/cairo:0.19.1-php8.4@sha256:..."
 }
 ```
 
@@ -108,11 +108,11 @@ a field that names another file, path or image is refused.
 
 Commit both files. A command writes the lock when it is missing, or when
 `cairo.yml` asks for another release or PHP than the lock has
-(`cairo: "0.19"` with a lock of 0.18.1). Every download is checked against
+(`cairo: "0.20"` with a lock of 0.19.1). Every download is checked against
 the release's `SHA256SUMS` and its [attestation](#attestations), and the
 runtime of the lock against the lock before it runs. The runtimes are kept
 in `$CAIRO_HOME` (`~/.cairo` by default):
-`runtimes/v0.18.1/php8.4/cairo-runtime`.
+`runtimes/v0.19.1/php8.4/cairo-runtime`.
 
 ### Attestations
 
@@ -189,7 +189,7 @@ cairo init                       # asks which framework, on a terminal
 cairo init --laravel             # a Laravel app on the Cairo runtime
 cairo init --laravel --octane    # a Laravel app through Laravel Octane
 cairo init --symfony             # a Symfony app through its front controller
-cairo init --php 8.4 --cairo 0.18
+cairo init --php 8.4 --cairo 0.19
 ```
 
 `init` writes `cairo.yml` and a `php.ini` with production settings, writes
@@ -207,7 +207,7 @@ names a framework the directory does not look like (no `artisan`, no
 | `--octane` | With `--laravel`: also Laravel Octane and its Cairo driver ([cairophp/laravel-octane](https://github.com/cairophp/octane)), served with `cairo php artisan octane:start --server=cairo` |
 | `--symfony` | Requires [cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime) and names it in `composer.json` ([Symfony](frameworks.md#symfony-through-its-front-controller)) |
 | `--php 8.4` | The PHP version; the newest of the release by default |
-| `--cairo 0.18` | The Cairo version, `0.18` or `0.18.1`; the newest by default |
+| `--cairo 0.19` | The Cairo version, `0.19` or `0.19.1`; the newest by default |
 | `--force` | Writes `cairo.yml` and `php.ini` again where they are |
 | `--no-composer` | Prints the Composer commands instead of running them |
 
@@ -225,12 +225,12 @@ runtime, which `cairo build` makes on each machine.
 
 ```sh
 cairo upgrade             # the app, to the newest Cairo
-cairo upgrade 0.19.1      # the app, to that release
+cairo upgrade 0.20.1      # the app, to that release
 cairo upgrade --cli       # the CLI itself, to its newest release
 ```
 
 `cairo upgrade` moves the app to another Cairo: `cairo.yml` (as precise as it
-was: `0.19` or `0.19.1`), `cairo.lock` and the runtime. The PHP version
+was: `0.20` or `0.20.1`), `cairo.lock` and the runtime. The PHP version
 stays: the one `cairo.yml` names, or else the one the app ran on, and the
 release must have it. Then it publishes
 again the skills that the app published (the same folders, with the

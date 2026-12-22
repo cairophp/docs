@@ -100,7 +100,7 @@ request.
 ## The last error of a call
 
 What PHP keeps of the last error of a call is each request's own too, in
-fiber and isolated mode, on a Cairo after 0.18.0: `error_get_last()`,
+fiber and isolated mode, from Cairo 0.19: `error_get_last()`,
 `json_last_error()`, `preg_last_error()`, libxml's errors
 (`libxml_get_errors()`, and `libxml_get_last_error()` also where it reads
 libxml2's own), `openssl_error_string()`, `intl_get_error_code()` and
