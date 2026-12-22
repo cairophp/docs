@@ -166,7 +166,8 @@ It is not switched, and keeps its thread until it is out again:
 PHP keeps the last error of a call for the whole thread: `error_get_last()`,
 `json_last_error()`, `preg_last_error()`, `libxml_get_errors()`,
 `libxml_get_last_error()`, `openssl_error_string()`, `intl_get_error_code()`,
-`mysqli_connect_errno()`, `socket_last_error()` and `posix_get_last_error()`. A fiber that gives way takes its own along, so
+`mysqli_connect_errno()`, `socket_last_error()`, `posix_get_last_error()` and
+`DateTime::getLastErrors()`. A fiber that gives way takes its own along, so
 code that reads it after some work of its own, or after a branch, reads
 what its own call left. Settings stay the thread's, as they are across a
 wait: `libxml_use_internal_errors()`, `bcscale()`,
