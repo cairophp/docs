@@ -248,15 +248,28 @@ def bench_parts():
     return head, "".join(rows), bars
 
 
+# server.php as `cairo init` writes it (its comments and the autoloader's lines left out).
 CODE_HERO = """<?php // server.php
+use Cairo\\App;
+use Cairo\\Context;
+use Cairo\\Http\\{Request, Response};
+
+$app = new App();
+$http = $app->http();            // the HTTP server of cairo.yml
+
+$http->get('/', fn (Request $req, Context $ctx): Response =>
+    Response::text("Hello from Cairo\\n"));
+
+return $app;
+"""
+
+# The file behind the terminal beside it: run as it stands on the release above.
+CODE_WAIT = """<?php // server.php
 use Cairo\\App;
 use Cairo\\Http\\{Request, Response};
 
 $app = (new App())->threads(1);
 $http = $app->http(':8080');
-
-$http->get('/hello/{name}', fn (Request $req): Response =>
-    Response::json(['hello' => $req->param('name')]));
 
 $http->get('/slow', function (): Response {
     sleep(1);            // PHP's own sleep(): only this fiber waits
@@ -348,6 +361,79 @@ $http->get('/links/{id}', function (Request $req) use ($db): Response {
 });
 """
 
+# Cut from guides/workers.md, section 3.
+CODE_WORKER = """// worker.php: one process, four loops. Run it with: cairo php worker.php
+$running = true;
+$loops = [];
+for ($n = 1; $n <= LOOPS; $n++) {
+    $loops[] = async(function () use (&$running, $n): void {
+        $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));   // a connection per loop
+        while ($running) {
+            $job = claim($pdo);
+            if ($job === null) {
+                Cairo\\sleep(1);      // nothing queued: look again in a second
+                continue;
+            }
+            sendEmail($job['payload']);          // half a second of waiting: the other loops run
+            $pdo->prepare("UPDATE jobs SET status = 'done', finished_at = now() WHERE id = ?")
+                ->execute([$job['id']]);
+            echo "loop $n: job {$job['id']} done\\n";
+        }
+    });
+}
+
+$stop->recv();                       // waits here until SIGTERM or Ctrl-C arrives
+$running = false;
+await(all($loops));                  // the loops finish the job in hand
+"""
+
+# Cut from native-functions.md and native-functions-rust.md.
+CODE_GO = """// geo/geo.go
+package geo
+
+import (
+	"context"
+
+	"github.com/cairophp/cairo"
+)
+
+func init() {
+	cairo.QuickFunc("geo.distance", func(in Points) (float64, error) {
+		return haversine(in.From, in.To), nil
+	})
+	cairo.Func("geo.geocode", func(ctx context.Context, in Query) (Place, error) {
+		return askTheGeocoder(ctx, in.Q)
+	})
+}
+"""
+
+CODE_RUST = """// src/lib.rs
+#[derive(Deserialize)]
+pub struct Target {
+    host: String,
+    port: u16,
+    timeout_ms: Option<u64>,
+}
+
+/// Whether something accepts a connection there.
+fn check(ctx: &cairo::Context, target: Target) -> Result<Check, cairo::Error> {
+    connect(&target, ctx.remaining())
+}
+
+cairo::module! {
+    waits "monitor.check" => check,
+}
+"""
+
+CODE_NATIVE_PHP = """use function Native\\Geo\\distance;      // the Go function
+use function Native\\Geo\\geocode;
+use function Native\\Monitor\\check;     // the Rust function
+
+$km = distance(from: $cairo, to: $alexandria);
+$place = geocode(q: 'Cairo');        // waits on the fiber, like a query
+$db = check('10.0.0.5', 5432, timeout_ms: 500);   // ['up' => true, 'ms' => 1.8]
+"""
+
 INSTALL_CLI = """curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
 cairo init
 cairo serve --watch
@@ -365,7 +451,7 @@ cairo serve server.php
 # What a developer pastes into a coding agent. Plain text: the agent reads
 # it, so it names each command and file in full, and never guesses the
 # framework (the CLI does not either): it asks.
-INSTALL_AGENT = """Set this project up to run on Cairo, the PHP application server (https://github.com/cairophp/cairo), and learn how to build on it.
+INSTALL_AGENT = """Set this project up to run on Cairo, the runtime for PHP apps (https://github.com/cairophp/cairo), and learn how to build on it.
 
 1. Install the cairo CLI, unless `cairo version` already works:
 - Linux or macOS: curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
@@ -395,12 +481,14 @@ def build_landing() -> str:
     lg = logo_svg()
     out = (SRC / "landing.html").read_text()
     parts = {
-        "LOGO": lg, "CARDS": art.cards_html(), "RELEASE": RELEASE,
+        "LOGO": lg, "CARDS": art.cards_html(), "INSIDE": art.cards_html(art.INSIDE), "RELEASE": RELEASE,
         "HERO_BG": " ".join(re.sub(r"<!--.*?-->", "", (SRC / "hero-bg.svg").read_text(), flags=re.S).split()),
         "ICON_GITHUB": art.icon("github"), "ICON_ARROW": art.icon("arrow"), "ICON_THEME": art.icon("theme"),
         "INSTALL_CLI": block(INSTALL_CLI, "sh"), "INSTALL_GO": block(INSTALL_GO, "sh"),
         "INSTALL_RUNTIME": block(INSTALL_RUNTIME, "sh"), "INSTALL_AGENT": block(INSTALL_AGENT, "text"),
-        "CODE_HERO": panel(CODE_HERO, "php"),
+        "CODE_HERO": panel(CODE_HERO, "php"), "CODE_WAIT": panel(CODE_WAIT, "php"),
+        "CODE_WORKER": panel(CODE_WORKER, "php"), "CODE_GO": panel(CODE_GO, "go"),
+        "CODE_RUST": panel(CODE_RUST, "rust"), "CODE_NATIVE_PHP": panel(CODE_NATIVE_PHP, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),
         "BENCH_HEAD": head, "BENCH_ROWS": rows, "BARS": bars,
@@ -443,9 +531,21 @@ LANDING_JS = """<script>
 </script>"""
 
 
-def head(title: str, desc: str, css: str, fragment: bool) -> str:
+SITE = "https://cairophp.github.io/docs/"
+
+
+def share_tags(title: str, desc: str) -> str:
+    """What a link to the landing page shows on X, LinkedIn, Slack and the like."""
+    t, d = html.escape(title), html.escape(desc)
+    return (f'<meta property="og:type" content="website">\n<meta property="og:url" content="{SITE}">\n'
+            f'<meta property="og:title" content="{t}">\n<meta property="og:description" content="{d}">\n'
+            f'<meta property="og:image" content="{SITE}og.png">\n<meta property="og:image:width" content="1200">\n'
+            f'<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n')
+
+
+def head(title: str, desc: str, css: str, fragment: bool, share: str = "") -> str:
     meta = (f'<title>{title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
-            f'<meta name="description" content="{html.escape(desc)}">\n'
+            f'<meta name="description" content="{html.escape(desc)}">\n{share}'
             f'<link rel="icon" href="favicon.svg" type="image/svg+xml">\n{FONTS}\n<style>{css}</style>\n')
     if fragment:
         return meta
@@ -463,15 +563,19 @@ def main():
     docs_body += ill_js
     landing_css = (SRC / "landing.css").read_text() + ill_css
     docs_css = (SRC / "docs.css").read_text() + ill_css
-    ldesc = "Cairo is a PHP application server in one Go binary: HTTP and gRPC declared in PHP, every request in its own fiber."
+    ltitle = "Cairo: a modern runtime for PHP apps"
+    ldesc = ("Cairo is a modern runtime for PHP apps: one binary with PHP inside that serves HTTP, gRPC and WebSockets, "
+             "runs commands and workers, and is non-blocking for database queries and API calls.")
+    share = share_tags(ltitle, ldesc)
     end = "</body>\n</html>\n"
     for name, fragment in (("pages", False), ("artifact", True)):
         out = ROOT / "out" / name
         out.mkdir(parents=True, exist_ok=True)
-        (out / "index.html").write_text(head("Cairo", ldesc, landing_css, fragment) + landing + ("" if fragment else end))
+        (out / "index.html").write_text(head(ltitle, ldesc, landing_css, fragment, share) + landing + ("" if fragment else end))
         (out / "docs.html").write_text(head("Cairo Docs", "Documentation for Cairo, the PHP application server in one Go binary.", docs_css, False) + docs_body + end)
         for n in ("cairo", "favicon"):
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
+        (out / "og.png").write_bytes((SRC / "og.png").read_bytes())   # the image a shared link shows
         # The animated explainer is a page of its own, complete as it is.
         (out / "how-cairo-works.html").write_text((SRC / "how-cairo-works.html").read_text())
         agents.write(out, markdown, SCENES, RELEASE)
