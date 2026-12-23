@@ -86,6 +86,11 @@ The binary cannot load extensions at run time, but a build can add more
 `docker build -f Dockerfile.gnu --output dist .` builds the same binary on
 Debian 13 with glibc left shared, which loads extensions, and the kit to
 build them, `dist/cairo-dev.tar.gz` ([the glibc binary](extensions.md#the-glibc-binary)).
+The musl binary's allocator is mimalloc, hardened, in the place of musl's,
+which takes one lock for all threads: an answer of 100 KiB costs 18% less CPU
+with it, one of 1 MiB 38%, a page with a query 3 to 5%, for 4 MB more memory
+with 2 PHP threads and 15 to 20 MB with 16. The glibc binary keeps glibc's
+allocator.
 Both builds link in the [Mercure hub](mercure.md), which is AGPL-3.0;
 `make build TAGS=nomercure` and `--build-arg CAIRO_TAGS=nomercure`
 [leave it out](mercure.md#a-binary-without-the-hub).
