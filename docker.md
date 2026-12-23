@@ -294,6 +294,10 @@ At half load nothing changes.
   sandbox that ends a process for a system call it does not allow (a
   systemd unit's `SystemCallFilter=` without `SystemCallErrorNumber=`)
   ends a child that asks first, never the server.
+- The server finds its threads in `/proc`. Where the `/proc` that is
+  mounted belongs to another pid namespace than the server's
+  (`unshare --pid` without `--mount-proc`), the numbers there are not its
+  threads': it changes no policy, logs the same line and runs as before.
 - `--sched-batch=false` or `CAIRO_SCHED_BATCH=off` turns it off, and the
   server then sets no thread's policy. `cairo php` never does.
 - To see it: `ps -L -o tid,cls,comm -p $(pidof cairo)` shows `B` for a
