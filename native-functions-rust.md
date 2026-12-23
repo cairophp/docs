@@ -88,8 +88,9 @@ serde = { version = "1.0", features = ["derive"] }
 - `cairo::module!` is written once in a library. It lists every function
   under the name PHP knows it by: lowercase words joined by dots, as for
   Go.
-- The crate `cairo` needs Rust 1.82 or newer. It depends on `serde` and
-  `serde_json` and on nothing else.
+- The crate `cairo` needs Rust 1.82 or newer. It depends on `serde`,
+  `serde_json` and `http` (the types of a [route](#routes)) and on
+  nothing else.
 - Take the crate from the tag of the release that builds your binary,
   as above. A library on the crate of 0.19.0 or older can end the server
   as it starts, with `fatal runtime error: out of TLS keys`, where a
