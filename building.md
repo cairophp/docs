@@ -79,6 +79,25 @@ which takes one lock for all threads: an answer of 100 KiB costs 18% less CPU
 with it, one of 1 MiB 38%, a page with a query 3 to 5%, for 4 MB more memory
 with 2 PHP threads and 15 to 20 MB with 16. The glibc binary keeps glibc's
 allocator.
+A release's binaries have a PHP that gcc compiled with a profile
+(profile-guided optimization): the counts of a run of Cairo's own training
+pages, so PHP's code is laid out for what a request runs. A Laravel page
+costs 1.5 to 3% less CPU with it on musl and 4 to 5% on glibc, a Symfony page
+2 to 3% and 3 to 5%, a plain PHP page 1 to 2% and 2 to 3%. `make static`
+builds without one. `scripts/pgo-profiles` in the Cairo repository names the
+profile of each PHP, libc and architecture by its digest, and a build takes
+it as `PGO_PROFILE`:
+
+```sh
+docker build -f Dockerfile.static --output dist \
+  --build-arg PGO_PROFILE="$(scripts/pgo-profile.sh 8.6.1 musl amd64)" .
+```
+
+A profile fits one build of PHP. The build stops when the profile is of
+another compiler or another PHP, or when a function of PHP is not the code
+that was counted, so a build that changes PHP (`PHP_VERSION`,
+`EXTRA_EXTENSIONS`) takes none. `cairo version` names the profile that a
+binary's PHP was compiled with.
 Both builds link in the [Mercure hub](mercure.md), which is AGPL-3.0;
 `make build TAGS=nomercure` and `--build-arg CAIRO_TAGS=nomercure`
 [leave it out](mercure.md#a-binary-without-the-hub).

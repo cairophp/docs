@@ -169,7 +169,9 @@ cairo admin logs [-f]
 Prints the version: `cairo v0.19.0`. From 0.14, a binary that the
 [builder](native-functions.md#building-a-binary-with-your-functions) made
 also lists the Go modules that were added to it, each with its version and
-checksum.
+checksum. A binary whose PHP was compiled with a profile, as a release's is,
+names it on the line after the version, `PHP profile:`
+([one static binary](building.md#one-static-binary)).
 
 ## Environment variables
 
