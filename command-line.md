@@ -48,6 +48,7 @@ nothing is an option. `cairo admin` reads its options the same way.
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
 | `--time-slice 5ms` | 5 ms | For how long a request computes before the thread's other requests get their turn; `0` for until it waits ([Time slices](time-slices.md)). Overrides `$app->timeSlice()` |
 | `--huge-pages=false` | on | Run Cairo's code and opcache's memory on pages of 4 KiB, not [huge pages](docker.md#huge-pages) |
+| `--sched-batch=false` | on | Leave the server's threads under the normal scheduling policy, not Linux's [batch policy](docker.md#the-batch-policy) |
 | `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
 
 Signals:
@@ -180,6 +181,7 @@ names it on the line after the version, `PHP profile:`
 | `CAIRO_CONFIG` | `serve`, `php`, `admin` | The cairo.yml, as `--config` ([cairo.yml](configuration.md)) |
 | `CAIRO_PHP_INI` | `serve`, `php` | The `php.ini` file or directory, as `--php-ini` |
 | `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false`; from 0.19, `0`, `false` and `no` as well, in any case |
+| `CAIRO_SCHED_BATCH=off` | `serve` | As `--sched-batch=false`; `0`, `false` and `no` as well, in any case |
 | `CAIRO_TIME_SLICE` | `serve` | As `--time-slice`: `10ms`, or `0` for none |
 | `PHPRC` | `serve`, `php` | PHP's own: where to look for `php.ini` when neither of the above is set and there is no cairo.yml |
 | `CAIRO_SCHEDULER=off` | `php` | Run the script with no fiber scheduler, for a program with an event loop of its own ([PHP command line](cli.md#programs-with-their-own-event-loop)) |
