@@ -279,8 +279,12 @@ At half load nothing changes.
 - A database on the server's own CPUs keeps the normal policy and loses
   nothing: a page with a MySQL query was answered 2.8% more often there,
   for the same CPU of the database.
-- It was measured on Linux 6.18 and 7.0, not on a kernel before 6.6 and
-  not under a container's CPU limit.
+- Under a container's CPU limit it gains what it gains outside one, or
+  nothing: in a container limited to one CPU, with 2 PHP threads, a plain
+  page cost 8.9% less CPU a request and was answered 7.2% more often, with
+  a 99th percentile of 34 ms where it was 38, and a Laravel page was
+  unchanged.
+- It was measured on Linux 6.18 and 7.0, not on a kernel before 6.6.
 - A policy that the server was started with stays. Under `chrt`, or a
   systemd unit's `CPUSchedulingPolicy=`, the server changes no thread's
   policy.
