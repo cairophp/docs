@@ -1,29 +1,82 @@
-# Upgrading to 0.19
+# Upgrading to 0.20
 
-0.19 builds PHP extensions into an app's static binary: `cairo ext add`
-pins an extension of PHP's own, a PECL package, a PIE package or a folder
-of the app's in `cairo.lock`, and `cairo build` compiles what the lock
-pins with the builder image ([Extensions](extensions.md),
-[cairo CLI](cairo-cli.md)). `cairo serve` runs its code on huge pages, a
-new world costs what its requests change, and the files and images of a
-release carry GitHub's build provenance, which `install.sh` and the CLI
-check ([Installation](install.md), [Docker](docker.md)). The binaries have
-PHP 8.3.38, 8.4.29, 8.5.14 and 8.6.1, php.net's security releases, and the
-release closes what a security review of Cairo found. Nothing changes in
-most apps' code; what can be different once you run it is below. This
-page lists, release by release, what to change when you upgrade; the
+0.20 is about what a request costs: the static musl binary allocates with
+mimalloc and its PHP is compiled with a profile of what requests run,
+`cairo serve` runs its threads under Linux's batch policy, and channels and
+`Cairo\Net` cost less. PostgreSQL can keep a connection's statements
+prepared ([PostgreSQL](postgresql.md#statements-the-server-keeps-prepared)),
+and `$app->maxRunning()` lets an app in isolated mode have many threads
+with a few of them running at a time
+([Isolated mode](isolated-mode.md#many-threads-a-few-of-them-running)). The
+binaries have the same PHP versions as 0.19: 8.3.38, 8.4.29, 8.5.14 and
+8.6.1. Nothing changes in most apps' code; what can be different once you
+run it is below. This page lists, release by release, what to change when
+you upgrade; the
 [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) has
 every change.
 
-First, the versions: the image tag `ghcr.io/cairophp/cairo:0.19`, the stubs
-`cairophp/stubs:^0.19` ([Stability](stability.md) says why to pin the
+First, the versions: the image tag `ghcr.io/cairophp/cairo:0.20`, the stubs
+`cairophp/stubs:^0.20` ([Stability](stability.md) says why to pin the
 minor version), and for an app with native functions or extensions of its
-own the builder image `ghcr.io/cairophp/cairo-builder:0.19`, with which it
-builds its binary again. The cairo CLI is 0.2. A Laravel app updates
-`cairophp/laravel` to 0.5.1, an app on Octane `cairophp/laravel-octane` to
-0.6.1, and a Symfony app `cairophp/symfony-runtime` to 0.3.1
-(`composer update` takes them: the constraints stay `^0.5`, `^0.6` and
-`^0.3`).
+own the builder image `ghcr.io/cairophp/cairo-builder:0.20`, with which it
+builds its binary again. The cairo CLI is 0.2 (0.2.1 reads `cairo.yml` as
+0.20 does: `cairo upgrade --cli`). `cairophp/laravel` 0.5.1,
+`cairophp/laravel-octane` 0.6.1 and `cairophp/symfony-runtime` 0.3.1 are
+the versions for 0.20 too.
+
+## From 0.19
+
+Nothing to change for most apps. What is different once you run it:
+
+- **The JIT's default on PHP 8.4 and newer is `opcache.jit = 1054`**, where
+  it was `tracing`: the tracing JIT without the local variables it kept in
+  CPU registers. PHP 8.4 to 8.6 have a bug there
+  ([php-src#24445](https://github.com/php/php-src/issues/24445)): a `catch`
+  could read an old value of a local variable after a function of PHP's own
+  threw in the same function. The pages that were measured cost the same.
+  A `php.ini` that sets `opcache.jit` itself keeps its value, and with
+  `tracing` the bug ([Building](building.md)).
+- **`cairo serve` runs its threads under Linux's batch policy**
+  (`SCHED_BATCH`, which needs no privilege), so the server's threads that
+  wake no longer push PHP off its CPU. What Go answers alone while every
+  CPU runs PHP (a file, a cached answer, a native route) can wait a few
+  milliseconds more for its turn. A policy the server was started with
+  (`chrt`, a systemd unit's `CPUSchedulingPolicy`) is left as it is, a
+  kernel or a sandbox that refuses has the server say so and run as
+  before, and a program the app starts inherits the policy
+  (`chrt -o 0 program` starts one under the normal one).
+  `--sched-batch=false` or `CAIRO_SCHED_BATCH=off` turns it off
+  ([The batch policy](docker.md#the-batch-policy)).
+- **The static musl binary allocates with mimalloc** (hardened), in the
+  place of musl's allocator: a few MB more memory a server, more with more
+  PHP threads, for less CPU a request
+  ([One static binary](building.md#one-static-binary)). The glibc binary
+  keeps glibc's allocator.
+- **A release's PHP is compiled with a profile** of what requests run.
+  `cairo version` has a second line, `PHP profile:`; its first line is the
+  version as before, so a script that reads the version reads the first
+  line. A binary of `make static` has no profile unless the build names one
+  ([Building](building.md)).
+- **The parameter of `maxInFlight()` is named `requests`**:
+  `maxInFlight(requests: 500)`, as the new `maxRunning(threads: 4)` (in
+  `cairo.yml`, `limits.max_running`). A call that named it `n:` names it
+  `requests:` now; a call by position is as it was.
+- **A `Cairo\Channel` can no longer be cloned or serialized.** A copy
+  shared nothing with the fibers that waited on the original. Its API is
+  otherwise as it was, in C now.
+- **A fiber gives way where a function of PHP's own returns** (PHP 8.4 and
+  newer, with time slices on), so a request in a loop that the JIT
+  compiled in pieces no longer keeps its thread until the loop is done.
+- **`DateTime::getLastErrors()`** (and `date_get_last_errors()`) is each
+  request's own in fiber and isolated mode, as the last error of PHP's
+  other calls is since 0.19.
+- **The cycles a request that failed left are collected as cleanup**, with
+  five seconds of their own (`withoutCancel()`): what that throws is
+  logged, and no longer ends the PHP thread and the other requests it held.
+- **A Rust library built on this release's crate** no longer ends a
+  server with about 38 PHP threads or more as it starts (`out of TLS
+  keys`): build such a library again on the crate of `v0.20.0`
+  ([Native functions in Rust](native-functions-rust.md)).
 
 ## From 0.18
 

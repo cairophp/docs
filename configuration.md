@@ -8,7 +8,7 @@ the middleware and the handlers. A file is optional: an app without one is
 configured in `server.php` and with flags, as before.
 
 ```yaml
-cairo: "0.19"
+cairo: "0.20"
 php: "8.4"
 
 app:
@@ -138,7 +138,7 @@ assertions compiled out.
 
 | Key | Default | What it sets (and its `server.php` setter) |
 |---|---|---|
-| `cairo` | none | The Cairo the app runs on: `"0.19"` (the newest 0.19.x) or `"0.19.1"`. The CLI installs it; a runtime of another version warns |
+| `cairo` | none | The Cairo the app runs on: `"0.20"` (the newest 0.20.x) or `"0.20.1"`. The CLI installs it; a runtime of another version warns |
 | `php` | none | The PHP version, `"8.4"`. The CLI installs the runtime with it |
 | `app.entry` | none | The file `cairo serve` serves with no argument: `server.php`, `public/index.php` |
 | `app.framework` | `none` | `none`, `laravel` or `symfony`: what the CLI sets up and writes into the app's Dockerfile |
