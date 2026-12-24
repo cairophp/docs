@@ -246,17 +246,25 @@ Cairo 0.20.0 on PHP 8.6.1, pid 1082, up 8s
     <div class="wrap">
       <p class="eyebrow">Benchmarks</p>
       <h2>Fast where real requests spend their time.</h2>
-      <p class="sub">Cairo 0.20 and six other PHP servers on one 4-vCPU cloud machine, 2026-12-23: requests per second on two plain PHP pages, a Laravel 13 app and a Symfony 8 app. Every server got the same two CPUs, the same load and the same 40 database connections.</p>
+      <p class="sub">Cairo 0.20 and six other PHP servers on one 4-vCPU cloud machine, 2026-12-24: requests per second on two plain PHP pages, a Laravel 13 app and a Symfony 8 app. Every server got the same two CPUs and the same load.</p>
       <div class="bench-tabs">
         <div class="tabs" role="tablist" aria-label="Benchmark set">
           <button type="button" role="tab" id="t-bench-jit" aria-selected="true" aria-controls="p-bench-jit">JIT on, as Cairo ships it</button>
           <button type="button" role="tab" id="t-bench-nojit" aria-selected="false" aria-controls="p-bench-nojit">JIT off</button>
         </div>
-        <div class="tabpanel" role="tabpanel" id="p-bench-jit" aria-labelledby="t-bench-jit"><p class="bench-note">Cairo turns PHP's JIT on by itself (<code>opcache.jit = 1054</code>, a 64 MB buffer). The other servers get the same settings here, and <code>mysqlnd.collect_statistics = 0</code>, which Cairo also sets.</p>{{BENCH_JIT}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-bench-nojit" aria-labelledby="t-bench-nojit" hidden><p class="bench-note">Every server with opcache on and the JIT off, Cairo included.</p>{{BENCH_NOJIT}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-bench-jit" aria-labelledby="t-bench-jit">
+          <p class="bench-note">Cairo turns PHP's JIT on by itself (<code>opcache.jit = 1054</code>, a 64 MB buffer). The other servers get the same settings here, and <code>mysqlnd.collect_statistics = 0</code>, which Cairo also sets.</p>
+          {{BENCH_JIT}}
+          <p class="fine">Cairo leads on both Laravel pages, with 1.4 to 1.9 times the requests of the next server, and on Symfony's page with a query, with 1.4 times Swoole's. Swoole and Cairo are level on Symfony's hello and on the plain MySQL query, and Swoole answers 3.3 times Cairo's requests on plain hello, where nearly all of the work is the HTTP server's own.</p>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-bench-nojit" aria-labelledby="t-bench-nojit" hidden>
+          <p class="bench-note">Every server with opcache on and the JIT off, Cairo included.</p>
+          {{BENCH_NOJIT}}
+          <p class="fine">Cairo leads on both Laravel pages, with 1.5 to 2.1 times the requests of the next server, and on Symfony's page with a query, with 1.2 times Swoole's. Swoole leads on Symfony's hello, with 1.2 times Cairo's requests, on the plain MySQL query, with 1.1 times, and on plain hello, with 3.1 times.</p>
+        </div>
       </div>
-      <p class="fine">With the JIT on, Cairo leads on both Laravel pages, with 1.4 to 1.9 times the requests of the next server, and on Symfony's page with a query, with 1.4 times Swoole's. Swoole and Cairo are level on Symfony's hello and on the plain MySQL query, and Swoole answers 3 times Cairo's requests on plain hello, where its HTTP server is C inside PHP.</p>
-      <p class="fine">Measured on main at 7b7a563, the code of v0.20.0, built on the test machine, at its defaults: fiber mode, 2 threads, 8 requests in flight a thread. Swoole, ReactPHP and Amp have 2 processes; FrankenPHP, RoadRunner and nginx + FPM 40 workers on the plain pages, and every server 2 threads or workers for Laravel (through Octane) and Symfony (through its runtime), ReactPHP serving Laravel with 40 processes. 64 connections on the plain pages, 32 on the others; 2 s of warm-up, the median of three 8-second runs, no failed request. A dash: no bridge or runtime serves that app on that server, or FPM, measured on the plain pages only. The release's own binary was measured on the same machine the next day and kept the same order: <a href="https://github.com/cairophp/benchmarks#results-2026-12-24-cairo-v0200">cairophp/benchmarks</a>, where <a href="https://github.com/cairophp/benchmarks/blob/main/results-v0.20.0/main.md">results-v0.20.0/main.md</a> has every round of this run.</p>
+      <p class="fine">Cairo runs in fiber mode with 2 threads, at its defaults. On the plain pages Swoole, ReactPHP and Amp have 2 processes and FrankenPHP, RoadRunner and nginx + FPM 40 workers, with 64 connections and 40 database connections for each server. Laravel (through Octane) and Symfony (through each server's runtime) have 32 connections and 2 threads or workers for every server, Cairo with 8 requests in flight a thread; ReactPHP serves Laravel with 40 processes. Each number is the median of three 8-second runs after 2 s of warm-up, and no request failed. A dash means not measured: no bridge or runtime serves that app on that server, and nginx + FPM ran the plain pages only.</p>
+      <p class="fine">Cairo here is main at 7b7a563, the code of v0.20.0, built on the test machine in the night before the release, with a PHP whose profile the two apps of this run helped to train; the release's profile is trained on Cairo's own pages only. The release's own binary, measured on the same machine eight hours later, kept Cairo's place on every page: it was 3 to 6% behind this build on the Symfony pages, and Swoole was 9% ahead of it on Symfony's hello and 5 to 15% on the plain MySQL query. Every round of both runs is in <a href="https://github.com/cairophp/benchmarks#results-2026-12-24-cairo-v0200">cairophp/benchmarks</a>, this one in <a href="https://github.com/cairophp/benchmarks/blob/main/results-v0.20.0/main.md">results-v0.20.0/main.md</a>.</p>
     </div>
   </section>
 

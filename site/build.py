@@ -218,7 +218,7 @@ def build_docs(docs: Path) -> tuple:
     return body, markdown
 
 
-BENCH = {  # requests/s, median of three 8-second runs, one cloud VM, 2026-12-23: Cairo = main at 7b7a563 (the code of
+BENCH = {  # requests/s, median of three 8-second runs, one cloud VM, 2026-12-24: Cairo = main at 7b7a563 (the code of
     # v0.20.0). cairophp/benchmarks results-v0.20.0/main.md has every round.
     "servers": ["Cairo", "Swoole", "ReactPHP", "Amp", "FrankenPHP", "RoadRunner", "nginx + FPM"],
     "pages": [  # (key, title, what the page does)
