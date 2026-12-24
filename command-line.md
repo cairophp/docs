@@ -167,7 +167,7 @@ cairo admin logs [-f]
 
 ## `cairo version`
 
-Prints the version: `cairo v0.19.0`. From 0.14, a binary that the
+Prints the version: `cairo v0.20.0`. From 0.14, a binary that the
 [builder](native-functions.md#building-a-binary-with-your-functions) made
 also lists the Go modules that were added to it, each with its version and
 checksum. A binary whose PHP was compiled with a profile, as a release's is,

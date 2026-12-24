@@ -36,7 +36,7 @@ are thread-safe). Its PHP, its php.ini directory and its tools are the `php`
 image's, so an extension goes in the way the `php` image documents:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.19-php8.5-trixie
+FROM ghcr.io/cairophp/cairo:0.20-php8.5-trixie
 USER root
 RUN docker-php-ext-install pdo_mysql intl \
     && pecl install redis \
@@ -51,10 +51,10 @@ threads load the same.
 
 | Tag | What it follows |
 |---|---|
-| `0.19.0-php8.4-trixie` | That release with PHP 8.4, never moved |
-| `0.19-php8.4-trixie` | The newest `0.19.x` with PHP 8.4 |
+| `0.20.0-php8.4-trixie` | That release with PHP 8.4, never moved |
+| `0.20-php8.4-trixie` | The newest `0.20.x` with PHP 8.4 |
 | `php8.4-trixie` | The newest release with PHP 8.4 |
-| `0.19-trixie`, `trixie` | The same, with the newest PHP |
+| `0.20-trixie`, `trixie` | The same, with the newest PHP |
 
 The same goes for `php8.3`, `php8.5` and `php8.6`. The image starts as the
 Alpine one does ([Docker](docker.md#an-image-for-your-app)): it runs
@@ -174,7 +174,7 @@ instead: `cairo build --debian` builds the same pins on it.
 Without the CLI, the builder takes the lock itself, in the same two steps:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo-builder:0.19-php8.6 AS build
+FROM ghcr.io/cairophp/cairo-builder:0.20-php8.6 AS build
 COPY cairo.lock /app/cairo.lock
 COPY ext/ /app/ext/
 USER builder

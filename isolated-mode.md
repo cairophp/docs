@@ -108,7 +108,7 @@ you do.
 
 An app can need both: many threads, because some requests wait for a long
 time, and few threads at work, because the others compute. `maxRunning()`
-(from the release after 0.19) is for that app:
+(from 0.20) is for that app:
 
 ```php
 $app->concurrency('isolated')

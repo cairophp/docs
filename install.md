@@ -39,7 +39,7 @@ each of them has one (`CAIRO_REQUIRE_ATTESTATION=0` installs it all the
 same). A release up to 0.18.0 has none: the script installs it only with
 the `SHA256SUMS` it was published with, whose SHA-256 it carries, whatever
 `CAIRO_REQUIRE_ATTESTATION` says. `CAIRO_PHP=8.4` picks
-the binary with PHP 8.4, `CAIRO_VERSION=v0.19.0` a release and
+the binary with PHP 8.4, `CAIRO_VERSION=v0.20.0` a release and
 `CAIRO_INSTALL_DIR` another directory:
 
 ```sh
@@ -57,8 +57,8 @@ hand, download from the
 [releases page](https://github.com/cairophp/cairo/releases):
 
 ```sh
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.19.0/cairo-linux-amd64
-curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.19.0/SHA256SUMS
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.20.0/cairo-linux-amd64
+curl -fsSLO https://github.com/cairophp/cairo/releases/download/v0.20.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 cairo-linux-amd64 /usr/local/bin/cairo
 ```
@@ -72,7 +72,7 @@ image has its own beside it in the registry:
 ```sh
 gh attestation verify cairo-linux-amd64 --repo cairophp/cairo \
     --signer-workflow cairophp/cairo/.github/workflows/release.yml \
-    --source-digest "$(gh api repos/cairophp/cairo/commits/tags/v0.19.0 --jq .sha)"
+    --source-digest "$(gh api repos/cairophp/cairo/commits/tags/v0.20.0 --jq .sha)"
 ```
 
 The workflow vouches for every release it makes, so `--source-digest`, the
@@ -87,7 +87,7 @@ fixed in a new version.
 In a container, use the official image ([Docker](docker.md)):
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.19
+FROM ghcr.io/cairophp/cairo:0.20
 COPY --chown=cairo:cairo . /app
 ```
 

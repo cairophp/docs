@@ -130,7 +130,7 @@ longer than the setting, and its later slices are exact.
   fewer such places, and a tight loop that only calls small methods can end
   up with one alone, where a function of PHP's own returns (`strlen()`, the
   clock, a string or an array function). A slice ends there too, from PHP
-  8.4 and from the release after 0.19: beside such a loop, a page that
+  8.4 and from 0.20: beside such a loop, a page that
   waits 2 ms was answered within 9 ms 99 times of 100, where it waited
   until the loop was done before (1.2 s). A loop that the JIT compiled so
   and that calls no function of PHP's own keeps its thread: `offload()` it.

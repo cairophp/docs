@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.19.0, with the first
+Every class and function of Cairo's PHP API in v0.20.0, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.19.0 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.20.0 > api.md`.
 
 ## Cairo
 
@@ -31,8 +31,10 @@ Functions:
 
 `class App`
 
-- `maxInFlight(int $n): static`  
-  Backpressure: at most $n requests in flight per request thread (0, the default, means no cap). Further requests wait in Go, which costs a goroutine, not PHP memory, until one finishes or their context ends. Use it when each request holds a lot of memory.
+- `maxInFlight(int $requests): static`  
+  Backpressure: at most $requests requests in flight per request thread (0, the default, means no cap). Further requests wait in Go, which costs a goroutine, not PHP memory, until one finishes or their context ends. Use it when each request holds a lot of memory.
+- `maxRunning(int $threads): static`  
+  Isolated mode with more threads than CPUs: at most $threads request threads run a request at a time (0, the default: all of them). A thread that waits with its request (a database, an HTTP call, a sleep) gives its place to a request that waits for one, so an app can have the many threads that its waits want without having them all compute at once, which is what makes the slowest requests slower. Give it about the number of CPUs. A thread that wakes goes on at once, whatever runs then: $threads bounds the requests that begin, not the ones that come back from a wait. A call that waits where Cairo does not see it (an extension that is not on the non-blocking list) keeps its place meanwhile. No effect in fiber mode, and none in classic mode, where PHP's own waits hold their thread.
 - `newestFirstAfter(float $seconds): static`  
   Overload: which request goes next while more of them wait than the server can run. Requests wait for a PHP thread in isolated and classic mode, and for a place of maxInFlight() in fiber mode, and the one that has waited longest goes first. Once that one has waited $seconds (0.1 by default), the newest goes first instead, until the oldest is younger again: under overload the oldest is the one closest to its client's own timeout, and a server that serves them in order answers nobody in time. 0 keeps the order of arrival.
 - `maxQueueWait(float $seconds): static`  
@@ -129,9 +131,10 @@ Functions:
 
 `class Channel implements \IteratorAggregate, \Countable`: A channel between fibers of one PHP thread, as in Go: send() waits until a receiver takes the value (or, with a capacity, until there is room), recv() waits for a value. Waiting suspends only the fiber, and also ends when the request's context ends (Context\DeadlineExceeded or Context\Canceled is thrown). After close(), receivers drain what is buffered, then get Channel\Closed; send() throws Channel\Closed.
 
-- `send(mixed $value): void`
+- `send(mixed $value): void`  
+  Send $value: waits until a receiver takes it, or with a capacity until there is room. Throws Channel\Closed on a closed channel.
 - `recv(): mixed`  
-  The next value; throws Channel\Closed once the channel is closed and drained.
+  The next value: waits for one. Throws Channel\Closed once the channel is closed and drained.
 - `tryRecv(mixed &$value = null): bool`  
   Like recv() without waiting: false when no value is ready.
 - `trySend(mixed $value): bool`  
