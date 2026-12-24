@@ -218,34 +218,69 @@ def build_docs(docs: Path) -> tuple:
     return body, markdown
 
 
-BENCH = {  # requests/s, 2026-12-05, one machine: cairophp/benchmarks README, "Results (2026-12-05, Cairo v0.13.1)"
+BENCH = {  # requests/s, median of three 8-second runs, one cloud VM, 2026-12-24: Cairo = main at 7b7a563 (the code of
+    # v0.20.0). cairophp/benchmarks results-v0.20.0/main.md has every round.
     "servers": ["Cairo", "Swoole", "ReactPHP", "Amp", "FrankenPHP", "RoadRunner", "nginx + FPM"],
-    "rows": {
-        "hello": [47682, 204755, 44852, 19345, 10485, 10557, 15286],
-        "json": [48235, 160044, 40612, 19028, 12523, 12252, 15027],
-        "cpu": [5640, 6729, 6267, 5459, 3836, 4310, 4288],
-        "sleep": [12313, 12247, 12055, 11886, 1970, 1944, 1944],
-        "curl": [11307, 11218, 7785, 3378, 1897, 1851, 1862],
-        "pgsql": [24289, 16290, 11748, 7943, 5244, 6365, 6080],
-        "mysql": [29775, 45227, 13903, 5186, 7954, 7628, 7865],
+    "pages": [  # (key, title, what the page does)
+        ("plain-hello", "Plain PHP: hello", "A plain PHP script answers a short text."),
+        ("plain-mysql", "Plain PHP: MySQL", "One query by primary key in MariaDB."),
+        ("laravel-hello", "Laravel: hello", "A Laravel 13 route through Octane."),
+        ("laravel-rows", "Laravel: 20 rows as JSON", "Eloquent reads 20 rows from SQLite."),
+        ("symfony-hello", "Symfony: hello", "A Symfony 8 controller through its runtime."),
+        ("symfony-rows", "Symfony: 20 rows in Twig", "DBAL reads 20 rows, Twig renders the page."),
+    ],
+    # None: not measured (no bridge or runtime serves the app; FPM on the plain pages only).
+    "sets": {
+        "jit": {  # every server with Cairo's defaults: opcache.jit = 1054, a 64M buffer, mysqlnd.collect_statistics = 0
+            "plain-hello": [75353, 246774, 63978, 26814, 15569, 10505, 16244],
+            "plain-mysql": [50822, 52182, 20750, 6957, 11312, 8423, 9524],
+            "laravel-hello": [3692, 1674, 1992, None, 1758, 975, None],
+            "laravel-rows": [1411, 965, 978, None, 929, 710, None],
+            "symfony-hello": [28097, 28968, None, None, 9413, 4178, None],
+            "symfony-rows": [9260, 6641, None, None, 4137, 2653, None],
+        },
+        "nojit": {  # every server with the JIT off, Cairo included
+            "plain-hello": [74168, 232151, 48594, 20310, 15717, 9437, 15745],
+            "plain-mysql": [47824, 52776, 15267, 5763, 10837, 7146, 9261],
+            "laravel-hello": [3470, 1670, 1633, None, 1560, 1090, None],
+            "laravel-rows": [1486, 988, 902, None, 897, 738, None],
+            "symfony-hello": [16201, 19263, None, None, 9122, 3969, None],
+            "symfony-rows": [7572, 6117, None, None, 3936, 2504, None],
+        },
     },
 }
 
 
 def bench_parts():
-    head = "".join(f'<th scope="col"{" class=me" if s == "Cairo" else ""}>{html.escape(s)}</th>' for s in BENCH["servers"])
-    rows = []
-    for case, vals in BENCH["rows"].items():
-        best = max(vals)
-        cells = "".join(f'<td class="{"me " if i == 0 else ""}{"best" if v == best else ""}">{v:,}</td>' for i, v in enumerate(vals))
-        rows.append(f"<tr><td>{case}</td>{cells}</tr>")
-    sleep = BENCH["rows"]["sleep"]
-    top = max(sleep)
-    bars = "".join(
-        f'<div class="bar{" me" if s == "Cairo" else ""}"><span>{html.escape(s)}</span>'
-        f'<span class="track"><span class="fill" style="width:{v / top * 100:.1f}%"></span></span>'
-        f'<span class="val">{v:,}</span></div>' for s, v in zip(BENCH["servers"], sleep))
-    return head, "".join(rows), bars
+    """The benchmark section's three panels (out of the box, JIT on, JIT off): a bar chart for each page, then the whole table."""
+    servers = BENCH["servers"]
+    out = {}
+    jit, nojit = BENCH["sets"]["jit"], BENCH["sets"]["nojit"]
+    # Out of the box: Cairo's row of the first set (its own defaults) beside the others' rows of the second (PHP's).
+    shipped = {page: jit[page][:1] + nojit[page][1:] for page, _, _ in BENCH["pages"]}
+    for key, rows in {"shipped": shipped, **BENCH["sets"]}.items():
+        charts = []
+        for page, title, what in BENCH["pages"]:
+            vals = rows[page]
+            top = max(v for v in vals if v is not None)
+            bars = "".join(
+                f'<div class="bar{" me" if s == "Cairo" else ""}"><span>{html.escape(s)}</span>'
+                f'<span class="track"><span class="fill" style="width:{v / top * 100:.1f}%"></span></span>'
+                f'<span class="val">{v:,}</span></div>' for s, v in zip(servers, vals) if v is not None)
+            charts.append(f'<figure class="bars"><figcaption><b>{html.escape(title)}</b> {html.escape(what)}</figcaption>{bars}</figure>')
+        head = "".join(f'<th scope="col"{" class=me" if s == "Cairo" else ""}>{html.escape(s)}</th>' for s in servers)
+        body = []
+        for page, title, _ in BENCH["pages"]:
+            vals = rows[page]
+            best = max(v for v in vals if v is not None)
+            cells = "".join(
+                f'<td class="{"me " if i == 0 else ""}{"best" if v == best else ""}">{f"{v:,}" if v is not None else "–"}</td>'
+                for i, v in enumerate(vals))
+            body.append(f'<tr><th scope="row">{html.escape(title)}</th>{cells}</tr>')
+        table = (f'<div class="table-scroll"><table><caption>Requests per second, median of three 8-second runs; – not measured</caption>'
+                 f'<thead><tr><th scope="col">Page</th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+        out[key] = f'<div class="bench-charts">{"".join(charts)}</div>{table}'
+    return out
 
 
 # server.php as `cairo init` writes it (its comments and the autoloader's lines left out).
@@ -477,7 +512,7 @@ def block(src: str, lang: str) -> str:
 
 
 def build_landing() -> str:
-    head, rows, bars = bench_parts()
+    bench = bench_parts()
     lg = logo_svg()
     out = (SRC / "landing.html").read_text()
     parts = {
@@ -491,7 +526,7 @@ def build_landing() -> str:
         "CODE_RUST": panel(CODE_RUST, "rust"), "CODE_NATIVE_PHP": panel(CODE_NATIVE_PHP, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),
-        "BENCH_HEAD": head, "BENCH_ROWS": rows, "BARS": bars,
+        "BENCH_SHIPPED": bench["shipped"], "BENCH_JIT": bench["jit"], "BENCH_NOJIT": bench["nojit"],
     }
     for sid in ("journey", "mode-fibers", "mode-isolated", "mode-classic", "mode-plain", "mode-cli",
                 "blocking-fpm", "blocking-shared", "nonblocking-how", "nonblocking-turns", "nonblocking-lock"):
