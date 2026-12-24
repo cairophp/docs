@@ -253,5 +253,6 @@ h2 code { font-family: var(--mono); font-size: 0.86em; font-weight: 600; letter-
   .win pre, .editor pre { font-size: 0.74rem; }
   .bar, .bench-charts .bar { grid-template-columns: 5.5rem minmax(0, 1fr) 3.6rem; }
   .bench-charts { grid-template-columns: minmax(0, 1fr); }
+  .bench-tabs .tabs [role="tab"] { padding-inline: 0.55rem; font-size: 0.88rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }

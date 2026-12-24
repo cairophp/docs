@@ -252,10 +252,13 @@ BENCH = {  # requests/s, median of three 8-second runs, one cloud VM, 2026-12-24
 
 
 def bench_parts():
-    """The benchmark section's two panels (JIT on, JIT off): a bar chart for each page, then the whole table."""
+    """The benchmark section's three panels (out of the box, JIT on, JIT off): a bar chart for each page, then the whole table."""
     servers = BENCH["servers"]
     out = {}
-    for key, rows in BENCH["sets"].items():
+    jit, nojit = BENCH["sets"]["jit"], BENCH["sets"]["nojit"]
+    # Out of the box: Cairo's row of the first set (its own defaults) beside the others' rows of the second (PHP's).
+    shipped = {page: jit[page][:1] + nojit[page][1:] for page, _, _ in BENCH["pages"]}
+    for key, rows in {"shipped": shipped, **BENCH["sets"]}.items():
         charts = []
         for page, title, what in BENCH["pages"]:
             vals = rows[page]
@@ -523,7 +526,7 @@ def build_landing() -> str:
         "CODE_RUST": panel(CODE_RUST, "rust"), "CODE_NATIVE_PHP": panel(CODE_NATIVE_PHP, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),
-        "BENCH_JIT": bench["jit"], "BENCH_NOJIT": bench["nojit"],
+        "BENCH_SHIPPED": bench["shipped"], "BENCH_JIT": bench["jit"], "BENCH_NOJIT": bench["nojit"],
     }
     for sid in ("journey", "mode-fibers", "mode-isolated", "mode-classic", "mode-plain", "mode-cli",
                 "blocking-fpm", "blocking-shared", "nonblocking-how", "nonblocking-turns", "nonblocking-lock"):
