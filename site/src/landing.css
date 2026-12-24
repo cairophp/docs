@@ -182,6 +182,12 @@ h1 .accent { color: var(--accent); display: block; }
 .bench .me { color: var(--ink); background: var(--accent-bg); }
 .bench th.me { color: var(--accent); }
 .bench .best { font-weight: 600; color: var(--ink); }
+.bench-tabs { margin-top: 2rem; }
+.bench-tabs .tabpanel { padding-top: 1.2rem; }
+.bench-note { color: var(--muted); font-size: 0.92rem; margin: 0 0 1.1rem; max-width: 52rem; }
+.bench-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
+.bench-charts .bar { grid-template-columns: 6.3rem minmax(0, 1fr) 4rem; }
+.bench tbody th { text-align: left; font-weight: 600; font-size: 0.8rem; white-space: nowrap; }
 .fine { color: var(--dim); font-size: 0.84rem; margin-top: 1.2rem; max-width: 52rem; }
 
 /* production */
@@ -234,6 +240,7 @@ h2 code { font-family: var(--mono); font-size: 0.86em; font-weight: 600; letter-
 .tool-side { display: grid; gap: 1.6rem; min-width: 0; }
 @media (max-width: 960px) {
   .hero-grid, .prod-grid, .bench-grid, .demo-grid { grid-template-columns: minmax(0, 1fr); }
+  .bench-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .path-grid, .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -244,6 +251,7 @@ h2 code { font-family: var(--mono); font-size: 0.86em; font-weight: 600; letter-
   .gh span { display: none; }
   .cmds > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .win pre, .editor pre { font-size: 0.74rem; }
-  .bar { grid-template-columns: 5.5rem minmax(0, 1fr) 3.2rem; }
+  .bar, .bench-charts .bar { grid-template-columns: 5.5rem minmax(0, 1fr) 3.6rem; }
+  .bench-charts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
