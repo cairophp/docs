@@ -62,6 +62,11 @@ is not available. A server starts with mysqlnd's statistics off, which a
 php.ini can turn on again:
 [mysqlnd's statistics are off](mysql.md#mysqlnds-statistics-are-off).
 
+An `open_basedir` can list the app's folders alone (in releases after
+0.20.0): the server needs no entry for its own PHP files, for the uploads
+it keeps ([Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads))
+or for the php.ini it reads.
+
 Requirements: Go 1.27+, a C toolchain, the -dev packages listed in `scripts/build-php.sh`, and PHP 8.1 or newer (fibers).
 
 ## One static binary

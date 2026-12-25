@@ -121,7 +121,12 @@ $http->maxBodies(512 << 20);   // bytes of request bodies in memory at once
   own inside `upload_tmp_dir`, which only the server's user can read, and
   removed when their request is answered. `is_uploaded_file()` and
   `move_uploaded_file()` accept a file only during the request that
-  uploaded it.
+  uploaded it. Under an `open_basedir`, `move_uploaded_file()` and
+  `$file->moveTo()` check the place the file goes to and not the upload,
+  as PHP's own function does, so the setting need not list
+  `upload_tmp_dir` (in releases after 0.20.0). `$file->contents()` reads
+  the upload under the setting: move it first, or keep the uploads in a
+  folder that the setting lists.
 
 Field names follow PHP's rules: `a[b][]` builds arrays in `$_POST`,
 `$_FILES`, `$req->form()` and the PSR-7 request exactly as `parse_str()`
