@@ -15,7 +15,13 @@ modes and the non-blocking layers. This page is the short version.
    the offload threads; each runs `server.php` again to build its own handlers.
    An offload thread does so when its first job comes, unless the app names
    how many it wants: an app that never calls `offload()` boots on its
-   request threads alone.
+   request threads alone. All of them work in the directory `cairo serve`
+   was started in, so `getcwd()` and a relative name mean the same in
+   `server.php`, in a request and in an offload job (in releases after
+   0.20.0; up to 0.20.0 the request and offload threads worked in a
+   temporary directory of Cairo's). A [script of classic mode](classic.md)
+   works in its own directory. Name the app's files from `__DIR__`, and
+   where the server is started makes no difference.
 3. **One request, one fiber.** Go accepts a request and sends it to a request
    thread: one that is running PHP and will take it within microseconds when
    there is one, else the least busy (the fewest requests in flight, passing
