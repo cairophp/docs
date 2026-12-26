@@ -140,6 +140,14 @@ $reply = $client->call('/helloworld.Greeter/SayHello', ['name' => 'Cairo']);    
 $full = $client->invoke('/helloworld.Greeter/SayHello', ['name' => 'Cairo']);      // ->message, ->headers, ->trailers
 ```
 
+The files that a client names are read as PHP code reads a file (in releases
+after 0.20.0): a relative name from the directory that the code is in when it
+makes the client, and the files of `protos`, `cert` and `key` from inside
+`open_basedir` alone (a `cafile` is not held to it, and what a `.proto` file
+imports is read from that file's directory). For a file outside it each call
+of the client throws, with INTERNAL for a `.proto` file and UNAVAILABLE for a
+certificate or a key.
+
 A status other than OK throws `Cairo\Grpc\ClientException` with the status
 code, and so does a call that could not be made. It is a
 `Cairo\Grpc\Exception`, so code that catches that catches it. But it is the
