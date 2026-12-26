@@ -44,7 +44,7 @@ INSIDE = [
 CARDS = [
     ("globe", "HTTP, HTTP/2, HTTPS", "Routes and middleware declared in PHP, served by Go's net/http. Let's Encrypt certificates on their own, limits on every body and every write.", "http-server", "HTTP server"),
     ("swap", "gRPC, no protoc", "Unary and streaming calls, health and reflection. <code>cairo gen</code> writes typed classes, a service interface and a client.", "grpc", "gRPC"),
-    ("pulse", "Real time", "Server-Sent Events, WebSockets with topics, and a Mercure hub in the binary. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
+    ("pulse", "Real time", "Server-Sent Events, WebSockets, and topics that reach both. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
     ("clock", "Reload, no dropped request", "<code>--watch</code> in development, a signal in production: threads are replaced a quarter at a time.", "reload", "Reloading the code"),
     ("shield", "Built to be watched", "Prometheus metrics, health probes, OpenTelemetry traces, and a log that names slow requests and what blocks.", "observability", "Observability"),
     ("bolt", "Cached and compressed", "<code>->cache()</code> answers repeated requests from Go without PHP, and <code>compress()</code> sends zstd, gzip or Brotli while the thread moves on.", "response-cache", "Response cache"),

@@ -24,6 +24,17 @@ builds its binary again. The cairo CLI is 0.2 (0.2.1 reads `cairo.yml` as
 `cairophp/laravel-octane` 0.6.1 and `cairophp/symfony-runtime` 0.3.1 are
 the versions for 0.20 too.
 
+## In releases after 0.20.0
+
+- **The Mercure hub is no longer part of Cairo.** `$http->mercure()`, the
+  class `Cairo\Http\Mercure` and `mercure_publish()` are gone, and so are
+  the build tag `nomercure`, the build argument `CAIRO_TAGS` and the option
+  `--mercure` of the builder. A `server.php` that calls `$http->mercure()`
+  fails at start. For live updates from Go, with no fiber held, use
+  [topics](guides/live-updates.md#3-one-message-to-every-listener-topics),
+  over Server-Sent Events or WebSockets. An app that needs the Mercure
+  protocol runs a hub as a server of its own and publishes to it over HTTP.
+
 ## From 0.19
 
 Nothing to change for most apps. What is different once you run it:
