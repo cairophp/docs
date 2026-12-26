@@ -67,6 +67,13 @@ An `open_basedir` can list the app's folders alone (in releases after
 it keeps ([Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads))
 or for the php.ini it reads.
 
+`disable_functions` can list what the guides for a hardened php.ini name
+(in releases after 0.20.0): the functions that run commands, and `chdir`,
+`chmod`, `umask`, `ini_set`, `ini_restore`, `ini_alter`, `error_log` and
+`parse_ini_file`. The server's own PHP code calls none of them, in a
+server and in `cairo php`. `$file->moveTo()` is `move_uploaded_file()`:
+keep that one enabled where the app moves uploads.
+
 Requirements: Go 1.27+, a C toolchain, the -dev packages listed in `scripts/build-php.sh`, and PHP 8.1 or newer (fibers).
 
 ## One static binary
