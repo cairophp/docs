@@ -36,7 +36,7 @@ import scenes_modes
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
-RELEASE = "v0.18.0"
+RELEASE = "v0.20.0"
 SCENES = {sc.id: sc for sc in scenes_modes.SCENES + scenes_core.SCENES + scenes_ext.SCENES + scenes_blocking.SCENES + scenes_levels.SCENES}
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -318,45 +318,93 @@ def build_docs(docs: Path, lang: str = "en", langs=("en",)) -> tuple:
     return body, markdown
 
 
-BENCH = {  # requests/s, 2026-12-05, one machine: cairophp/benchmarks README, "Results (2026-12-05, Cairo v0.13.1)"
+BENCH = {  # requests/s, median of three 8-second runs, one cloud VM, 2026-12-24: Cairo = main at 7b7a563 (the code of
+    # v0.20.0). cairophp/benchmarks results-v0.20.0/main.md has every round.
     "servers": ["Cairo", "Swoole", "ReactPHP", "Amp", "FrankenPHP", "RoadRunner", "nginx + FPM"],
-    "rows": {
-        "hello": [47682, 204755, 44852, 19345, 10485, 10557, 15286],
-        "json": [48235, 160044, 40612, 19028, 12523, 12252, 15027],
-        "cpu": [5640, 6729, 6267, 5459, 3836, 4310, 4288],
-        "sleep": [12313, 12247, 12055, 11886, 1970, 1944, 1944],
-        "curl": [11307, 11218, 7785, 3378, 1897, 1851, 1862],
-        "pgsql": [24289, 16290, 11748, 7943, 5244, 6365, 6080],
-        "mysql": [29775, 45227, 13903, 5186, 7954, 7628, 7865],
+    "pages": [  # (key, title, what the page does)
+        ("plain-hello", "Plain PHP: hello", "A plain PHP script answers a short text."),
+        ("plain-mysql", "Plain PHP: MySQL", "One query by primary key in MariaDB."),
+        ("laravel-hello", "Laravel: hello", "A Laravel 13 route through Octane."),
+        ("laravel-rows", "Laravel: 20 rows as JSON", "Eloquent reads 20 rows from SQLite."),
+        ("symfony-hello", "Symfony: hello", "A Symfony 8 controller through its runtime."),
+        ("symfony-rows", "Symfony: 20 rows in Twig", "DBAL reads 20 rows, Twig renders the page."),
+    ],
+    # None: not measured (no bridge or runtime serves the app; FPM on the plain pages only).
+    "sets": {
+        "jit": {  # every server with Cairo's defaults: opcache.jit = 1054, a 64M buffer, mysqlnd.collect_statistics = 0
+            "plain-hello": [75353, 246774, 63978, 26814, 15569, 10505, 16244],
+            "plain-mysql": [50822, 52182, 20750, 6957, 11312, 8423, 9524],
+            "laravel-hello": [3692, 1674, 1992, None, 1758, 975, None],
+            "laravel-rows": [1411, 965, 978, None, 929, 710, None],
+            "symfony-hello": [28097, 28968, None, None, 9413, 4178, None],
+            "symfony-rows": [9260, 6641, None, None, 4137, 2653, None],
+        },
+        "nojit": {  # every server with the JIT off, Cairo included
+            "plain-hello": [74168, 232151, 48594, 20310, 15717, 9437, 15745],
+            "plain-mysql": [47824, 52776, 15267, 5763, 10837, 7146, 9261],
+            "laravel-hello": [3470, 1670, 1633, None, 1560, 1090, None],
+            "laravel-rows": [1486, 988, 902, None, 897, 738, None],
+            "symfony-hello": [16201, 19263, None, None, 9122, 3969, None],
+            "symfony-rows": [7572, 6117, None, None, 3936, 2504, None],
+        },
     },
 }
 
 
 def bench_parts():
-    head = "".join(f'<th scope="col"{" class=me" if s == "Cairo" else ""}>{html.escape(s)}</th>' for s in BENCH["servers"])
-    rows = []
-    for case, vals in BENCH["rows"].items():
-        best = max(vals)
-        cells = "".join(f'<td class="{"me " if i == 0 else ""}{"best" if v == best else ""}">{v:,}</td>' for i, v in enumerate(vals))
-        rows.append(f"<tr><td>{case}</td>{cells}</tr>")
-    sleep = BENCH["rows"]["sleep"]
-    top = max(sleep)
-    bars = "".join(
-        f'<div class="bar{" me" if s == "Cairo" else ""}"><span>{html.escape(s)}</span>'
-        f'<span class="track"><span class="fill" style="width:{v / top * 100:.1f}%"></span></span>'
-        f'<span class="val">{v:,}</span></div>' for s, v in zip(BENCH["servers"], sleep))
-    return head, "".join(rows), bars
+    """The benchmark section's three panels (out of the box, JIT on, JIT off): a bar chart for each page, then the whole table."""
+    servers = BENCH["servers"]
+    out = {}
+    jit, nojit = BENCH["sets"]["jit"], BENCH["sets"]["nojit"]
+    # Out of the box: Cairo's row of the first set (its own defaults) beside the others' rows of the second (PHP's).
+    shipped = {page: jit[page][:1] + nojit[page][1:] for page, _, _ in BENCH["pages"]}
+    for key, rows in {"shipped": shipped, **BENCH["sets"]}.items():
+        charts = []
+        for page, title, what in BENCH["pages"]:
+            vals = rows[page]
+            top = max(v for v in vals if v is not None)
+            bars = "".join(
+                f'<div class="bar{" me" if s == "Cairo" else ""}"><span>{html.escape(s)}</span>'
+                f'<span class="track"><span class="fill" style="width:{v / top * 100:.1f}%"></span></span>'
+                f'<span class="val">{v:,}</span></div>' for s, v in zip(servers, vals) if v is not None)
+            charts.append(f'<figure class="bars"><figcaption><b>{html.escape(title)}</b> {html.escape(what)}</figcaption>{bars}</figure>')
+        head = "".join(f'<th scope="col"{" class=me" if s == "Cairo" else ""}>{html.escape(s)}</th>' for s in servers)
+        body = []
+        for page, title, _ in BENCH["pages"]:
+            vals = rows[page]
+            best = max(v for v in vals if v is not None)
+            cells = "".join(
+                f'<td class="{"me " if i == 0 else ""}{"best" if v == best else ""}">{f"{v:,}" if v is not None else "–"}</td>'
+                for i, v in enumerate(vals))
+            body.append(f'<tr><th scope="row">{html.escape(title)}</th>{cells}</tr>')
+        table = (f'<div class="table-scroll"><table><caption>Requests per second, median of three 8-second runs; – not measured</caption>'
+                 f'<thead><tr><th scope="col">Page</th>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+        out[key] = f'<div class="bench-charts">{"".join(charts)}</div>{table}'
+    return out
 
 
+# server.php as `cairo init` writes it (its comments and the autoloader's lines left out).
 CODE_HERO = """<?php // server.php
+use Cairo\\App;
+use Cairo\\Context;
+use Cairo\\Http\\{Request, Response};
+
+$app = new App();
+$http = $app->http();            // the HTTP server of cairo.yml
+
+$http->get('/', fn (Request $req, Context $ctx): Response =>
+    Response::text("Hello from Cairo\\n"));
+
+return $app;
+"""
+
+# The file behind the terminal beside it: run as it stands on the release above.
+CODE_WAIT = """<?php // server.php
 use Cairo\\App;
 use Cairo\\Http\\{Request, Response};
 
 $app = (new App())->threads(1);
 $http = $app->http(':8080');
-
-$http->get('/hello/{name}', fn (Request $req): Response =>
-    Response::json(['hello' => $req->param('name')]));
 
 $http->get('/slow', function (): Response {
     sleep(1);            // PHP's own sleep(): only this fiber waits
@@ -448,6 +496,79 @@ $http->get('/links/{id}', function (Request $req) use ($db): Response {
 });
 """
 
+# Cut from guides/workers.md, section 3.
+CODE_WORKER = """// worker.php: one process, four loops. Run it with: cairo php worker.php
+$running = true;
+$loops = [];
+for ($n = 1; $n <= LOOPS; $n++) {
+    $loops[] = async(function () use (&$running, $n): void {
+        $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));   // a connection per loop
+        while ($running) {
+            $job = claim($pdo);
+            if ($job === null) {
+                Cairo\\sleep(1);      // nothing queued: look again in a second
+                continue;
+            }
+            sendEmail($job['payload']);          // half a second of waiting: the other loops run
+            $pdo->prepare("UPDATE jobs SET status = 'done', finished_at = now() WHERE id = ?")
+                ->execute([$job['id']]);
+            echo "loop $n: job {$job['id']} done\\n";
+        }
+    });
+}
+
+$stop->recv();                       // waits here until SIGTERM or Ctrl-C arrives
+$running = false;
+await(all($loops));                  // the loops finish the job in hand
+"""
+
+# Cut from native-functions.md and native-functions-rust.md.
+CODE_GO = """// geo/geo.go
+package geo
+
+import (
+	"context"
+
+	"github.com/cairophp/cairo"
+)
+
+func init() {
+	cairo.QuickFunc("geo.distance", func(in Points) (float64, error) {
+		return haversine(in.From, in.To), nil
+	})
+	cairo.Func("geo.geocode", func(ctx context.Context, in Query) (Place, error) {
+		return askTheGeocoder(ctx, in.Q)
+	})
+}
+"""
+
+CODE_RUST = """// src/lib.rs
+#[derive(Deserialize)]
+pub struct Target {
+    host: String,
+    port: u16,
+    timeout_ms: Option<u64>,
+}
+
+/// Whether something accepts a connection there.
+fn check(ctx: &cairo::Context, target: Target) -> Result<Check, cairo::Error> {
+    connect(&target, ctx.remaining())
+}
+
+cairo::module! {
+    waits "monitor.check" => check,
+}
+"""
+
+CODE_NATIVE_PHP = """use function Native\\Geo\\distance;      // the Go function
+use function Native\\Geo\\geocode;
+use function Native\\Monitor\\check;     // the Rust function
+
+$km = distance(from: $cairo, to: $alexandria);
+$place = geocode(q: 'Cairo');        // waits on the fiber, like a query
+$db = check('10.0.0.5', 5432, timeout_ms: 500);   // ['up' => true, 'ms' => 1.8]
+"""
+
 INSTALL_CLI = """curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
 cairo init
 cairo serve --watch
@@ -465,7 +586,7 @@ cairo serve server.php
 # What a developer pastes into a coding agent. Plain text: the agent reads
 # it, so it names each command and file in full, and never guesses the
 # framework (the CLI does not either): it asks.
-INSTALL_AGENT = """Set this project up to run on Cairo, the PHP application server (https://github.com/cairophp/cairo), and learn how to build on it.
+INSTALL_AGENT = """Set this project up to run on Cairo, the runtime for PHP apps (https://github.com/cairophp/cairo), and learn how to build on it.
 
 1. Install the cairo CLI, unless `cairo version` already works:
 - Linux or macOS: curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
@@ -491,19 +612,21 @@ def block(src: str, lang: str) -> str:
 
 
 def build_landing() -> str:
-    head, rows, bars = bench_parts()
+    bench = bench_parts()
     lg = logo_svg()
     out = (SRC / "landing.html").read_text()
     parts = {
-        "LOGO": lg, "CARDS": art.cards_html(), "RELEASE": RELEASE,
+        "LOGO": lg, "CARDS": art.cards_html(), "INSIDE": art.cards_html(art.INSIDE), "RELEASE": RELEASE,
         "HERO_BG": " ".join(re.sub(r"<!--.*?-->", "", (SRC / "hero-bg.svg").read_text(), flags=re.S).split()),
         "ICON_GITHUB": art.icon("github"), "ICON_ARROW": art.icon("arrow"), "ICON_THEME": art.icon("theme"),
         "INSTALL_CLI": block(INSTALL_CLI, "sh"), "INSTALL_GO": block(INSTALL_GO, "sh"),
         "INSTALL_RUNTIME": block(INSTALL_RUNTIME, "sh"), "INSTALL_AGENT": block(INSTALL_AGENT, "text"),
-        "CODE_HERO": panel(CODE_HERO, "php"),
+        "CODE_HERO": panel(CODE_HERO, "php"), "CODE_WAIT": panel(CODE_WAIT, "php"),
+        "CODE_WORKER": panel(CODE_WORKER, "php"), "CODE_GO": panel(CODE_GO, "go"),
+        "CODE_RUST": panel(CODE_RUST, "rust"), "CODE_NATIVE_PHP": panel(CODE_NATIVE_PHP, "php"),
         "CODE_PAR": panel(CODE_PAR, "php"), "CODE_GRPC": panel(CODE_GRPC, "php"),
         "CODE_WS": panel(CODE_WS, "php"), "CODE_POOL": panel(CODE_POOL, "php"),
-        "BENCH_HEAD": head, "BENCH_ROWS": rows, "BARS": bars,
+        "BENCH_SHIPPED": bench["shipped"], "BENCH_JIT": bench["jit"], "BENCH_NOJIT": bench["nojit"],
     }
     for sid in ("journey", "mode-fibers", "mode-isolated", "mode-classic", "mode-plain", "mode-cli",
                 "blocking-fpm", "blocking-shared", "nonblocking-how", "nonblocking-turns", "nonblocking-lock"):
@@ -543,9 +666,21 @@ LANDING_JS = """<script>
 </script>"""
 
 
-def head(title: str, desc: str, css: str, fragment: bool, lang: str = "en", root: str = "", extra: str = "") -> str:
+SITE = "https://cairophp.github.io/docs/"
+
+
+def share_tags(title: str, desc: str) -> str:
+    """What a link to the landing page shows on X, LinkedIn, Slack and the like."""
+    t, d = html.escape(title), html.escape(desc)
+    return (f'<meta property="og:type" content="website">\n<meta property="og:url" content="{SITE}">\n'
+            f'<meta property="og:title" content="{t}">\n<meta property="og:description" content="{d}">\n'
+            f'<meta property="og:image" content="{SITE}og.png">\n<meta property="og:image:width" content="1200">\n'
+            f'<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n')
+
+
+def head(title: str, desc: str, css: str, fragment: bool, lang: str = "en", root: str = "", extra: str = "", share: str = "") -> str:
     meta = (f'<title>{title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
-            f'<meta name="description" content="{html.escape(desc)}">\n'
+            f'<meta name="description" content="{html.escape(desc)}">\n{share}'
             f'<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">\n{FONTS}\n{extra}<style>{css}</style>\n')
     if fragment:
         return meta
@@ -562,13 +697,16 @@ def main():
     ill_css, ill_js = (SRC / "ill.css").read_text(), f'<script>{(SRC / "ill.js").read_text()}</script>'
     landing += ill_js
     landing_css = (SRC / "landing.css").read_text() + ill_css
-    ldesc = "Cairo is a PHP application server in one Go binary: HTTP and gRPC declared in PHP, every request in its own fiber."
+    ltitle = "Cairo: a modern runtime for PHP apps"
+    ldesc = ("Cairo is a modern runtime for PHP apps: one binary with PHP inside that serves HTTP, gRPC and WebSockets, "
+             "runs commands and workers, and is non-blocking for database queries and API calls.")
+    share = share_tags(ltitle, ldesc)
     end = "</body>\n</html>\n"
     # English is built as it always was when there is no other language; a language adds its own CSS only.
     for name, fragment in (("pages", False), ("artifact", True)):
         out = ROOT / "out" / name
         out.mkdir(parents=True, exist_ok=True)
-        (out / "index.html").write_text(head("Cairo", ldesc, landing_css, fragment) + landing + ("" if fragment else end))
+        (out / "index.html").write_text(head(ltitle, ldesc, landing_css, fragment, share=share) + landing + ("" if fragment else end))
         for lang in (langs if name == "pages" else ["en"]):
             ui = UI[lang]
             css = (SRC / "docs.css").read_text() + ill_css
@@ -586,6 +724,7 @@ def main():
                                          + body + end)
         for n in ("cairo", "favicon"):
             (out / f"{n}.svg").write_text((SRC / "logos" / f"{n}.svg").read_text())
+        (out / "og.png").write_bytes((SRC / "og.png").read_bytes())   # the image a shared link shows
         # The animated explainer is a page of its own, complete as it is.
         (out / "how-cairo-works.html").write_text((SRC / "how-cairo-works.html").read_text())
         agents.write(out, markdown, SCENES, RELEASE)

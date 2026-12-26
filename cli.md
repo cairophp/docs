@@ -167,8 +167,9 @@ echo '<?php echo PHP_SAPI;' | /usr/local/bin/cairo   # cli
 At a terminal, or with nothing on its standard input, `cairo` alone prints
 its usage.
 
-`serve`, `php`, `gen`, `version` and `help` are always Cairo's own commands,
-also next to a file of that name.
+Cairo's own commands (`serve`, `php`, `gen`, `funcs`, `skills`, `admin`,
+`version` and `help`) are always the commands, also next to a file of that
+name: `cairo php admin` runs a script named `admin`.
 
 ## Queue workers and other long commands
 
@@ -293,8 +294,7 @@ export CAIRO_PHP_CLI=/usr/bin/php     # a path, or a name on PATH
 cairo php artisan horizon             # runs /usr/bin/php artisan horizon
 ```
 
-This is how servers that keep PHP's command line apart from the server
-work, FrankenPHP's image among them. It applies to `cairo php`, to the
+It applies to `cairo php`, to the
 [name `php`](#the-name-php) and to the commands that PHP code starts through
 `PHP_BINARY`. The process becomes that PHP: the arguments, the signals and
 the exit status are its own. The server is not affected: `cairo serve`

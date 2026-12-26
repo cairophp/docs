@@ -33,7 +33,12 @@ with PHP's meaning ([the table](tls.md#the-contexts-ssl-options)):
 `peer_name`, `peer_fingerprint`, `cafile`, `capath`, `local_cert`,
 `local_pk`, `passphrase`, `SNI_enabled`, `SNI_server_name`,
 `min_proto_version`, `max_proto_version` and `alpn_protocols`. Any other
-option throws. Failures
+option throws. A file name among them is read as a stream's is
+([the same section](tls.md#the-contexts-ssl-options)): a relative one from
+the working directory, and `local_cert` and `local_pk` from inside
+`open_basedir`. The `cert`
+and the `key` of `listen('tls', ...)` are read by the same two rules (in
+releases after 0.20.0). Failures
 throw `Cairo\Net\NetException` with a `kind` (`dial`, `tls`, `timeout`,
 `closed`, `eof`, `not_found`, ...); `TimeoutException` for timeouts.
 

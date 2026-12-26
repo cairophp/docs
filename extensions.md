@@ -9,7 +9,7 @@ ways to give an app the extensions it needs, each with PHP's own tools:
 |---|---|---|---|
 | What it is | Cairo built against the official `php` image's own PHP | The release binary, linked against glibc, which loads extensions | The static binary with more extensions built in |
 | How you add one | `docker-php-ext-install`, `pecl install` or `install-php-extensions` in your Dockerfile, as for any `php` image | `phpize`, `./configure`, `make install` with its kit | `cairo ext add`, then `cairo build`, with the builder image |
-| Runs on | Docker (Debian trixie) | Any Linux with glibc 2.36 or newer | Any Linux, `FROM scratch` too |
+| Runs on | Docker (Debian trixie) | Any Linux with glibc 2.38 or newer | Any Linux, `FROM scratch` too |
 | Extensions | Shared (`.so`), loaded at start like PHP's | Shared (`.so`), loaded at start like PHP's | Linked in |
 
 Pick the native image when the app needs extensions and runs in a
@@ -36,7 +36,7 @@ are thread-safe). Its PHP, its php.ini directory and its tools are the `php`
 image's, so an extension goes in the way the `php` image documents:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.18-php8.5-trixie
+FROM ghcr.io/cairophp/cairo:0.20-php8.5-trixie
 USER root
 RUN docker-php-ext-install pdo_mysql intl \
     && pecl install redis \
@@ -51,10 +51,10 @@ threads load the same.
 
 | Tag | What it follows |
 |---|---|
-| `0.18.0-php8.4-trixie` | That release with PHP 8.4, never moved |
-| `0.18-php8.4-trixie` | The newest `0.18.x` with PHP 8.4 |
+| `0.20.0-php8.4-trixie` | That release with PHP 8.4, never moved |
+| `0.20-php8.4-trixie` | The newest `0.20.x` with PHP 8.4 |
 | `php8.4-trixie` | The newest release with PHP 8.4 |
-| `0.18-trixie`, `trixie` | The same, with the newest PHP |
+| `0.20-trixie`, `trixie` | The same, with the newest PHP |
 
 The same goes for `php8.3`, `php8.5` and `php8.6`. The image starts as the
 Alpine one does ([Docker](docker.md#an-image-for-your-app)): it runs
@@ -75,8 +75,10 @@ and architecture: `cairo-php8.5-linux-amd64-gnu` and so on, and
 `cairo-linux-amd64-gnu` with the newest PHP. It has the same PHP and the same
 extensions as the static binary, and it is static too except for glibc, which
 it uses from the system: that is what lets it load an extension. It needs
-glibc 2.36 or newer (Debian 12, Ubuntu 24.04, RHEL 10 and the distributions
-of their time), and runs on any of them.
+glibc 2.38 or newer (Debian 13, Ubuntu 24.04, RHEL 10 and the distributions
+of their time), and runs on any of them. Up to Cairo 0.18 it was built on
+Debian 12 and needed glibc 2.36: on Debian 12, use the static binary or an
+image.
 
 An extension must be built for exactly that PHP, so the release has a kit
 next to each glibc binary, `cairo-php8.5-linux-amd64-gnu-dev.tar.gz`: that
@@ -157,8 +159,12 @@ What the build is safe against:
 - **The build reading the app.** Docker is sent the pins and the folders
   that `build:` names: no `.env`, no `.git`.
 - **Known vulnerabilities.** Packagist's advisories of the pinned PIE
-  packages are printed; `--strict` refuses to build with one. PECL
-  publishes none.
+  packages are printed, by the tagged versions that Packagist has for the
+  pinned commit (a pin whose version label is another commit's says so);
+  `--strict` refuses to build with one, and with one that may apply: an
+  advisory whose affected versions it cannot read, and every advisory of
+  a package pinned at a commit that is no tagged version. It is named,
+  for you to check. PECL publishes none.
 
 A library that an extension links needs its static version on Alpine: name
 its packages in `build.apk` of `cairo.yml` (`zstd-dev`, `zstd-static`). An
@@ -168,7 +174,7 @@ instead: `cairo build --debian` builds the same pins on it.
 Without the CLI, the builder takes the lock itself, in the same two steps:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo-builder:0.19-php8.6 AS build
+FROM ghcr.io/cairophp/cairo-builder:0.20-php8.6 AS build
 COPY cairo.lock /app/cairo.lock
 COPY ext/ /app/ext/
 USER builder
@@ -197,7 +203,7 @@ an hour on four cores). It is for a binary of your own outside an app:
 ```sh
 git clone https://github.com/cairophp/cairo && cd cairo
 docker build -f Dockerfile.static --output dist \
-  --build-arg PHP_VERSION=8.5.13 \
+  --build-arg PHP_VERSION=8.5.14 \
   --build-arg PECL_EXTENSIONS="apcu-5.1.28=ca9c1820810a168786f8048a4c3f8c9e3fd941407ad1553259fb2e30b5f057bf" \
   --build-arg EXTRA_EXTENSIONS="--enable-apcu --enable-shmop" .
 ./dist/cairo php -m

@@ -31,25 +31,32 @@ def icon(name: str) -> str:
     return _ICON.format(ICONS[name])
 
 
+# What the binary is made of: the first section after the hero.
+INSIDE = [
+    ("code", "PHP itself", "PHP 8.3 to 8.6, thread-safe, with opcache and the usual extensions built in. <code>cairo php</code> is its command line. No PHP on the machine, no PHP-FPM.", "install", "Install"),
+    ("globe", "Servers", "A full PHP application server: HTTP/2, HTTPS with automatic certificates, gRPC, WebSockets and Server-Sent Events. No nginx or PHP-FPM in front.", "http-server", "HTTP server"),
+    ("layers", "A scheduler", "Each request runs in its own fiber. A wait suspends that fiber alone and the thread runs the others. Time slices keep one heavy request from holding the rest.", "how-it-works", "How it works"),
+    ("branch", "A concurrency library", "<code>async()</code>, <code>await()</code>, channels, <code>select()</code>, deadlines, connection pools and <code>offload()</code> for CPU work.", "concurrency", "Concurrency API"),
+    ("box", "The command line", "<code>cairo</code> installs the runtime an app pins, serves it, runs its commands and workers, adds extensions and builds its binary.", "cairo-cli", "The cairo CLI"),
+    ("zap", "Go and Rust", "Functions and whole routes of your app in Go or Rust, compiled into the same binary and called from PHP as PHP functions.", "native-functions", "Native functions"),
+]
+
 CARDS = [
     ("globe", "HTTP, HTTP/2, HTTPS", "Routes and middleware declared in PHP, served by Go's net/http. Let's Encrypt certificates on their own, limits on every body and every write.", "http-server", "HTTP server"),
     ("swap", "gRPC, no protoc", "Unary and streaming calls, health and reflection. <code>cairo gen</code> writes typed classes, a service interface and a client.", "grpc", "gRPC"),
-    ("pulse", "Real time", "Server-Sent Events, WebSockets with topics, and a Mercure hub in the binary. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
-    ("branch", "async, channels, deadlines", "<code>async()</code>, <code>all()</code>, <code>Channel</code> and <code>select()</code>, with a context whose deadline stops the query that waits.", "concurrency", "Concurrency API"),
-    ("hook", "Your PHP, unchanged", "PDO, curl, streams, <code>sleep()</code> and DNS wait on the fiber. The C extensions that were measured do too as soon as they are loaded.", "nonblocking", "Waits without a hook"),
-    ("cpu", "Offload threads", "<code>Cairo\\offload()</code> runs CPU work on threads of its own, so a long loop never holds the requests of a thread.", "concurrency", "Offload"),
-    ("layers", "Every kind of app", "Fibers for new code, Laravel and Symfony, isolated mode for apps with globals, classic mode for WordPress, and the PHP command line.", "modes", "Modes"),
+    ("pulse", "Real time", "Server-Sent Events, WebSockets, and topics that reach both. A listener costs Go, not a PHP thread.", "websockets", "WebSockets and topics"),
     ("clock", "Reload, no dropped request", "<code>--watch</code> in development, a signal in production: threads are replaced a quarter at a time.", "reload", "Reloading the code"),
     ("shield", "Built to be watched", "Prometheus metrics, health probes, OpenTelemetry traces, and a log that names slow requests and what blocks.", "observability", "Observability"),
-    ("code", "Your Go and Rust, inside", "Functions of your app in Go or Rust, compiled into the binary, are PHP functions: <code>Native\\Geo\\distance($a, $b)</code>. They call PHP handlers back.", "native-functions", "Native functions"),
-    ("box", "One command builds it", "The builder image compiles your Go modules and Rust library into the binary, and checks them for known vulnerabilities first.", "native-functions--building-a-binary-with-your-functions", "The builder image"),
     ("bolt", "Cached and compressed", "<code>->cache()</code> answers repeated requests from Go without PHP, and <code>compress()</code> sends zstd, gzip or Brotli while the thread moves on.", "response-cache", "Response cache"),
+    ("cpu", "Time slices", "A request that computes for 5 ms gives way to the other requests of its thread and goes on after them. On by default, with nothing to set.", "time-slices", "Time slices"),
+    ("hook", "Overload", "Given more requests than it can run, Cairo serves the newest first once the oldest is old, so most clients are still answered in time. <code>maxQueueWait()</code> refuses the rest with a 503.", "overload", "Overload"),
+    ("lock", "Supervision", "A fatal error ends one PHP thread, not the server. Its requests get a 500, a fresh thread takes its place, and the others serve on.", "supervision", "Thread supervision"),
 ]
 
 
-def cards_html() -> str:
+def cards_html(cards=None) -> str:
     out = []
-    for ic, title, text, page, link in CARDS:
+    for ic, title, text, page, link in cards or CARDS:
         out.append(f'<article class="card"><div class="ic">{icon(ic)}</div><h3>{title}</h3><p>{text}</p>'
                    f'<a href="docs.html#{page}">{link} →</a></article>')
     return "".join(out)

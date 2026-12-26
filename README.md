@@ -33,7 +33,7 @@ them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
 - [How it works](how-it-works.md)
 - [How Cairo works, animated: a request through the whole process](https://cairophp.github.io/docs/how-cairo-works.html)
 - [Stability: what a release may change](stability.md)
-- [Upgrading to 0.18](upgrading.md)
+- [Upgrading to 0.20](upgrading.md)
 
 ## API
 
@@ -50,7 +50,6 @@ them ([`cairo skills publish`](command-line.md#cairo-skills-publish)).
 - [Compression: zstd, Brotli and gzip](compression.md)
 - [Streamed answers, Server-Sent Events and files](streaming.md)
 - [WebSockets and topics](websockets.md)
-- [The Mercure hub](mercure.md)
 - [TLS for outgoing connections](tls.md)
 
 ## Concurrency
@@ -139,7 +138,7 @@ code blocks start with the file's name (`<?php // server.php`), so a reader
 knows where each one goes.
 
 [api.md](api.md) is generated from the stubs of a release:
-`python3 site/api.py path/to/stubs/cairo.php v0.18.0 > api.md`.
+`python3 site/api.py path/to/stubs/cairo.php v0.20.0 > api.md`.
 
 A line `<!-- illustration: name -->` in a page shows an animated illustration
 there on the site (GitHub shows nothing): the code on the left and what Cairo

@@ -130,7 +130,7 @@ h1 .accent { color: var(--accent); display: block; }
 .steps li { counter-increment: s; color: var(--muted); font-size: 0.93rem; border-top: 1px solid var(--ink); padding-top: 0.9rem; }
 .steps li::before { content: "0" counter(s); display: block; font: 500 0.75rem var(--mono); color: var(--accent); margin-bottom: 0.4rem; }
 .steps b { color: var(--ink); font-weight: 600; }
-.how .ill { margin-top: 2.4rem; }
+.how .ill, .inside .ill { margin-top: 2.4rem; }
 
 /* tabs */
 .tabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
@@ -182,6 +182,12 @@ h1 .accent { color: var(--accent); display: block; }
 .bench .me { color: var(--ink); background: var(--accent-bg); }
 .bench th.me { color: var(--accent); }
 .bench .best { font-weight: 600; color: var(--ink); }
+.bench-tabs { margin-top: 2rem; }
+.bench-tabs .tabpanel { padding-top: 1.2rem; }
+.bench-note { color: var(--muted); font-size: 0.92rem; margin: 0 0 1.1rem; max-width: 52rem; }
+.bench-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
+.bench-charts .bar { grid-template-columns: 6.3rem minmax(0, 1fr) 4rem; }
+.bench tbody th { text-align: left; font-weight: 600; font-size: 0.8rem; white-space: nowrap; }
 .fine { color: var(--dim); font-size: 0.84rem; margin-top: 1.2rem; max-width: 52rem; }
 
 /* production */
@@ -213,17 +219,40 @@ h1 .accent { color: var(--accent); display: block; }
 .hl .nv, .hl .vg, .hl .vc { color: var(--code-var); }
 .hl .c, .hl .c1, .hl .cm, .hl .ch, .hl .cs, .hl .cp { color: var(--code-muted); font-style: italic; }
 
+/* the runtime sections */
+.runs { margin: 1.1rem 0 0; font-size: 0.9rem; color: var(--dim); }
+.runs a { color: var(--muted); font-weight: 500; }
+.runs a:hover { color: var(--accent); }
+.how-head { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; margin: 3.2rem 0 0; }
+.demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 2rem; }
+.demo-grid .editor { margin-top: 0; min-width: 0; }
+.demo-grid + .sub { margin-top: 2rem; }
+.native .fine a { font-weight: 500; }
+.fine svg { width: 14px; height: 14px; vertical-align: -2px; }
+h2 .accent { color: var(--accent); }
+h2 code { font-family: var(--mono); font-size: 0.86em; font-weight: 600; letter-spacing: -0.04em; background: none; border: 0; padding: 0; color: var(--accent); }
+.win pre, .editor pre { tab-size: 4; }
+.prod-grid .eyebrow { color: var(--accent); margin: 0 0 0.8rem; }
+.cmds { margin: 1.6rem 0 0; border-top: 1px solid var(--line); }
+.cmds > div { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1rem; padding: 0.8rem 0.2rem; border-bottom: 1px solid var(--line); }
+.cmds dt code { font: 500 0.84rem var(--mono); color: var(--ink); background: none; border: 0; padding: 0; white-space: nowrap; }
+.cmds dd { margin: 0; color: var(--muted); font-size: 0.93rem; }
+.tool-side { display: grid; gap: 1.6rem; min-width: 0; }
 @media (max-width: 960px) {
-  .hero-grid, .prod-grid, .bench-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero-grid, .prod-grid, .bench-grid, .demo-grid { grid-template-columns: minmax(0, 1fr); }
+  .bench-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .path-grid, .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
   body { font-size: 16px; }
-  .nav-row { gap: 0.8rem; } .nav nav { gap: 0.8rem; font-size: 0.9rem; } .nav nav a[href="#benchmarks"] { display: none; }
+  .nav-row { gap: 0.8rem; } .nav nav { gap: 0.8rem; font-size: 0.9rem; } .nav nav a[href="#benchmarks"], .nav nav a[href="how-cairo-works.html"] { display: none; }
   .path-grid, .cards, .steps { grid-template-columns: minmax(0, 1fr); }
   .gh span { display: none; }
+  .cmds > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .win pre, .editor pre { font-size: 0.74rem; }
-  .bar { grid-template-columns: 5.5rem minmax(0, 1fr) 3.2rem; }
+  .bar, .bench-charts .bar { grid-template-columns: 5.5rem minmax(0, 1fr) 3.6rem; }
+  .bench-charts { grid-template-columns: minmax(0, 1fr); }
+  .bench-tabs .tabs [role="tab"] { padding-inline: 0.55rem; font-size: 0.88rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }

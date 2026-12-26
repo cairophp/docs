@@ -1,8 +1,8 @@
 # A Laravel app on Cairo, through Octane
 
 Laravel runs on Cairo through [Laravel Octane](https://laravel.com/docs/octane)
-and the `cairophp/laravel-octane` driver, like it runs on FrankenPHP, Swoole
-or RoadRunner: your app boots once per thread and serves many requests. You
+and the `cairophp/laravel-octane` driver, like it runs on Swoole or
+RoadRunner: your app boots once per thread and serves many requests. You
 will serve a new Laravel app, make a page call two services at once with
 `Octane::concurrently()`, try fiber mode, serve the app without Octane, and
 run the queue worker and the scheduler on the same binary.
@@ -84,7 +84,7 @@ cairo php artisan octane:start --server=cairo --workers=4
 curl 127.0.0.1:8000/dashboard        # "took_ms": about 300, not 600
 ```
 
-On FrankenPHP and RoadRunner `concurrently()` runs the closures one after
+On RoadRunner `concurrently()` runs the closures one after
 another; on Swoole each is serialized and sent to a task worker. On Cairo
 they run inside the request, as fibers of it, with the request's own app
 and container, so a closure may use anything the request can.
@@ -130,6 +130,17 @@ What differs from isolated mode:
   `function_exists()`.
 - Output a request `echo`es instead of returning a response goes to the
   server's output, not to its client.
+- `$_SERVER`, `$_GET` and the other superglobals are not a request's own:
+  read the request through `request()` ([the modes side by
+  side](choose-a-mode.md#the-modes-side-by-side)).
+- Laravel's `file` session driver cleans old sessions inside a request now
+  and then (`lottery` in `config/session.php`, 2 requests in 100): it walks
+  the whole sessions folder. With a very large folder that is one long
+  stretch of PHP, which holds its thread, and the [blocking
+  detector](../blocking.md) names it (`FileSessionHandler->gc()`). Keep
+  sessions in Redis, where they expire by themselves, or in the database,
+  where the cleanup is one query, or set the lottery to `[0, 100]` and run
+  `php artisan session:garbage-collect` (Laravel 13) on a schedule.
 
 This is the driver from 0.4 on, with Cairo 0.12.1. Fiber mode is served by
 [cairophp/laravel](https://github.com/cairophp/laravel), which the driver
@@ -159,6 +170,10 @@ itself, with no artisan in between. Packages that follow requests by
 Octane's events (Laravel Telescope, for one) keep working: the runtime fires
 them. Its [README](https://github.com/cairophp/laravel) has the settings,
 the connection pools and what stays shared between requests.
+
+On MySQL or MariaDB, two lines in `config/database.php` halve the round trips
+of every query, in each of the ways above:
+[One round trip a statement in Laravel](../mysql.md#one-round-trip-a-statement-in-laravel).
 
 ## 6. Reload, queues and the scheduler
 

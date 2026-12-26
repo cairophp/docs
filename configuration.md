@@ -8,7 +8,7 @@ the middleware and the handlers. A file is optional: an app without one is
 configured in `server.php` and with flags, as before.
 
 ```yaml
-cairo: "0.18"
+cairo: "0.20"
 php: "8.4"
 
 app:
@@ -63,8 +63,14 @@ a working app with one.
   [CLI](cairo-cli.md) does, and names the file it found.
 - `cairo php` in that directory starts PHP with the file's php.ini and its
   `ini:` settings, before its own `-d` options, when the file belongs to
-  you or to root (name another user's with `CAIRO_CONFIG`). The PHP that
-  the script starts (`PHP_BINARY`) goes by the same file.
+  you or to root, and is a file (not a FIFO or a device) reached through a
+  link only that you or root made (name another user's with
+  `CAIRO_CONFIG`). `cairo admin` takes the socket from the same file under
+  the same rule. The PHP that
+  the script starts (`PHP_BINARY`) goes by the same file, and reads it
+  under the same rule again: a file that someone else put in its place
+  meanwhile is refused there too. A file that the script names in
+  `CAIRO_CONFIG` for it is read as any named file.
 - The binary run as PHP itself (installed as `php`, as in the images, or
   started with PHP's own arguments) reads only the file that
   `CAIRO_CONFIG` names, never one in the directory it runs in: `php -l`
@@ -103,7 +109,9 @@ quoted. An error about a value from the environment names its
 
 `--php-ini` or `CAIRO_PHP_INI` still name another file. `ini:` cannot set
 `max_execution_time` or `max_input_time`: a request's deadline is
-`Middleware::timeout()` ([Context and deadlines](context.md)).
+`Middleware::timeout()` ([Context and deadlines](context.md)). Nor can it,
+or a php.ini or `-d`, turn on `opcache.huge_code_pages`: Cairo puts its own
+code on huge pages (`--huge-pages`).
 
 The php.ini that `cairo init` writes is for production: opcache on, with
 `opcache.validate_timestamps = 0` (`--watch` and a [reload](reload.md) still
@@ -130,7 +138,7 @@ assertions compiled out.
 
 | Key | Default | What it sets (and its `server.php` setter) |
 |---|---|---|
-| `cairo` | none | The Cairo the app runs on: `"0.18"` (the newest 0.18.x) or `"0.18.1"`. The CLI installs it; a runtime of another version warns |
+| `cairo` | none | The Cairo the app runs on: `"0.20"` (the newest 0.20.x) or `"0.20.1"`. The CLI installs it; a runtime of another version warns |
 | `php` | none | The PHP version, `"8.4"`. The CLI installs the runtime with it |
 | `app.entry` | none | The file `cairo serve` serves with no argument: `server.php`, `public/index.php` |
 | `app.framework` | `none` | `none`, `laravel` or `symfony`: what the CLI sets up and writes into the app's Dockerfile |
@@ -140,6 +148,7 @@ assertions compiled out.
 | `threads` | `auto`: one per CPU the process may use | PHP request threads (`threads()`) |
 | `offload_threads` | `auto` | Threads for `offload()` jobs (`offloadThreads()`) |
 | `limits.max_in_flight` | 0: none | Requests at once ([Overload](overload.md); `maxInFlight()`) |
+| `limits.max_running` | 0: all | Isolated mode: how many threads run a request at a time ([Isolated mode](isolated-mode.md#many-threads-a-few-of-them-running); `maxRunning()`) |
 | `limits.max_queue_wait` | 0: none | How long a request may wait for its turn (`maxQueueWait()`) |
 | `limits.newest_first_after` | `100ms`; 0 keeps the order of arrival | When a queue serves its newest first (`newestFirstAfter()`) |
 | `limits.max_requests` | 0: never | A thread is replaced after this many requests (`maxRequests()`) |
@@ -164,7 +173,7 @@ assertions compiled out.
 | `diagnostics.detect_blocking` | off | [Finding blocking code](blocking.md) (`detectBlocking()`) |
 | `diagnostics.detect_leaks` | off | The leak detector (`detectLeaks()`) |
 | `tracing` | off | `service`, `endpoint`, `sample` ([Tracing](observability.md); `tracing()`) |
-| `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` |
+| `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off`, `no` and `0` too, in any case, from Cairo 0.19) |
 | `build.extensions`, `build.pecl` | none | PHP extensions of the app's own runtime, which the CLI builds ([`cairo ext`](cairo-cli.md#extensions-and-native-functions)): PHP's own by name, PECL packages as `name` or `name-version` |
 | `build.pie` | none | PIE packages: `package` (`vendor/name`), `version` (a Composer constraint) and `options` (of its configure, `--enable-x`, `--with-x=value`) |
 | `build.folders` | none | Extensions in folders of the app: `path` (below the app's folder) and `options` |

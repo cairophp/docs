@@ -69,6 +69,14 @@ the jobs of every request one after the other. A `putenv()` in a job is that
 job's: the next job starts again from the environment `server.php` left on
 that thread.
 
+The same holds for the rest of what a request begins with: a job begins
+with the output buffers, the values of the registered statics and the
+default locale (`Locale::setDefault()`) that the offload thread had once
+`server.php` ran, and with no seed of `mt_srand()`. A buffer that a job left
+open is dropped with what it holds. As on a request thread, an object in a
+registered static is the same object for every job and an array is a copy,
+and the time zone and the statics nobody registered are the thread's.
+
 ## The default locale
 
 In fiber mode PHP's default locale (ext/intl: `Locale::setDefault()`, the
@@ -88,6 +96,29 @@ In isolated mode a thread has one request at a time, and the locale stays
 as a request left it, like every other ini setting there. `setlocale()` is
 the C library's and the whole process's, in every mode: do not call it in a
 request.
+
+## The last error of a call
+
+What PHP keeps of the last error of a call is each request's own too, in
+fiber and isolated mode, from Cairo 0.19: `error_get_last()`,
+`json_last_error()`, `preg_last_error()`, libxml's errors
+(`libxml_get_errors()`, and `libxml_get_last_error()` also where it reads
+libxml2's own), `openssl_error_string()`, `intl_get_error_code()` and
+`intl_get_error_message()`, `mysqli_connect_errno()` and
+`mysqli_connect_error()`, `socket_last_error()` with no socket,
+`posix_get_last_error()` and, from 0.20,
+`DateTime::getLastErrors()`. A request starts with
+none, and after a wait of any kind (a sleep, a query, an `await()`, a call
+into Go, a [time slice](time-slices.md) that made it give way) it reads what
+its own calls left, whatever the thread's other requests did meanwhile. The
+fibers of one request share it, as the code of one request does under PHP.
+An `offload()` job ([concurrency](concurrency.md)) begins with none either: the offload thread
+runs the jobs of every request, and a job does not read what the job before
+it left.
+
+It needs no registration and costs nothing while the requests that take
+turns on a thread hold no error. Between two requests that each hold one,
+it is moved at the switch: about half a microsecond for each wait.
 
 ## Finding statics that hold request state
 

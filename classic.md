@@ -101,8 +101,10 @@ for the clients that accept it, as [`$http->compress()`](compression.md)
 has it for a declaration), `--php-ini`, `--watch`. Without
 `--timeout`, php.ini's `max_execution_time` is the deadline, as under
 PHP-FPM, but in wall time (PHP-FPM counts CPU time on Linux), and
-`set_time_limit()` does not change it. With neither, a request has no
-deadline.
+`set_time_limit()` does not change it. It is the value that PHP itself
+reads for the server, also under an `open_basedir`; one that php.ini gives
+inside a `[PATH=]` or `[HOST=]` section does not count (in releases after
+0.20.0). With neither, a request has no deadline.
 
 Apart from the deadline, there is no Go middleware without a declaration.
 A folder or a plain file is served as a declared app of `scripts()` alone is
@@ -209,8 +211,8 @@ rounds of 8 s):
 | a post | 54.8 req/s | 57.6 | 61.1 |
 
 PHP-FPM runs a PHP built without thread safety (NTS), which a threaded server
-such as Cairo or FrankenPHP cannot use; that is likely part of its lead, but
-it was not measured apart.
+such as Cairo cannot use; that is likely part of its lead, but it was not
+measured apart.
 
 ## Classic, isolated or fibers
 

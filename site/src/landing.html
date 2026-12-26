@@ -18,19 +18,20 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <a class="pill" href="https://github.com/cairophp/cairo/blob/main/CHANGELOG.md"><b>{{RELEASE}}</b><span>PHP 8.3 to 8.6 · Apache-2.0</span></a>
-        <h1>PHP that waits <span class="accent">without blocking.</span></h1>
-        <p class="lede">Cairo is a PHP application server in one Go binary. Declare HTTP, gRPC and WebSocket servers in PHP, and Go serves them. Every request runs in its own fiber: while one waits on the database, its thread serves the others.</p>
+        <h1>A modern runtime <span class="accent">for PHP apps.</span></h1>
+        <p class="lede">Cairo is one binary with PHP inside. It serves your app over HTTP, gRPC and WebSockets, runs your commands and workers, and is non-blocking for network I/O like database queries and API calls.</p>
         <div class="cta">
           <a class="btn btn-main" href="docs.html#first-app">Build your first app {{ICON_ARROW}}</a>
-          <a class="btn btn-line" href="docs.html#overview">Reference</a>
+          <a class="btn btn-line" href="#inside">What is inside</a>
         </div>
+        <p class="runs">Runs <a href="docs.html#laravel">Laravel</a> · <a href="docs.html#symfony">Symfony</a> · <a href="docs.html#wordpress">WordPress</a> · <a href="docs.html#first-app">your own PHP</a></p>
         <div class="install">
           <div class="install-bar">
             <div class="tabs" role="tablist" aria-label="Install">
               <button type="button" role="tab" id="t-i-cli" aria-selected="true" aria-controls="p-i-cli">Linux &amp; macOS</button>
               <button type="button" role="tab" id="t-i-win" aria-selected="false" aria-controls="p-i-win">Windows</button>
               <button type="button" role="tab" id="t-i-agent" aria-selected="false" aria-controls="p-i-agent">AI agent</button>
-              <button type="button" role="tab" id="t-i-runtime" aria-selected="false" aria-controls="p-i-runtime">Server only</button>
+              <button type="button" role="tab" id="t-i-runtime" aria-selected="false" aria-controls="p-i-runtime">Runtime only</button>
             </div>
             <button type="button" class="copy" data-copy=".install">Copy</button>
           </div>
@@ -40,19 +41,38 @@
           <div class="tabpanel" role="tabpanel" id="p-i-runtime" aria-labelledby="t-i-runtime" hidden>{{INSTALL_RUNTIME}}<p class="install-note">The runtime alone, for a Linux server or an <a href="docs.html#docker">image</a> of your own: one static binary with PHP inside.</p></div>
         </div>
       </div>
-      <div class="hero-demo" aria-label="Example: one PHP thread serves fifty requests that each wait a second">
+      <div class="hero-demo" aria-label="Example: one command serves the app, runs its commands and builds its binary">
+        <div class="win term">
+          <div class="win-bar"><span>terminal</span></div>
+<pre><code><span class="p">$</span> cairo serve --watch                     <span class="dim"># HTTP, gRPC, WebSockets</span>
+<span class="dim">level=INFO msg="http server listening" addr=127.0.0.1:8000</span>
+<span class="p">$</span> cairo php artisan queue:work             <span class="dim"># commands and workers</span>
+<span class="p">$</span> cairo ext add --pie phpredis/phpredis   <span class="dim"># pinned in cairo.lock</span>
+<span class="p">$</span> cairo build                             <span class="dim"># your own static binary</span></code></pre>
+        </div>
         <div class="win">
           <div class="win-bar"><span>server.php</span></div>
           {{CODE_HERO}}
         </div>
-        <div class="win term">
-          <div class="win-bar"><span>terminal</span></div>
-<pre><code><span class="p">$</span> cairo serve server.php
-<span class="dim">level=INFO msg="php threads started" request_threads=1</span>
-<span class="p">$</span> time (seq 50 | xargs -P 50 -I{} curl -s localhost:8080/slow)
-<span class="ok">real    0m1.03s</span>   <span class="dim"># 50 requests, 1 second each, 1 PHP thread</span></code></pre>
-        </div>
       </div>
+    </div>
+  </section>
+
+  <section id="inside" class="inside">
+    <div class="wrap">
+      <p class="eyebrow">What is inside</p>
+      <h2>One binary. Everything a PHP app needs to run.</h2>
+      <p class="sub">Install one file. PHP, the servers and the scheduler are inside it.</p>
+      <div class="cards">{{INSIDE}}</div>
+      <h3 class="how-head">Go holds the network. PHP holds the logic.</h3>
+      <ol class="steps">
+        <li><b>Declare.</b> <code>cairo serve server.php</code> runs your file once. <code>http()</code>, <code>get()</code>, <code>grpc()</code> and <code>service()</code> describe the servers for Go.</li>
+        <li><b>Serve.</b> Go opens the ports, routes, ends TLS, and hands each request to a PHP thread.</li>
+        <li><b>One request, one fiber.</b> A handler that waits on a query, an HTTP call or a sleep pauses only its fiber. The thread runs the others.</li>
+        <li><b>Offload.</b> <code>Cairo\offload()</code> sends CPU work to threads of its own, so a long loop never holds a request thread.</li>
+      </ol>
+      {{ILL_JOURNEY}}
+      <p class="fine"><a href="how-cairo-works.html">How Cairo works, step by step {{ICON_ARROW}}</a></p>
     </div>
   </section>
 
@@ -70,71 +90,29 @@
         <a class="path" href="docs.html#go-and-php"><span class="tag">Go</span><b>Your Go code as PHP functions</b><span>Compiled into the binary and called by name. Go calls your PHP handlers back.</span><code>use function Native\Uptime\check;</code></a>
         <a class="path" href="docs.html#rust-and-php"><span class="tag">Rust</span><b>Your Rust code, the same way</b><span>A crate of yours in the binary. Rust calls PHP back, and loops run beside the requests.</span><code>cairo funcs</code></a>
         <a class="path" href="docs.html#workers"><span class="tag">Commands</span><b>Scripts and queue workers</b><span>The binary is PHP's command line too, and a worker runs jobs side by side.</span><code>cairo php artisan migrate</code></a>
-        <a class="path" href="docs.html#guides"><span class="tag">More</span><b>All eighteen guides</b><span>PostgreSQL, parallel calls, offload, WebSockets, Mercure, workers, production.</span><code>Guides tab →</code></a>
-      </div>
-    </div>
-  </section>
-
-  <section class="how">
-    <div class="wrap">
-      <p class="eyebrow">How it works</p>
-      <h2>Go holds the network. PHP holds the logic.</h2>
-      <ol class="steps">
-        <li><b>Declare.</b> <code>cairo serve server.php</code> runs your file once. <code>http()</code>, <code>get()</code>, <code>grpc()</code> and <code>service()</code> describe the servers for Go.</li>
-        <li><b>Serve.</b> Go opens the ports, routes, ends TLS, and hands each request to a PHP thread.</li>
-        <li><b>One request, one fiber.</b> A handler that waits on a query, an HTTP call or a sleep pauses only its fiber. The thread runs the others.</li>
-        <li><b>Offload.</b> <code>Cairo\offload()</code> sends CPU work to threads of its own, so a long loop never holds a request thread.</li>
-      </ol>
-      {{ILL_JOURNEY}}
-    </div>
-  </section>
-
-  <section class="code-show">
-    <div class="wrap">
-      <p class="eyebrow">Write PHP</p>
-      <h2>Ordinary PHP. The waits overlap.</h2>
-      <p class="sub">Each example is cut from a guide, where it runs as it stands.</p>
-      <div class="editor">
-        <div class="tabs" role="tablist" aria-label="Examples">
-          <button type="button" role="tab" id="t-par" aria-selected="true" aria-controls="p-par">Parallel calls</button>
-          <button type="button" role="tab" id="t-grpc" aria-selected="false" aria-controls="p-grpc">gRPC service</button>
-          <button type="button" role="tab" id="t-ws" aria-selected="false" aria-controls="p-ws">WebSocket rooms</button>
-          <button type="button" role="tab" id="t-pool" aria-selected="false" aria-controls="p-pool">PostgreSQL pool</button>
-        </div>
-        <div class="tabpanel" role="tabpanel" id="p-par" aria-labelledby="t-par">{{CODE_PAR}}<a class="from" href="docs.html#parallel-calls">Guide: Call several services at once {{ICON_ARROW}}</a></div>
-        <div class="tabpanel" role="tabpanel" id="p-grpc" aria-labelledby="t-grpc" hidden>{{CODE_GRPC}}<a class="from" href="docs.html#grpc-service">Guide: A gRPC service and its client {{ICON_ARROW}}</a></div>
-        <div class="tabpanel" role="tabpanel" id="p-ws" aria-labelledby="t-ws" hidden>{{CODE_WS}}<a class="from" href="docs.html#chat-room">Guide: A chat room with WebSockets {{ICON_ARROW}}</a></div>
-        <div class="tabpanel" role="tabpanel" id="p-pool" aria-labelledby="t-pool" hidden>{{CODE_POOL}}<a class="from" href="docs.html#rest-api">Guide: A REST API on PostgreSQL {{ICON_ARROW}}</a></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="modes" class="modes">
-    <div class="wrap">
-      <p class="eyebrow">Modes</p>
-      <h2>One binary for every kind of PHP app.</h2>
-      <p class="sub"><code>async()</code>, channels, deadlines and <code>offload()</code> work in all of them. What changes is how requests share a PHP thread. <a href="docs.html#choose-a-mode">Which one does my app need?</a></p>
-      <div class="mode-tabs">
-        <div class="tabs" role="tablist" aria-label="Modes">
-          <button type="button" role="tab" id="t-m-fibers" aria-selected="true" aria-controls="p-m-fibers">Fibers</button>
-          <button type="button" role="tab" id="t-m-isolated" aria-selected="false" aria-controls="p-m-isolated">Isolated</button>
-          <button type="button" role="tab" id="t-m-classic" aria-selected="false" aria-controls="p-m-classic">Classic</button>
-          <button type="button" role="tab" id="t-m-plain" aria-selected="false" aria-controls="p-m-plain">No declaration</button>
-          <button type="button" role="tab" id="t-m-cli" aria-selected="false" aria-controls="p-m-cli">cairo php</button>
-        </div>
-        <div class="tabpanel" role="tabpanel" id="p-m-fibers" aria-labelledby="t-m-fibers"><p class="mode-line"><b>The default.</b> Many requests per thread, a fiber each: a request that waits leaves the thread to the others. Laravel (<code>cairophp/laravel</code>) and Symfony (<code>cairophp/symfony-runtime</code>) run here by default.</p>{{ILL_MODE_FIBERS}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-isolated" aria-labelledby="t-m-isolated" hidden><p class="mode-line"><b>For apps with globals and code that is not safe side by side.</b> Laravel and Symfony can choose it too. One request per thread, booted once, with superglobals and a clean state after each request.</p>{{ILL_MODE_ISOLATED}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-classic" aria-labelledby="t-m-classic" hidden><p class="mode-line"><b>For WordPress and other script apps.</b> A fresh PHP request for every request, as under PHP-FPM.</p>{{ILL_MODE_CLASSIC}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-plain" aria-labelledby="t-m-plain" hidden><p class="mode-line"><b>No server.php at all.</b> <code>cairo serve public/</code> serves a folder the way nginx and PHP-FPM do.</p>{{ILL_MODE_PLAIN}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-cli" aria-labelledby="t-m-cli" hidden><p class="mode-line"><b>Commands and workers.</b> The binary is PHP's command line too, and a script runs under the same scheduler.</p>{{ILL_MODE_CLI}}</div>
+        <a class="path" href="docs.html#guides"><span class="tag">More</span><b>All seventeen guides</b><span>PostgreSQL, parallel calls, offload, WebSockets, workers, production.</span><code>Guides tab →</code></a>
       </div>
     </div>
   </section>
 
   <section id="blocking" class="blocking">
     <div class="wrap">
-      <p class="eyebrow">Blocking</p>
-      <h2>A request that waits keeps one fiber, not a worker.</h2>
+      <p class="eyebrow">Non-blocking</p>
+      <h2>PHP that waits <span class="accent">without blocking.</span></h2>
+      <p class="sub">Cairo is non-blocking for network I/O like database queries and API calls. Your code stays ordinary PHP: PDO, curl, streams and <code>sleep()</code> wait on the fiber, and the thread runs the other requests.</p>
+      <div class="demo-grid" aria-label="Example: one PHP thread serves fifty requests that each wait a second">
+        <div class="win">
+          <div class="win-bar"><span>server.php</span></div>
+          {{CODE_WAIT}}
+        </div>
+        <div class="win term">
+          <div class="win-bar"><span>terminal</span></div>
+<pre><code><span class="p">$</span> cairo serve server.php
+<span class="dim">level=INFO msg="php threads started" request_threads=1 offload_threads=4</span>
+<span class="p">$</span> time (seq 50 | xargs -P 50 -I{} curl -s localhost:8080/slow)
+<span class="ok">real    0m1.124s</span>   <span class="dim"># 50 requests, 1 second each, 1 PHP thread</span></code></pre>
+        </div>
+      </div>
       <p class="sub">PHP's own functions wait on the fiber from the start. The C extensions that were measured (memcached, mongodb, amqp, ldap, SQL Server, ODBC and more) do too as soon as they are loaded. Any other takes one line. <a href="docs.html#c-extensions">See it in a guide.</a></p>
       <div class="mode-tabs">
         <div class="tabs" role="tablist" aria-label="Blocking">
@@ -153,9 +131,112 @@
     </div>
   </section>
 
+  <section class="code-show">
+    <div class="wrap">
+      <p class="eyebrow">Runtime API</p>
+      <h2>Ordinary PHP. The waits overlap.</h2>
+      <p class="sub">Each example is cut from a guide, where it runs as it stands.</p>
+      <div class="editor">
+        <div class="tabs" role="tablist" aria-label="Examples">
+          <button type="button" role="tab" id="t-par" aria-selected="true" aria-controls="p-par">Parallel calls</button>
+          <button type="button" role="tab" id="t-grpc" aria-selected="false" aria-controls="p-grpc">gRPC service</button>
+          <button type="button" role="tab" id="t-ws" aria-selected="false" aria-controls="p-ws">WebSocket rooms</button>
+          <button type="button" role="tab" id="t-pool" aria-selected="false" aria-controls="p-pool">PostgreSQL pool</button>
+          <button type="button" role="tab" id="t-worker" aria-selected="false" aria-controls="p-worker">A worker</button>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-par" aria-labelledby="t-par">{{CODE_PAR}}<a class="from" href="docs.html#parallel-calls">Guide: Call several services at once {{ICON_ARROW}}</a></div>
+        <div class="tabpanel" role="tabpanel" id="p-grpc" aria-labelledby="t-grpc" hidden>{{CODE_GRPC}}<a class="from" href="docs.html#grpc-service">Guide: A gRPC service and its client {{ICON_ARROW}}</a></div>
+        <div class="tabpanel" role="tabpanel" id="p-ws" aria-labelledby="t-ws" hidden>{{CODE_WS}}<a class="from" href="docs.html#chat-room">Guide: A chat room with WebSockets {{ICON_ARROW}}</a></div>
+        <div class="tabpanel" role="tabpanel" id="p-pool" aria-labelledby="t-pool" hidden>{{CODE_POOL}}<a class="from" href="docs.html#rest-api">Guide: A REST API on PostgreSQL {{ICON_ARROW}}</a></div>
+        <div class="tabpanel" role="tabpanel" id="p-worker" aria-labelledby="t-worker" hidden>{{CODE_WORKER}}<a class="from" href="docs.html#workers">Guide: Commands and queue workers {{ICON_ARROW}}</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="modes" class="modes">
+    <div class="wrap">
+      <p class="eyebrow">Modes</p>
+      <h2>One runtime for every kind of PHP app.</h2>
+      <p class="sub"><code>async()</code>, channels, deadlines and <code>offload()</code> work in all of them. What changes is how requests share a PHP thread. <a href="docs.html#choose-a-mode">Which one does my app need?</a></p>
+      <div class="mode-tabs">
+        <div class="tabs" role="tablist" aria-label="Modes">
+          <button type="button" role="tab" id="t-m-fibers" aria-selected="true" aria-controls="p-m-fibers">Fibers</button>
+          <button type="button" role="tab" id="t-m-isolated" aria-selected="false" aria-controls="p-m-isolated">Isolated</button>
+          <button type="button" role="tab" id="t-m-classic" aria-selected="false" aria-controls="p-m-classic">Classic</button>
+          <button type="button" role="tab" id="t-m-plain" aria-selected="false" aria-controls="p-m-plain">No declaration</button>
+          <button type="button" role="tab" id="t-m-cli" aria-selected="false" aria-controls="p-m-cli">cairo php</button>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-m-fibers" aria-labelledby="t-m-fibers"><p class="mode-line"><b>The default.</b> Many requests per thread, a fiber each: a request that waits leaves the thread to the others. Laravel (<code>cairophp/laravel</code>) and Symfony (<code>cairophp/symfony-runtime</code>) run here by default.</p>{{ILL_MODE_FIBERS}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-isolated" aria-labelledby="t-m-isolated" hidden><p class="mode-line"><b>For apps with globals and code that is not safe side by side.</b> Laravel and Symfony can choose it too. One request per thread, booted once, with superglobals and a clean state after each request.</p>{{ILL_MODE_ISOLATED}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-classic" aria-labelledby="t-m-classic" hidden><p class="mode-line"><b>For WordPress and other script apps.</b> A fresh PHP request for every request, as under PHP-FPM.</p>{{ILL_MODE_CLASSIC}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-plain" aria-labelledby="t-m-plain" hidden><p class="mode-line"><b>No server.php at all.</b> <code>cairo serve public/</code> serves a folder the way nginx and PHP-FPM do.</p>{{ILL_MODE_PLAIN}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-cli" aria-labelledby="t-m-cli" hidden><p class="mode-line"><b>Commands and workers.</b> The binary is PHP's command line too, and a script runs under the same scheduler.</p>{{ILL_MODE_CLI}}</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="native" class="native">
+    <div class="wrap">
+      <p class="eyebrow">Beyond PHP</p>
+      <h2>Go and Rust inside your PHP app.</h2>
+      <p class="sub">Write the hot part of your app in Go or Rust. It compiles into the binary and becomes a PHP function. Your Go or Rust code can call PHP handlers back, and can answer a whole HTTP route. Only the names you registered can be called.</p>
+      <div class="demo-grid">
+        <div class="editor">
+          <div class="tabs" role="tablist" aria-label="The native side">
+            <button type="button" role="tab" id="t-go" aria-selected="true" aria-controls="p-go">Go</button>
+            <button type="button" role="tab" id="t-rust" aria-selected="false" aria-controls="p-rust">Rust</button>
+          </div>
+          <div class="tabpanel" role="tabpanel" id="p-go" aria-labelledby="t-go">{{CODE_GO}}</div>
+          <div class="tabpanel" role="tabpanel" id="p-rust" aria-labelledby="t-rust" hidden>{{CODE_RUST}}</div>
+        </div>
+        <div class="win">
+          <div class="win-bar"><span>server.php</span></div>
+          {{CODE_NATIVE_PHP}}
+        </div>
+      </div>
+      <p class="fine"><a href="docs.html#native-functions">Native functions</a> · <a href="docs.html#native-functions-rust">In Rust</a> · <a href="docs.html#native-routes">Native routes</a> · <a href="docs.html#go-and-php">Guide: Go and PHP in one app</a> · <a href="docs.html#rust-and-php">Guide: Rust and PHP in one app</a></p>
+    </div>
+  </section>
+
+  <section id="toolchain" class="prod">
+    <div class="wrap prod-grid">
+      <div>
+        <p class="eyebrow">Toolchain</p>
+        <h2>From <code>cairo init</code> to production.</h2>
+        <p>One command line on Linux, macOS and Windows. Every download is checked against its release before it runs. <a href="docs.html#cairo-cli">The cairo CLI</a></p>
+        <dl class="cmds">
+          <div><dt><code>cairo init</code></dt><dd>Writes <code>cairo.yml</code>, a production <code>php.ini</code> and <code>cairo.lock</code>, and installs the runtime the lock pins.</dd></div>
+          <div><dt><code>cairo serve --watch</code></dt><dd>Runs the app and reloads it when the code changes.</dd></div>
+          <div><dt><code>cairo ext add</code></dt><dd>Pins a PHP extension by its checksum: one of PHP's own, a PECL or PIE package, or a folder of yours.</dd></div>
+          <div><dt><code>cairo build</code></dt><dd>Builds your own static binary with your extensions and your Go and Rust code.</dd></div>
+          <div><dt><code>cairo docker</code></dt><dd>Writes the Dockerfile of the app's image, down to an empty base image.</dd></div>
+          <div><dt><code>cairo status</code></dt><dd>With <code>reload</code>, <code>drain</code>, <code>stop</code> and <code>logs</code>, talks to the server that runs. A reload drops no request.</dd></div>
+        </dl>
+      </div>
+      <div class="tool-side">
+        <div class="win term">
+          <div class="win-bar"><span>terminal</span></div>
+<pre><code><span class="p">$</span> cairo status
+Cairo 0.20.0 on PHP 8.6.1, pid 1082, up 8s
+<span class="dim">App</span>      /srv/shop (fibers mode), /srv/shop/server.php
+<span class="dim">Server</span>   http on 127.0.0.1:8000
+<span class="dim">Threads</span>  4 (0 running PHP), 4 offload; 0 requests in flight
+<span class="dim">Since</span>    start: 0 threads restarted, 0 recycled, 0 reloads
+<span class="p">$</span> cairo reload
+<span class="ok">Reloaded</span></code></pre>
+        </div>
+        <ul class="prod-list">
+          <li><a href="docs.html#production"><b>Ship it</b><span>Docker, automatic HTTPS, limits, deploys that drop nothing</span></a></li>
+          <li><a href="docs.html#observe"><b>Watch it</b><span>Metrics, probes, traces and the slow request log</span></a></li>
+          <li><a href="docs.html#c-extensions"><b>Keep it unblocked</b><span>Find a blocking extension and fix it in one line</span></a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section id="features" class="features">
     <div class="wrap">
-      <p class="eyebrow">In the binary</p>
+      <p class="eyebrow">Also built in</p>
       <h2>What you would otherwise put together yourself.</h2>
       <div class="cards">{{CARDS}}</div>
     </div>
@@ -165,36 +246,31 @@
     <div class="wrap">
       <p class="eyebrow">Benchmarks</p>
       <h2>Fast where real requests spend their time.</h2>
-      <p class="sub">Requests per second on one 4-vCPU cloud machine, 2026-12-05, Cairo v0.13.1 (the released static binary) on PHP 8.5. Every server got the same two CPUs, the same 40 database connections and the same load.</p>
-      <div class="bench-grid">
-        <figure class="bars">
-          <figcaption><b>Requests that wait.</b> Each request sleeps, then answers. 256 connections.</figcaption>
-          {{BARS}}
-        </figure>
-        <div class="table-scroll">
-          <table>
-            <caption>Median of three 10-second runs</caption>
-            <thead><tr><th scope="col">Case</th>{{BENCH_HEAD}}</tr></thead>
-            <tbody>{{BENCH_ROWS}}</tbody>
-          </table>
+      <p class="sub">Cairo 0.20 and six other PHP servers on one 4-vCPU cloud machine, 2026-12-24: requests per second on two plain PHP pages, a Laravel 13 app and a Symfony 8 app. Every server got the same two CPUs and the same load.</p>
+      <div class="bench-tabs">
+        <div class="tabs" role="tablist" aria-label="Benchmark set">
+          <button type="button" role="tab" id="t-bench-shipped" aria-selected="true" aria-controls="p-bench-shipped">Out of the box</button>
+          <button type="button" role="tab" id="t-bench-jit" aria-selected="false" aria-controls="p-bench-jit">JIT on for all</button>
+          <button type="button" role="tab" id="t-bench-nojit" aria-selected="false" aria-controls="p-bench-nojit">JIT off for all</button>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-bench-shipped" aria-labelledby="t-bench-shipped">
+          <p class="bench-note">Cairo as it ships: it turns PHP's JIT on by itself (<code>opcache.jit = 1054</code>, a 64 MB buffer). The other servers have opcache on and PHP's defaults, where the JIT is off.</p>
+          {{BENCH_SHIPPED}}
+          <p class="fine">Cairo leads on both Laravel pages, with 1.4 to 2.2 times the requests of the next server, and on both Symfony pages, with 1.5 times Swoole's. Swoole is 4% ahead on the plain MySQL query and answers 3.1 times Cairo's requests on plain hello, where nearly all of the work is the HTTP server's own. The next tab gives every server Cairo's JIT settings.</p>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-bench-jit" aria-labelledby="t-bench-jit" hidden>
+          <p class="bench-note">The other servers get Cairo's JIT settings here (<code>opcache.jit = 1054</code>, a 64 MB buffer), and <code>mysqlnd.collect_statistics = 0</code>, which Cairo also sets by itself.</p>
+          {{BENCH_JIT}}
+          <p class="fine">Cairo leads on both Laravel pages, with 1.4 to 1.9 times the requests of the next server, and on Symfony's page with a query, with 1.4 times Swoole's. Swoole and Cairo are level on Symfony's hello and on the plain MySQL query, and Swoole answers 3.3 times Cairo's requests on plain hello, where nearly all of the work is the HTTP server's own.</p>
+        </div>
+        <div class="tabpanel" role="tabpanel" id="p-bench-nojit" aria-labelledby="t-bench-nojit" hidden>
+          <p class="bench-note">Every server with opcache on and the JIT off, Cairo included.</p>
+          {{BENCH_NOJIT}}
+          <p class="fine">Cairo leads on both Laravel pages, with 1.5 to 2.1 times the requests of the next server, and on Symfony's page with a query, with 1.2 times Swoole's. Swoole leads on Symfony's hello, with 1.2 times Cairo's requests, on the plain MySQL query, with 1.1 times, and on plain hello, with 3.1 times.</p>
         </div>
       </div>
-      <p class="fine">Cairo in fiber mode with 4 threads. Swoole 4 processes; FrankenPHP, RoadRunner and FPM 40 workers. Swoole leads on hello, json, cpu and MySQL; Cairo leads the PHP servers on PostgreSQL and is level with the best on sleeps and HTTP calls. Raw runs, scripts and more servers: <a href="https://github.com/cairophp/benchmarks#results-2026-12-05-cairo-v0131">cairophp/benchmarks</a>.</p>
-    </div>
-  </section>
-
-  <section class="prod">
-    <div class="wrap prod-grid">
-      <div>
-        <p class="eyebrow">Production</p>
-        <h2>0.15 runs your Go and Rust code inside the server.</h2>
-        <p>A function of your app in Go or in Rust, compiled into the binary, is a PHP function: <code>Native\Geo\distance($a, $b)</code>, with the fields of its argument as its parameters. One that waits runs while only its fiber is suspended, one that only computes runs on the calling thread. The other way, your Go or Rust code calls a PHP handler that <code>server.php</code> declared, and it runs in a fiber as a request does. The builder image makes the binary from your Go modules and your Rust library, and only the names you registered can be called: <a href="docs.html#native-functions">Native functions</a> has it all. C extensions that were measured wait without holding their PHP thread since 0.13, with no line in <code>server.php</code>.</p>
-      </div>
-      <ul class="prod-list">
-        <li><a href="docs.html#production"><b>Ship it</b><span>Docker, automatic HTTPS, limits, deploys that drop nothing</span></a></li>
-        <li><a href="docs.html#observe"><b>Watch it</b><span>Metrics, probes, traces and the slow request log</span></a></li>
-        <li><a href="docs.html#c-extensions"><b>Keep it unblocked</b><span>Find a blocking extension and fix it in one line</span></a></li>
-      </ul>
+      <p class="fine">Cairo runs in fiber mode with 2 threads, at its defaults. On the plain pages Swoole, ReactPHP and Amp have 2 processes and FrankenPHP, RoadRunner and nginx + FPM 40 workers, with 64 connections and 40 database connections for each server. Laravel (through Octane) and Symfony (through each server's runtime) have 32 connections and 2 threads or workers for every server, Cairo with 8 requests in flight a thread; ReactPHP serves Laravel with 40 processes. Each number is the median of three 8-second runs after 2 s of warm-up, and no request failed. A dash means not measured: no bridge or runtime serves that app on that server, and nginx + FPM ran the plain pages only.</p>
+      <p class="fine">Cairo here is main at 7b7a563, the code of v0.20.0, built on the test machine in the night before the release, with a PHP whose profile the two apps of this run helped to train; the release's profile is trained on Cairo's own pages only. The release's own binary, measured on the same machine eight hours later, kept Cairo's place on every page: it was 3 to 6% behind this build on the Symfony pages, and with the JIT on for every server Swoole was 9% ahead of it on Symfony's hello and 5 to 15% on the plain MySQL query. Every round of both runs is in <a href="https://github.com/cairophp/benchmarks#results-2026-12-24-cairo-v0200">cairophp/benchmarks</a>, this one in <a href="https://github.com/cairophp/benchmarks/blob/main/results-v0.20.0/main.md">results-v0.20.0/main.md</a>.</p>
     </div>
   </section>
 
@@ -202,7 +278,7 @@
     <div class="wrap final-row">
       <div>
         <h2>Ten minutes to your first app.</h2>
-        <p>One binary for Linux on amd64 and arm64, or the official image anywhere Docker runs.</p>
+        <p>The cairo CLI for Linux, macOS and Windows. The runtime is one binary for Linux on amd64 and arm64, and runs in Docker on macOS and Windows.</p>
       </div>
       <div class="cta">
         <a class="btn btn-main" href="docs.html#first-app">Start the guide {{ICON_ARROW}}</a>

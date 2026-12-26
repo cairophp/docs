@@ -1,12 +1,12 @@
 # PHP API
 
-Every class and function of Cairo's PHP API in v0.18.0, with the first
+Every class and function of Cairo's PHP API in v0.20.0, with the first
 line of its documentation. The same text is in your IDE once
 [the stubs](ide.md) are installed (`composer require --dev cairophp/stubs`),
 with the examples and the exceptions each one throws. The pages of this
 reference show them at work.
 
-This page is generated from the stubs: `python3 site/api.py cairo.php v0.18.0 > api.md`.
+This page is generated from the stubs: `python3 site/api.py cairo.php v0.20.0 > api.md`.
 
 ## Cairo
 
@@ -31,8 +31,10 @@ Functions:
 
 `class App`
 
-- `maxInFlight(int $n): static`  
-  Backpressure: at most $n requests in flight per request thread (0, the default, means no cap). Further requests wait in Go, which costs a goroutine, not PHP memory, until one finishes or their context ends. Use it when each request holds a lot of memory.
+- `maxInFlight(int $requests): static`  
+  Backpressure: at most $requests requests in flight per request thread (0, the default, means no cap). Further requests wait in Go, which costs a goroutine, not PHP memory, until one finishes or their context ends. Use it when each request holds a lot of memory.
+- `maxRunning(int $threads): static`  
+  Isolated mode with more threads than CPUs: at most $threads request threads run a request at a time (0, the default: all of them). A thread that waits with its request (a database, an HTTP call, a sleep) gives its place to a request that waits for one, so an app can have the many threads that its waits want without having them all compute at once, which is what makes the slowest requests slower. Give it about the number of CPUs. A thread that wakes goes on at once, whatever runs then: $threads bounds the requests that begin, not the ones that come back from a wait. A call that waits where Cairo does not see it (an extension that is not on the non-blocking list) keeps its place meanwhile. No effect in fiber mode, and none in classic mode, where PHP's own waits hold their thread.
 - `newestFirstAfter(float $seconds): static`  
   Overload: which request goes next while more of them wait than the server can run. Requests wait for a PHP thread in isolated and classic mode, and for a place of maxInFlight() in fiber mode, and the one that has waited longest goes first. Once that one has waited $seconds (0.1 by default), the newest goes first instead, until the oldest is younger again: under overload the oldest is the one closest to its client's own timeout, and a server that serves them in order answers nobody in time. 0 keeps the order of arrival.
 - `maxQueueWait(float $seconds): static`  
@@ -129,9 +131,10 @@ Functions:
 
 `class Channel implements \IteratorAggregate, \Countable`: A channel between fibers of one PHP thread, as in Go: send() waits until a receiver takes the value (or, with a capacity, until there is room), recv() waits for a value. Waiting suspends only the fiber, and also ends when the request's context ends (Context\DeadlineExceeded or Context\Canceled is thrown). After close(), receivers drain what is buffered, then get Channel\Closed; send() throws Channel\Closed.
 
-- `send(mixed $value): void`
+- `send(mixed $value): void`  
+  Send $value: waits until a receiver takes it, or with a capacity until there is room. Throws Channel\Closed on a closed channel.
 - `recv(): mixed`  
-  The next value; throws Channel\Closed once the channel is closed and drained.
+  The next value: waits for one. Throws Channel\Closed once the channel is closed and drained.
 - `tryRecv(mixed &$value = null): bool`  
   Like recv() without waiting: false when no value is ready.
 - `trySend(mixed $value): bool`  
@@ -250,13 +253,6 @@ Functions:
 - `run(callable $fn): mixed`  
   Run $fn in this world and return what it returns. The code that called run() is back in its own world afterwards.
 - `__serialize(): array`
-
-## Global functions
-
-Functions:
-
-- `function mercure_publish(string|array $topics, string $data = '', bool $private = false, ?string $id = null, ?string $type = null, ?int $retry = null): string`  
-  Publish an update to the Mercure hub of this process ($http->mercure()), without HTTP and without a token. Only the calling fiber waits, for as long as the hub takes to hand the update to its subscribers' queues; it does not wait for the clients.
 
 ## Cairo\Channel
 
@@ -406,7 +402,7 @@ Functions:
   Serve the PHP scripts under $dir as a web server in front of PHP-FPM does, for apps that are a set of scripts (WordPress): /a/b.php runs b.php, /x.php/more runs x.php with PATH_INFO /more, a directory runs its index.php, and a path that names nothing runs $front, the front controller ($dir/index.php by default). The other files under $dir are served by Go, as publicDir() serves them; the source of a script never is, nor hidden files. Needs App::concurrency('classic'): each request has a PHP request of its own. The script sees the superglobals, php://input, echo and header() as under PHP-FPM.
 - `sendfile(string $dir, string $prefix = ''): static`  
   Let an answer name a file under $dir, which Go then sends in its place: Response::file(), or the header X-Sendfile with the file's path, as code written for Apache sets it. Symfony's and Laravel's file responses do after BinaryFileResponse::trustXSendfileTypeHeader(). With $prefix, the header X-Accel-Redirect and a URL path under it name the file too, as code written for nginx has it. Go sends the file with ranges and If-Modified-Since while the PHP thread goes on; a path cannot leave $dir, symlinks included.
-- `compress(array $encodings = [], int $minBytes = 1024, array $types = [], array $levels = []): static`  
+- `compress(array $encodings = [], int $minBytes = 1024, array $types = [], array $levels = [], bool $skipPrivate = false): static`  
   Compress the answers for the clients that accept it (Accept-Encoding). Go does it, for everything this server answers: the routes, the files of static(), publicDir() and sendfile(), and a stream piece by piece, each flush() ending one.
 - `maxBodies(int $bytes): static`  
   How many bytes of request bodies the server holds at once for PHP, in memory and as uploaded files: 256 MiB unless this says otherwise. A request that would pass it is answered 503 with Retry-After, so what clients send in parallel cannot grow the process or fill the disk without bound. One request's body is limited by php.ini's post_max_size, and a form by upload_max_filesize, max_file_uploads, max_input_vars, max_multipart_body_parts and file_uploads, as under PHP-FPM; its files are kept under upload_tmp_dir, in a directory that only the server can read.
@@ -414,8 +410,6 @@ Functions:
   Add Go-side middleware; see Cairo\Middleware.
 - `metrics(string $path = '/metrics'): static`  
   Serve the process's metrics at $path in Prometheus' text format, and collect them: every HTTP request by method, route and status with how long it took (cairo_http_request_duration_seconds), the gRPC calls served (cairo_grpc_call_duration_seconds), the PHP threads (cairo_php_*), the Go runtime and the process. Go answers; no PHP runs. Without this call nothing is measured.
-- `mercure(): Mercure`  
-  Serve a Mercure hub at /.well-known/mercure and return its settings: see Mercure. A process has one hub.
 - `health(string $live = '/healthz', string $ready = '/readyz'): static`  
   Answer health probes without PHP. GET $live is 200 for as long as the process serves: a liveness probe. GET $ready is 200 once the PHP threads take requests and 503 from the moment the process is told to stop: a readiness probe. `cairo serve --drain 5s` keeps serving for that long after the signal, so a load balancer sees the 503 and stops sending before connections close.
 - `timeouts(float $read = 0, float $write = 0, float $header = 10, float $idle = 120): static`  
@@ -569,38 +563,6 @@ Functions:
 
 - `__construct(public readonly string $name)`
 
-### Cairo\Http\Mercure
-
-`class Mercure`: The Mercure hub of an HTTP server, at /.well-known/mercure: browsers subscribe to topics with an EventSource, and what is published to a topic goes to all of its subscribers. PHP publishes with mercure_publish(); other programs publish with a POST and a token. Go serves every subscriber: no PHP thread and no fiber is held.
-
-- `issuer(string $identifier, string $publisher = '', string $subscriber = '', string $algorithm = 'HS256'): static`  
-  Trust the tokens of one issuer: $identifier is their `iss` claim. $publisher verifies the token of a program that publishes with a POST, $subscriber the token of a client that subscribes to private updates; leave one empty and the hub takes no token of that role. A key is a secret for the HS algorithms, or a public key in PEM for the others (RS256, ES256, EdDSA and their kin). Read keys from the environment, never from the code.
-- `anonymous(): static`  
-  Let clients without a token subscribe. They get the updates that are not private.
-- `cors(array $origins): static`  
-  The sites whose pages may subscribe from a browser (CORS), as origins: 'https://app.example.com', or '*' for any. Pages of the hub's own origin need none.
-- `publishOrigins(array $origins): static`  
-  The sites whose pages may publish with the token cookie. A program that sends its token in the Authorization header needs none.
-- `history(string $file, int $size = 0): static`  
-  Keep the updates in $file, so that a client which comes back with its last event id gets what it missed, also after a restart. $size is how many updates are kept, 0 for all of them. Without this call nothing is kept: a client gets what is published while it listens.
-- `subscriptions(): static`  
-  Turn on the subscription API and the events that tell who subscribes to what.
-- `compatibility(int $version = 8): static`  
-  Also take the clients and tokens of the protocol before Mercure 1.0 (`?topic=`, the `mercure` claim), for the time it takes to move them: $version is 8, or 7 for the oldest. It relaxes how tokens are checked, so turn it off again when the clients moved.
-- `resource(string $identifier): static`  
-  The audience (`aud`) that tokens must name, as an absolute URL. Without it, it is the hub's URL as the client asked for it, which is not the public one behind a proxy that ends TLS: say it there ('https://example.com/.well-known/mercure').
-- `publicUrls(array $urls): static`  
-  Answer only for these public URLs of the server (scheme and host); a request for another host gets 421.
-- `timeouts(float $heartbeat = 40.0, float $write = 600.0, float $dispatch = 5.0): static`  
-  Seconds. $heartbeat: a comment goes to a quiet subscriber that often, so that no proxy closes its connection. $write: a subscriber is closed after that long, and connects again. $dispatch: how long one update may take to reach a subscriber before the subscriber is dropped. 0 turns the first two off.
-- `const SUBSCRIPTIONS = 10000`  
-  How many subscriptions a hub holds at once unless limits() says otherwise.
-- `limits(int $total = self::SUBSCRIPTIONS, int $perToken = 0, int $perClient = 0): static`  
-  How many subscriptions may be open at once: in all, with one token, and from one client address. 0 is no limit. A hub has a limit in all from the start, because a subscription costs its client nothing and the server memory. It has none for a client's address: behind a proxy every client has the proxy's.
-- `cookie(string $name): static`  
-  The name of the cookie a browser sends its token in. The default, `__Secure-mercure_access_token`, only travels over HTTPS: give a name without that prefix for development over plain HTTP.
-- `debugger(): static`  
-  Serve the hub's debugging page at /.well-known/mercure/debug/. Not for production.
 
 ## Cairo\Net
 

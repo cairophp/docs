@@ -23,8 +23,8 @@ when `server.php` runs.
 the internet is safe without a proxy in front: without them, a client that
 sends its head one byte at a time, or that opens connections and leaves
 them, keeps them open for as long as it likes (slowloris). A connection that
-is streaming an answer, a WebSocket or a [Mercure](mercure.md) subscription is
-not idle, and neither limit ends it.
+is streaming an answer and a WebSocket are not idle, and neither limit ends
+them.
 
 Without a `write` timeout no answer has a time for the whole of it, so a
 large download to a slow client is not cut. A client that stops reading is
@@ -121,7 +121,12 @@ $http->maxBodies(512 << 20);   // bytes of request bodies in memory at once
   own inside `upload_tmp_dir`, which only the server's user can read, and
   removed when their request is answered. `is_uploaded_file()` and
   `move_uploaded_file()` accept a file only during the request that
-  uploaded it.
+  uploaded it. Under an `open_basedir`, `move_uploaded_file()` and
+  `$file->moveTo()` check the place the file goes to and not the upload,
+  as PHP's own function does, so the setting need not list
+  `upload_tmp_dir` (in releases after 0.20.0). `$file->contents()` reads
+  the upload under the setting: move it first, or keep the uploads in a
+  folder that the setting lists.
 
 Field names follow PHP's rules: `a[b][]` builds arrays in `$_POST`,
 `$_FILES`, `$req->form()` and the PSR-7 request exactly as `parse_str()`
@@ -143,8 +148,8 @@ nginx and Apache do the same before PHP-FPM. Two more never reach PHP:
 - **The `Host` field.** The host of a request is one value, whether it came
   in HTTP/1's `Host` or HTTP/2's `:authority`: `HTTP_HOST` and
   `SERVER_NAME` have it (isolated and classic mode, and the Symfony,
-  Laravel and PSR-7 requests). `$req->header('Host')` is `null`, and in
-  0.18 `Cairo\Http\Request` has no method that gives the host.
+  Laravel and PSR-7 requests). `$req->header('Host')` is `null`, and up to
+  0.20 `Cairo\Http\Request` has no method that gives the host.
 
 A client or a proxy of your own that sends a header with `_` in its name has
 to send it with `-`.

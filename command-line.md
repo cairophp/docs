@@ -27,6 +27,12 @@ What `cairo serve` does with its argument:
 | A front controller with Symfony's runtime set to `Cairo\Symfony\Runtime` | the Symfony app, in isolated mode unless its options say fibers ([Frameworks](frameworks.md#symfony-through-its-front-controller)) |
 | A folder, or a PHP file that declares no `Cairo\App` | [classic mode](classic.md) with no declaration: each request runs its script, as under PHP-FPM |
 
+The options stand on either side of that argument:
+`cairo serve --threads 4 server.php --listen :8098` reads both. Before 0.19
+the options after the argument were dropped without a word when one stood
+before it. A second argument is an error that names both, and after `--`
+nothing is an option. `cairo admin` reads its options the same way.
+
 | Option | Default | What it does |
 |---|---|---|
 | `--threads N` | one per CPU the process may use: the machine's, or [a container's CPU limit](docker.md) | PHP request threads. Overrides `$app->threads()` |
@@ -35,13 +41,14 @@ What `cairo serve` does with its argument:
 | `--php-ini FILE` | `$CAIRO_PHP_INI`; with a cairo.yml, its `php_ini` or none; else `$PHPRC`, then PHP's own search | A `php.ini` file, or a directory that holds one. Never the current directory ([php.ini](configuration.md#phpini)) |
 | `--grace 30s` | cairo.yml's `limits.grace`, else 30 s | How long a stop waits for the requests in flight ([Thread supervision](supervision.md)) |
 | `--drain 5s` | cairo.yml's `limits.drain`, else 0 | After a stop signal, how long to keep serving while `/readyz` answers 503 ([Health probes](observability.md#health-and-readiness-probes)) |
-| `--admin-socket auto` | cairo.yml's `admin.socket`, `auto`; `off` without a cairo.yml | New in 0.18. Where the [admin API](admin-api.md) listens: `auto` (a place known from the app's directory), a path, or `off` |
+| `--admin-socket auto` | cairo.yml's `admin.socket`, `auto`; `off` without a cairo.yml | New in 0.18. Where the [admin API](admin-api.md) listens: `auto` (a place known from the app's directory), a path, or `off` for none (`no`, `false` and `0` too, in any case, after Cairo 0.18.0) |
 | `--watch` | off | Reload the code when a file changes: new threads, no dropped request ([Reloading the code](reload.md)) |
 | `--watch-path PATH` | the server file's directory | What `--watch` looks at instead; repeatable, and implies `--watch` |
 | `--listen :8080` | `:8080` | The address, for a folder or a plain script, or for the first HTTP server of cairo.yml. A declaration names its own addresses |
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
 | `--time-slice 5ms` | 5 ms | For how long a request computes before the thread's other requests get their turn; `0` for until it waits ([Time slices](time-slices.md)). Overrides `$app->timeSlice()` |
-| `--huge-pages=false` | on | Do not ask the kernel for [huge pages](docker.md#huge-pages) for opcache's memory |
+| `--huge-pages=false` | on | Run Cairo's code and opcache's memory on pages of 4 KiB, not [huge pages](docker.md#huge-pages) |
+| `--sched-batch=false` | on | Leave the server's threads under the normal scheduling policy, not Linux's [batch policy](docker.md#the-batch-policy) |
 | `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
 
 Signals:
@@ -160,10 +167,12 @@ cairo admin logs [-f]
 
 ## `cairo version`
 
-Prints the version: `cairo v0.18.0`. From 0.14, a binary that the
+Prints the version: `cairo v0.20.0`. From 0.14, a binary that the
 [builder](native-functions.md#building-a-binary-with-your-functions) made
 also lists the Go modules that were added to it, each with its version and
-checksum.
+checksum. A binary whose PHP was compiled with a profile, as a release's is,
+names it on the line after the version, `PHP profile:`
+([one static binary](building.md#one-static-binary)).
 
 ## Environment variables
 
@@ -171,7 +180,8 @@ checksum.
 |---|---|---|
 | `CAIRO_CONFIG` | `serve`, `php`, `admin` | The cairo.yml, as `--config` ([cairo.yml](configuration.md)) |
 | `CAIRO_PHP_INI` | `serve`, `php` | The `php.ini` file or directory, as `--php-ini` |
-| `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false` |
+| `CAIRO_HUGE_PAGES=off` | `serve` | As `--huge-pages=false`; from 0.19, `0`, `false` and `no` as well, in any case |
+| `CAIRO_SCHED_BATCH=off` | `serve` | As `--sched-batch=false`; `0`, `false` and `no` as well, in any case |
 | `CAIRO_TIME_SLICE` | `serve` | As `--time-slice`: `10ms`, or `0` for none |
 | `PHPRC` | `serve`, `php` | PHP's own: where to look for `php.ini` when neither of the above is set and there is no cairo.yml |
 | `CAIRO_SCHEDULER=off` | `php` | Run the script with no fiber scheduler, for a program with an event loop of its own ([PHP command line](cli.md#programs-with-their-own-event-loop)) |

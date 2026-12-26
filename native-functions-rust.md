@@ -80,7 +80,7 @@ edition = "2021"
 crate-type = ["staticlib"]
 
 [dependencies]
-cairo = { git = "https://github.com/cairophp/cairo", tag = "v0.18.0" }
+cairo = { git = "https://github.com/cairophp/cairo", tag = "v0.20.0" }
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -88,8 +88,14 @@ serde = { version = "1.0", features = ["derive"] }
 - `cairo::module!` is written once in a library. It lists every function
   under the name PHP knows it by: lowercase words joined by dots, as for
   Go.
-- The crate `cairo` needs Rust 1.82 or newer. It depends on `serde` and
-  `serde_json` and on nothing else.
+- The crate `cairo` needs Rust 1.82 or newer. It depends on `serde`,
+  `serde_json` and `http` (the types of a [route](#routes)) and on
+  nothing else.
+- Take the crate from the tag of the release that builds your binary,
+  as above. A library on the crate of 0.19.0 or older can end the server
+  as it starts, with `fatal runtime error: out of TLS keys`, where a
+  static binary with PHP 8.5 or newer runs about 38 PHP threads or more
+  ([Limits](#limits)).
 - Keep the default `panic = "unwind"`. A library built with
   `panic = "abort"` does not compile, because a panic would then end the
   whole server.
@@ -327,18 +333,18 @@ The builder makes the binary, as it does for
 The images whose tag ends in `-rust` have Rust in them.
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/cairophp/cairo-builder:0.18-php8.6-rust \
+docker run --rm -v "$PWD:/app" ghcr.io/cairophp/cairo-builder:0.20-php8.6-rust \
   --with-rust /app/rust -o /app/bin/cairo
 ```
 
 Or as a stage of your app's image:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo-builder:0.18-php8.6-rust AS build
+FROM ghcr.io/cairophp/cairo-builder:0.20-php8.6-rust AS build
 COPY rust/ /app/rust/
 RUN cairo-build --with-rust /app/rust -o /out/cairo
 
-FROM ghcr.io/cairophp/cairo:0.18-php8.6
+FROM ghcr.io/cairophp/cairo:0.20-php8.6
 COPY --from=build /out/cairo /usr/local/bin/cairo
 COPY --chown=cairo:cairo . /app
 ```
@@ -349,11 +355,10 @@ COPY --chown=cairo:cairo . /app
 | `--with module@version` | Adds a Go module too: Go and Rust functions live in one binary |
 | `-o FILE` | Where the binary is written |
 | `--strict` | Builds nothing when a crate of your `Cargo.lock`, or a Go module, has a known vulnerability |
-| `--mercure` | Links the [Mercure hub](mercure.md) in. A binary of the builder has none otherwise, as for Go modules |
 
 There is an image with Rust for each PHP that a release ships, on musl
-(`0.18-php8.6-rust`) and on glibc (`0.18-php8.6-gnu-rust`), for amd64 and
-arm64. It has Rust 1.97.
+(`0.20-php8.6-rust`) and on glibc (`0.20-php8.6-gnu-rust`), for amd64 and
+arm64. It has Rust 1.100.
 
 - **Commit your `Cargo.lock`.** The builder builds exactly what it says
   (`cargo build --release --locked`) and refuses a package without one.
@@ -462,3 +467,12 @@ step 38.
   waits ([above](#calls-that-are-refused-as-reentrant)).
 - `async fn` is not taken. A function that waits holds its thread until
   it returns.
+- A static binary has 128 thread keys for the whole process, which is
+  the limit of its C library (musl). From PHP 8.5 on, each PHP thread
+  takes three of them for an OpenSSL context of its own, so about 38 PHP
+  threads use them up, and the threads after that share OpenSSL's default
+  context, as every thread does on PHP 8.4. Rust's standard library needs
+  one key, which the crate takes as your library starts. A C library that
+  your crate wraps and that makes a thread key of its own
+  (`pthread_key_create`) can find none left with that many PHP threads.
+  The glibc binaries (`-gnu`) have 1,024 keys.
