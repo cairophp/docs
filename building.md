@@ -66,7 +66,16 @@ An `open_basedir` can list the app's folders alone (in releases after
 0.20.0): the server needs no entry for its own PHP files, for the uploads
 it keeps ([Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads))
 or for the php.ini it reads. A TLS client's certificate and key are held to
-it, as under PHP ([the context's `ssl` options](tls.md#the-contexts-ssl-options)).
+it, as under PHP ([the context's `ssl` options](tls.md#the-contexts-ssl-options)),
+and so are the certificate and the key of `Cairo\Net\listen()` and of a
+`Cairo\Grpc\Client`, and the `.proto` files that such a client names
+([Cairo\Net](net.md), [gRPC](grpc.md)). The setting is a
+safety net, as it is under PHP, and no wall around code that you do not
+trust: PHP's own functions and the functions that these pages describe obey
+it. Cairo's internal functions (`Cairo\Internal\...`, `cairo_...()`), which an
+app has no reason to call, are not held to it, and neither are the folders
+and files that `server.php` declares for the server itself (`static()`,
+`scripts()`, `sendfile()`, the server's certificate).
 
 `disable_functions` can list what the guides for a hardened php.ini name
 (in releases after 0.20.0): the functions that run commands, and `chdir`,
