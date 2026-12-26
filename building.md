@@ -65,7 +65,8 @@ php.ini can turn on again:
 An `open_basedir` can list the app's folders alone (in releases after
 0.20.0): the server needs no entry for its own PHP files, for the uploads
 it keeps ([Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads))
-or for the php.ini it reads.
+or for the php.ini it reads. A TLS client's certificate and key are held to
+it, as under PHP ([the context's `ssl` options](tls.md#the-contexts-ssl-options)).
 
 `disable_functions` can list what the guides for a hardened php.ini name
 (in releases after 0.20.0): the functions that run commands, and `chdir`,
