@@ -33,7 +33,9 @@ with PHP's meaning ([the table](tls.md#the-contexts-ssl-options)):
 `peer_name`, `peer_fingerprint`, `cafile`, `capath`, `local_cert`,
 `local_pk`, `passphrase`, `SNI_enabled`, `SNI_server_name`,
 `min_proto_version`, `max_proto_version` and `alpn_protocols`. Any other
-option throws. A file name among them is read as a stream's is
+option throws. Where neither `cafile` nor `capath` is given, php.ini's
+`openssl.cafile` and `openssl.capath` are taken, as for a stream (in
+releases after 0.20.0). A file name among them is read as a stream's is
 ([the same section](tls.md#the-contexts-ssl-options)): a relative one from
 the working directory, and `local_cert` and `local_pk` from inside
 `open_basedir`. The `cert`

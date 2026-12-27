@@ -29,7 +29,7 @@ These functions of PHP's own are on Cairo's list from the start:
 |---|---|
 | `stream_select()` | the wait for any of its streams |
 | `shell_exec()`, `exec()`, `system()`, `passthru()` | the command's output and its exit |
-| `proc_open()` pipes: `fread()`, `fgets()`, `fwrite()`, `stream_get_contents()`, `file_put_contents()` | a pipe that is empty, or full |
+| `proc_open()` pipes and sockets, and the streams of `stream_socket_pair()` (the sockets in releases after 0.20.0): `fread()`, `fgets()`, `fwrite()`, `stream_get_contents()`, `file_put_contents()` | a pipe or a socket that is empty, or full |
 | `proc_close()` | the child's exit |
 | `stream_socket_accept()` | the next connection |
 | `flock()` | a lock that someone else holds |

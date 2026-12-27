@@ -65,7 +65,7 @@ them at the same time from the start.
 | mysqli, PDO MySQL | mysqlnd, on PHP's streams | yes, each fiber on a connection of its own | measured |
 | pgsql, PDO PostgreSQL | the libpq hook | yes, each fiber on a connection of its own | measured |
 | redis (phpredis) | PHP's streams, and a [gate for each connection](#phpredis-on-a-client-that-tasks-share) once it is loaded | yes, each fiber on a connection of its own; fibers that share a client take turns on it | measured |
-| `shell_exec()`, `exec()`, `system()`, `proc_open()` with its pipes | Cairo's own list | yes | measured |
+| `shell_exec()`, `exec()`, `system()`, `proc_open()` with its pipes and sockets, `stream_socket_pair()` | Cairo's own list | yes | measured |
 | `gethostbyname()`, `gethostbynamel()` | the DNS hook | yes | measured |
 | `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | Cairo's own list | yes | measured |
 | `mail()`, `mb_send_mail()`, `popen()` with `pclose()` | Cairo's own list | yes | measured |
