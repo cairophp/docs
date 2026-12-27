@@ -155,8 +155,9 @@ that case; otherwise it throws `Context\DeadlineExceeded` or
 `Context\Canceled`. After `close()`, receivers get what is buffered, then
 `recv()` throws `Channel\Closed` (select() returns `ok` false), and `send()`
 throws `Channel\Closed`. `trySend()` and `tryRecv()` never wait. Values stay
-in PHP and are not copied, so a channel cannot cross PHP threads; use
-`offload()` for that.
+in PHP and are not copied, so such a channel is one PHP thread's:
+[`Channel::named()`](#a-channel-for-every-thread) is the channel that every
+thread shares.
 
 ## Locks
 
@@ -238,7 +239,8 @@ Each PHP thread has its own memory. A static property, a global and an
 object made in server.php exist once in each thread, and a request sees
 those of the thread it landed on: a counter kept there counts a part of the
 requests, and a cache is filled once for each thread. Two classes are the
-same for every thread of the server, by a name:
+same for every thread of the server, by a name, and so is a
+[channel with a name](#a-channel-for-every-thread):
 
 ```php
 use Cairo\Sync\{Atomic, Map};
@@ -319,6 +321,66 @@ A call costs about 0.1 µs for an `Atomic` and 0.2 to 0.7 µs for a `Map`,
 most of it the way into Go and the copy. That is little beside a query, and
 fifty times a PHP array: what one request needs alone stays in its own
 variables.
+
+### A channel for every thread
+
+`new Channel()` is one thread's: the tasks of a request pass values on it,
+and a request on another thread has no way to it. `Channel::named()` is a
+channel that every thread of the server shares:
+
+```php
+// Any request sends, and a fiber of any thread receives.
+$http->post('/orders', function (Request $req): Response {
+    Channel::named('audit', 1024)->send(['order' => $req->json()['id'], 'at' => time()]);
+    return Response::json(['ok' => true], 202);
+});
+
+$http->get('/audit/next', function (Request $req, Context $ctx): Response {
+    $audit = Channel::named('audit', 1024);
+    try {
+        return Response::json($ctx->withTimeout(5.0)->run(fn () => $audit->recv()));
+    } catch (Context\DeadlineExceeded) {
+        return Response::text('', 204);
+    }
+});
+```
+
+It is a `Channel` with every method of one: `send()`, `recv()`,
+`trySend()`, `tryRecv()`, `close()`, `isClosed()`, `count()` and `foreach`.
+Each value is received once, by one fiber of one thread. A wait suspends
+only its fiber, as on any channel, and ends with its context: a wait that a
+timeout ended took no value. With no capacity a `send()` returns once a
+receiver has the value, on whichever thread that receiver runs; with a
+capacity it returns at once while there is room, and a full channel holds
+its sender back. After `close()` what is buffered is still received, and
+then `recv()` throws `Channel\Closed` on every thread.
+
+What differs from a thread's own channel:
+
+- **The first to ask for a name decides its capacity** (0 to 65,536).
+  Asking for the name with another capacity is a `\LogicException`, so
+  name the capacity once, in a constant.
+- **A value is a copy**, as in a `Map`: anything PHP can serialize. What
+  is buffered counts against the limits above, so a channel that nobody
+  receives from throws `\OverflowException` for its senders once the
+  shared memory is full, and does not grow past it.
+- **`select()` takes none** (a `\LogicException`). Receive from it in a
+  task of its own and pass the value on over a `new Channel()`, which
+  `select()` takes.
+- **It lives as long as the process.** A reload keeps what is buffered and
+  a restart loses it, and a value that a request received before it
+  crashed is gone. Work that must not be lost belongs in a queue that
+  keeps it (the database, Redis, a broker).
+- **Nothing receives by itself.** A value waits until a request or a task
+  calls `recv()`.
+- **A failed task does not end the wait.** The fiber that waits on a named
+  channel learns of a [task that failed](#when-a-task-fails) when its wait
+  ends, so give such a wait a timeout.
+
+With room, a send or a receive costs about 0.3 µs, where a thread's own
+channel costs 0.02: between the tasks of one request, `new Channel()` is
+the one to use. A send or a receive that has to wait costs what a call into
+Go costs, a few microseconds, and more when its thread was asleep.
 
 A fiber also gives way without waiting: in fiber mode one that has computed
 in PHP code for a whole [time slice](time-slices.md) (5 ms) lets the
