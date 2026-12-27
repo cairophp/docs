@@ -31,6 +31,21 @@ queries hold no OS threads and no goroutines. With one PHP thread, 50 PDO querie
 `SELECT SLEEP(1)` finish in about 1 second (20 take 20 seconds with
 `Hook::NONE`).
 
+## A destructor that the garbage collector runs
+
+An object in a cycle is freed by PHP's garbage collector, which runs its
+destructor wherever the collection happens, in the middle of any request's
+code. A wait in such a destructor (a `sleep()`, a read or a write of a
+stream, a connect, a query) holds the thread until it is over, and ends at
+the request's deadline: PHP gives the collector no way to let other fibers
+run meanwhile before PHP 8.4, and from then on it runs the destructor in a
+fiber of its own. A call there of an extension that
+[takes turns](nonblocking.md) is made without waiting for its turn. Cairo's
+own waits (`await()`, a channel, `Cairo\sleep()`) throw PHP's `FiberError`
+there before PHP 8.4, as `Fiber::suspend()` does. Release what waits (a
+connection, a statement) where the code is done with it, and leave nothing
+that waits to a destructor. In releases after 0.20.0.
+
 ## A wait that the deadline ends closes its connection
 
 When the request's deadline passes, its client leaves, or a
