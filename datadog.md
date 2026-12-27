@@ -58,7 +58,7 @@ What arrives for a request:
 - the spans the tracer makes inside PHP below it: queries, Redis commands,
   HTTP calls, a framework's steps;
 - the spans of the tasks the request starts with
-  [`async()`](concurrency.md), in the same trace;
+  [`go()` or `async()`](concurrency.md), in the same trace;
 - a trace that the caller began, continued: Cairo hands the request's
   headers to the tracer (below).
 
