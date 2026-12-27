@@ -226,10 +226,99 @@ ends in `Cond::wait()`, it throws and the mutex is not held.
 These locks are one PHP thread's. A lock made in server.php exists once in
 each thread, so it orders the requests of that thread and not those of
 another: for a rule that must hold for the whole server, lock in the
-database (a row lock, a unique key). In classic mode a thread runs one
+database (a row lock, a unique key), or flip a flag that every thread sees
+with `Atomic::compareAndSwap()` ([below](#shared-by-every-thread)). In classic mode a thread runs one
 request at a time, and a lock orders the tasks of that request. A lock
 cannot be cloned, serialized or sent to `offload()`. For a connection that
 tasks share, use a [pool](pools.md), which also resets it.
+
+## Shared by every thread
+
+Each PHP thread has its own memory. A static property, a global and an
+object made in server.php exist once in each thread, and a request sees
+those of the thread it landed on: a counter kept there counts a part of the
+requests, and a cache is filled once for each thread. Two classes are the
+same for every thread of the server, by a name:
+
+```php
+use Cairo\Sync\{Atomic, Map};
+
+$hits = Atomic::named('hits');      // one integer for the server
+$rates = Map::named('rates');       // one map for the server
+
+$http->get('/rate/{of}', function (Request $req) use ($hits, $rates): Response {
+    $hits->add(1);
+    $of = $req->param('of');
+    // one thread fetches the rate, and every thread reads it from then on
+    $rate = $rates->load($of) ?? $rates->loadOrStore($of, fetchRate($of));
+    return Response::json(['rate' => $rate, 'hits' => $hits->load()]);
+});
+```
+
+A name makes a thing shared: there is no `new`, and the same name is the
+same integer or the same map wherever it is asked for, in server.php, in a
+request, in a task or in an `offload()` job.
+
+| Class | What it does |
+|---|---|
+| `Atomic::named($name, $initial = 0)` | An integer, as Go's `atomic.Int64`: `load()`, `store($n)`, `add($delta)` (the new value), `swap($n)` (the one before), `compareAndSwap($old, $new)` |
+| `Map::named($name)` | A map, as Go's `sync.Map`: `load($key, $default = null)`, `store($key, $value)`, `loadOrStore($key, $value, &$loaded)`, `loadAndDelete($key)`, `delete($key)`, `swap($key, $value)`, `compareAndSwap($key, $old, $new)`, `compareAndDelete($key, $old)`, `range($fn)`, `clear()`, `count()` |
+
+Each call is one step: no other thread's call happens in the middle of it,
+and none waits. Two calls are two steps, so a value that is read, changed
+and stored again can lose another thread's change in between. `add()` does
+it in one step for a number, `loadOrStore()` for a value that is made once,
+and for anything else `compareAndSwap()` in a loop, which stores only if
+the value is still the one that was read:
+
+```php
+do {
+    $was = $visits->loadOrStore($page, ['count' => 0]);
+    $now = ['count' => $was['count'] + 1];
+} while (!$visits->compareAndSwap($page, $was, $now));
+```
+
+**A value is a copy.** It is copied into the map and copied out again, so
+what `load()` returns is the caller's own: changing it changes nothing in
+the map until it is stored. Anything that PHP can serialize is a value (a
+closure and a resource are not), and an object comes out as a copy whose
+class every thread must be able to load. A key is an int or a string, the
+same key as in a PHP array (`'5'` is `5`). Two values are the same, for
+`compareAndSwap()` and `compareAndDelete()`, when they are of the same type
+and equal: `1` is not `1.0` or `'1'`, and an array is itself only with its
+keys in the same order. `range()` walks a copy of the map taken when it was
+called, and stops when the function returns `false`.
+
+**It lives as long as the process.** A request that ends leaves its values
+there, a [reload](reload.md) of the code keeps them, and a restart begins
+with nothing. Nothing leaves a map by itself: delete what is no longer
+needed. Another server of the same app has its own, so what several
+servers must agree on, and what must outlive a restart, stays in the
+database or in Redis.
+
+**It is bounded.** These values are memory outside PHP's `memory_limit`,
+and a call that would pass a limit throws:
+
+| Limit | Default | The exception |
+|---|---|---|
+| Names of one kind | 1,024 | `\OverflowException` |
+| A name | 1 to 255 bytes | `\LengthException` |
+| One value with its key | 1 MiB | `\LengthException` |
+| All values together | 64 MiB | `\OverflowException` |
+
+`$app->sharedLimits(names: 4096, value: '4M', memory: '256M')` names other
+limits (each is optional), and so does `shared:` in
+[cairo.yml](configuration.md). Call it before the first value is shared:
+the limits are set once for the process, and a reload that names others is
+[another declaration](reload.md). A name is for a thing the code knows, not
+for a piece of a request: a counter for each user is one `Map` with the
+user's id as the key, never `Atomic::named("user:$id")`, which makes a
+name that stays for every user who ever came.
+
+A call costs about 0.1 µs for an `Atomic` and 0.2 to 0.7 µs for a `Map`,
+most of it the way into Go and the copy. That is little beside a query, and
+fifty times a PHP array: what one request needs alone stays in its own
+variables.
 
 A fiber also gives way without waiting: in fiber mode one that has computed
 in PHP code for a whole [time slice](time-slices.md) (5 ms) lets the
