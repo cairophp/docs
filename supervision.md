@@ -119,3 +119,13 @@ server exits with whatever is left.
 A handler that calls `exit()` ends its whole thread, as a fatal error does:
 the requests that thread was running get 500, and Cairo starts a fresh
 thread.
+
+A running server keeps its own PHP files in a folder of the temporary
+directory (`cairo-runtime-*`, about half a megabyte) and removes it when it
+stops. A server that is killed (SIGKILL, the kernel out of memory) or
+crashes removes nothing. Each server holds a lock on its folder for as long
+as its process lives, and a server that starts removes the folders of its
+own user whose lock is free, so only what a dead server left goes and a
+running server's folder is never touched. A folder from a release before
+this one has no mark of that lock and stays: remove those by hand once no
+older server runs.

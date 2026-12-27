@@ -160,6 +160,7 @@ It is not switched, and keeps its thread until it is out again:
 - while an error or exception handler is on that the code set since its
   last wait (`set_error_handler()` around a call that warns, and
   `restore_error_handler()` after it);
+- after it changed a setting of the thread's (see below), until it waits;
 - on a persistent connection (`pfsockopen()`), from a read or a write
   until the code waits elsewhere, so a question and an answer that comes in
   pieces are one request's: another request that uses the connection while
@@ -171,9 +172,43 @@ PHP keeps the last error of a call for the whole thread: `error_get_last()`,
 `mysqli_connect_errno()`, `socket_last_error()`, `posix_get_last_error()` and
 `DateTime::getLastErrors()`. A fiber that gives way takes its own along, so
 code that reads it after some work of its own, or after a branch, reads
-what its own call left. Settings stay the thread's, as they are across a
-wait: `libxml_use_internal_errors()`, `bcscale()`,
-`date_default_timezone_set()`, `mt_srand()`.
+what its own call left.
+
+Settings stay the thread's, as they are across a wait: `ini_set()`,
+`libxml_use_internal_errors()`, `mb_internal_encoding()`, `bcscale()`,
+`date_default_timezone_set()`, `setlocale()`, `mt_srand()`. Libraries set
+one for a few statements and put back what they found:
+
+```php
+$before = libxml_use_internal_errors(true);
+$document = simplexml_load_string($xml);    // no wait in here
+libxml_use_internal_errors($before);
+```
+
+Such a block counts on no other request running inside it, so code that
+changed a setting is not switched until it waits, and the block runs in one
+piece. That covers `ini_set()`, `ini_restore()`, `set_include_path()`,
+`bcscale()`, the `libxml_*` switches, mbstring's and iconv's encodings,
+`date_default_timezone_set()`, `setlocale()`, `mysqli_report()`,
+`mt_srand()`, `srand()`, `gc_enable()` and `gc_disable()`. A call that only
+reads keeps nothing, and neither does an `ini_set()`, `set_include_path()`,
+`bcscale()` or `libxml_use_internal_errors()` that sets the value that is
+already there.
+
+The request pays for it itself: one that changes a setting and then
+computes for long without waiting keeps its thread for that time, as it
+would with slices off. Any wait ends it, a database query or an HTTP call included. Where
+there is none, `Cairo\sleep(0)` after the block lets the other requests in:
+
+```php
+date_default_timezone_set($user->timezone);
+Cairo\sleep(0);
+$report = build($rows);                      // switched again
+```
+
+A setting that a request changes and does not put back is still the next
+request's on that thread: set it at the start of each request, or put it
+back.
 
 A slice that is over while the code is inside such a place ends as soon as
 the code is out of it. That matters for the short ones that a loop enters
