@@ -148,6 +148,15 @@ imports is read from that file's directory). For a file outside it each call
 of the client throws, with INTERNAL for a `.proto` file and UNAVAILABLE for a
 certificate or a key.
 
+A client's connection is kept for the life of the server, and it connects
+again whenever the other side ended the connection. The files of `cafile`,
+`cert` and `key` are read for each of those handshakes (in releases after
+0.20.0), so a certificate that was renewed needs no restart. A server keeps
+at most 1,024 such connections, one for each target and its TLS options: at
+that number a new target takes the place of the connections that have had
+no call for half an hour, and its calls throw with UNAVAILABLE when there
+is none.
+
 A status other than OK throws `Cairo\Grpc\ClientException` with the status
 code, and so does a call that could not be made. It is a
 `Cairo\Grpc\Exception`, so code that catches that catches it. But it is the
