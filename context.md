@@ -40,6 +40,11 @@ Cairo's scheduler runs, so PHP's own waits in it (`sleep()`, a read from a
 stream, a query of PDO MySQL) wait with the thread, as they do under PHP.
 They end at the deadline too, with `Context\DeadlineExceeded`.
 
+A context also ends when a [task of `go()`](concurrency.md#when-a-task-fails)
+lets an exception out: the waits under the request's context then throw
+`Context\TaskFailed`, whose `getPrevious()` is the task's exception.
+`$ctx->err()` returns it, as it returns the other two.
+
 A part of a request can get its own, shorter budget, as with Go's
 `context.WithTimeout`:
 
