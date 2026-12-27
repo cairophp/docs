@@ -84,6 +84,20 @@ and files that `server.php` declares for the server itself (`static()`,
 server and in `cairo php`. `$file->moveTo()` is `move_uploaded_file()`:
 keep that one enabled where the app moves uploads.
 
+For any other name on the list, read the server's log at its start (in
+releases after 0.20.0). PHP takes a disabled function away before any PHP
+code runs, the server's own included, and a request that reaches a line
+which calls it ends with "Call to undefined function". So a server writes a
+warning as it starts for each listed function that its own PHP code calls,
+with the classes that call it. For `move_uploaded_file`:
+
+```
+level=WARN msg="disable_functions names a function that Cairo's own PHP code calls: a call of it ends with \"Call to undefined function\"" function=move_uploaded_file "called by"=Cairo\Http\UploadedFile
+```
+
+The setting counts whether a php.ini or `cairo.yml` has it. `cairo php`
+writes no such line.
+
 Requirements: Go 1.27+, a C toolchain, the -dev packages listed in `scripts/build-php.sh`, and PHP 8.1 or newer (fibers).
 
 ## One static binary
