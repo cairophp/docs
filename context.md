@@ -22,6 +22,16 @@ leaves ends the request at once for everything that waits (those calls throw
 `Context\Canceled`), and code that never waits is stopped at the deadline
 as before.
 
+A deadline is counted on the clock that nobody sets (`CLOCK_MONOTONIC`,
+which is PHP's `hrtime()`), in Go and in PHP: a request has the time it was
+given, whatever happens to the time of day. Setting the system's clock while
+a server runs ends no request and gives none more time: a virtual machine
+that was paused and has its clock put right (Colima, Docker Desktop and WSL
+do so after the host slept), a snapshot that is resumed, a time daemon or an
+admin that steps the clock. `deadline()` answers a time of day, the one that
+the clock has for the context's end when it is asked, and `withDeadline()`
+takes one and counts what is left of it by the clock as it is then.
+
 A fiber that the app or a library makes itself (`new Fiber`) belongs to the
 request whose code resumed it, as a function that code called would. It is
 stopped at that request's deadline in the same two steps, and the unwind
