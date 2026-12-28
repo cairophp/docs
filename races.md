@@ -1,27 +1,29 @@
 # Finding races
 
 In [fiber mode](modes.md) the requests of a PHP thread share its static
-properties, and another request runs whenever one waits. Code that reads a
-static, waits and writes it back can lose what the other request wrote, and
-code that keeps the current user in a static can answer with somebody else's.
-Neither shows with one request at a time, so tests pass and the mistake
-comes with the load. The race detector finds both:
+properties and every service that is made once, and another request runs
+whenever one waits. Code that reads such a property, waits and writes it
+back can lose what the other request wrote, and code that keeps the current
+user in one can answer with somebody else's. Neither shows with one request
+at a time, so tests pass and the mistake comes with the load. The race
+detector finds both:
 
 ```sh
 cairo serve --race server.php
 ```
 
-It watches every use of a static property of the app's classes while the app
-runs, and logs a property that tasks race for, once, with the three lines of
-code that make the race.
+It watches the static properties of the app's classes, and the properties of
+each object that more than one task uses, while the app runs, and logs a
+property that tasks race for, once, with the three lines of code that make
+the race.
 
 ## A stale write
 
 ```php
 $http->get('/buy', function (): Response {
-    $left = Stock::$left;           // line 53
+    $left = Stock::$left;           // line 65
     sleep(0.05);                    // the payment: another request runs
-    Stock::$left = $left - 1;       // line 55
+    Stock::$left = $left - 1;       // line 67
     return Response::text((string) Stock::$left);
 });
 ```
@@ -29,7 +31,7 @@ $http->get('/buy', function (): Response {
 Two requests that come together both read 1000 and both write 999:
 
 ```
-level=WARN msg="race (stale write)" property=Stock::$left read=/app/server.php:53 changed=/app/server.php:55 written=/app/server.php:55 hint="a task wrote what it had made of an old value, ..."
+level=WARN msg="race (stale write)" property=Stock::$left read=/app/server.php:65 changed=/app/server.php:67 written=/app/server.php:67 hint="a task wrote what it had made of an old value, ..."
 ```
 
 `read` is where the task read the property, `changed` where another task
@@ -58,20 +60,62 @@ to do with what was read is reported too. Look at the three lines first, and
 
 ```php
 $http->get('/hello/{name}', function (Request $r): Response {
-    CurrentUser::$name = $r->param('name');     // line 61
+    CurrentUser::$name = $r->param('name');     // line 73
     sleep(0.05);                                // a query
-    return Response::text('hello ' . CurrentUser::$name);   // line 63
+    return Response::text('hello ' . CurrentUser::$name);   // line 75
 });
 ```
 
 ```
-level=WARN msg="race (another request's value)" property=CurrentUser::$name set=/app/server.php:61 changed=/app/server.php:61 used=/app/server.php:63 hint="one request's value reached another: ..."
+level=WARN msg="race (another request's value)" property=CurrentUser::$name set=/app/server.php:73 changed=/app/server.php:73 used=/app/server.php:75 hint="one request's value reached another: ..."
 ```
 
 A request gave the property a value of its own, another request gave it
 another, and the first one used that. Keep such a value in a variable, in
 the request's [context](context-values.md), or in a static that is
 [registered as request-local](request-local.md).
+
+## In a shared service
+
+An object that is made once and used by every request is the same as a
+static, and it is the harder one to see, because the class looks like any
+other:
+
+```php
+final class Greeter
+{
+    private string $name = '';
+
+    public function greet(string $name): string
+    {
+        $this->name = $name;            // line 51
+        sleep(0.05);                    // a query
+        return 'hello ' . $this->name;  // line 53
+    }
+}
+
+$greeter = new Greeter();               // one for all requests
+$http->get('/greet/{name}', fn (Request $r): Response => Response::text($greeter->greet($r->param('name'))));
+```
+
+```
+level=WARN msg="race (another request's value)" property=Greeter::$name set="/app/server.php:51 (called at /app/server.php:87)" changed="/app/server.php:51 (called at /app/server.php:87)" used="/app/server.php:53 (called at /app/server.php:87)" hint="one request's value reached another through an object they share: ..."
+```
+
+Pass the value as an argument, or make the object for each request. The
+detector follows whatever object a second task uses: a service of a
+container, a client that a static holds, an object that a request gives to
+its [tasks](concurrency.md). An object that one request makes and uses alone
+is not followed, and neither is a connection that a [pool](pools.md) hands
+from one request to the next.
+
+Which apps have shared services depends on what serves them:
+
+| App | Its services |
+|---|---|
+| A server.php with its own container, Slim, Mezzio | Shared by the requests of a thread |
+| Symfony with [cairophp/symfony-runtime](guides/symfony.md) | Each request in flight has a kernel of its own, so only the tasks of one request share them. Statics are shared as anywhere |
+| Laravel with [cairophp/laravel](https://github.com/cairophp/laravel) | Each request has its own values, statics included: nothing is watched, and the log says so |
 
 ## In a test run
 
@@ -121,17 +165,21 @@ A class with no name is told by its place, as
   [worlds](request-local.md#worlds-several-booted-apps-on-one-thread), as
   Laravel does on [cairophp/laravel](https://github.com/cairophp/laravel):
   each request has its own there, and the log says so once.
+- A readonly property, one with hooks, and the objects of PHP's own classes.
 
 And what it cannot see:
 
-- The properties of objects: a service that all requests share and that keeps
-  something in `$this`. The [leak detector](request-local.md#finding-statics-that-hold-request-state)
-  looks into the objects that statics lead to.
+- What was done with an object before a second task used it. The first two
+  requests that share an object which one of them made can race unseen; the
+  requests after them are watched.
+- A list that every request adds to and then reads the end of
+  (`$this->stack[] = $request`). Adding is one step, which is no race in
+  itself.
 - Two requests that write one key of a shared array
   (`Cart::$items['total'] = $total`). A key is changed in one step, and the
   detector follows the whole property, not each key of it.
-- Globals, the static variables of a function, and a write through a
-  reference to a static (`$x = &Stock::$left`).
+- Globals, the static variables of a function, a property that no class
+  declares, and a write through a reference (`$x = &Stock::$left`).
 - The first use on a thread of a class whose declaration names constants
   that PHP has yet to evaluate.
 - PHP threads against each other: each has statics of its own. What they
@@ -143,10 +191,10 @@ a time, so only the tasks of one request can race.
 
 ## What it costs
 
-PHP's JIT is off while the detector is on, and it notes every use of a
-static. A Symfony page that only computes took 17 to 34% more CPU than on
-the same server without the detector, and most of that is the JIT's. It is
-for development and tests, not for production. A server that was started
+PHP's JIT is off while the detector is on, and it looks at every use of a
+property. A Symfony page that only computes took about twice the CPU of the
+same server without the detector. It is for development and tests, not for
+production. A server that was started
 without it runs none of it.
 
 `examples/races` in the repository has each mistake, and the same routes done
