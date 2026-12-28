@@ -175,6 +175,7 @@ assertions compiled out.
 | `diagnostics.heavy_routes` | off | [Heavy routes](heavy-routes.md) (`heavyRoutes()`) |
 | `diagnostics.detect_blocking` | off | [Finding blocking code](blocking.md) (`detectBlocking()`) |
 | `diagnostics.detect_leaks` | off | The leak detector (`detectLeaks()`) |
+| `diagnostics.detect_races` | off | [Finding races](races.md) (`detectRaces()`) |
 | `tracing` | off | `service`, `endpoint`, `sample` ([Tracing](observability.md); `tracing()`) |
 | `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off`, `no` and `0` too, in any case, from Cairo 0.19) |
 | `build.extensions`, `build.pecl` | none | PHP extensions of the app's own runtime, which the CLI builds ([`cairo ext`](cairo-cli.md#extensions-and-native-functions)): PHP's own by name, PECL packages as `name` or `name-version` |
