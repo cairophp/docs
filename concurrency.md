@@ -330,6 +330,11 @@ is why it is more than another way to write `try` and `finally`.
   body of the loop in a function to clean up at each turn.
 - **It cannot change what the function returns.** The value is known before
   the first deferred call runs.
+- **What the function holds is still there.** Its parameters and variables
+  are let go of after the deferred calls, so an object that only the
+  function has runs its destructor after them. At the deadline, at `exit()`
+  and in an arrow function they can go before: name in the deferred closure
+  what it needs, and it is there on every way out.
 - **A deferred call may wait**, and only its task waits with it. Once the
   request was canceled or has passed its deadline, a wait is refused there
   as everywhere, so a cleanup that has to reach another server runs under
@@ -344,16 +349,19 @@ so one that a deferred call throws there goes to the log, and the other
 calls run. The deferred calls of each function have about 50 ms there for
 work that does not wait.
 
-A function that defers nothing pays nothing: PHP's compiler gives a
-function that defers a hidden variable, and the calls run as that variable
-goes, when the function ends. Four limits come with that:
+A function that defers nothing pays nothing. PHP's compiler gives a
+function that defers a hidden variable for its calls and a `finally` that
+runs them, and where PHP runs no `finally` the calls run as that variable
+goes. Five limits come with that:
 
 - The call has to be written as one. `defer(...)` as a closure, or the name
   in a variable, throws a `LogicException`.
 - Outside every function, a script's `defer()` runs when the script is over.
   In `server.php` it throws a `LogicException`, because nothing ends there.
-- `get_defined_vars()` in a function that defers shows the hidden variable,
-  and the calls wait for as long as something keeps that array.
+- A file that is included, such as a view, is no function: what it defers
+  outside its own functions runs when the script or the request is over, and
+  not when the `include` returns.
+- `get_defined_vars()` in a function that defers shows the hidden variable.
 - A fatal error (the memory limit) ends the request with no deferred call,
   as it runs no destructor.
 
