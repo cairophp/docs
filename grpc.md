@@ -66,6 +66,55 @@ an `option php_namespace` that is no PHP namespace, in the file and in the
 files it imports: the namespace is written into the classes and is their
 directory under `--out`.
 
+In releases after 0.20.0:
+
+- An enum with `allow_alias` takes every name of a number, and `name()`
+  gives the first.
+- A `double` or `float` that is `NAN` or `INF` crosses both ways, in arrays
+  and in the generated classes.
+- A field named `this` is the property `$PBthis`: PHP has no `$this` there.
+- PHP does not tell the case of a class's or a method's name. `cairo gen`
+  refuses two messages that would be one class to PHP (`URL` and `Url`), and
+  two methods of a service that would be one, with both names in the error.
+  When a message has the name of a service's client or interface
+  (`OrderClient` beside the service `Order`), the message keeps it and the
+  service's class is `PBOrderClient`.
+
+### Methods with `google.protobuf` messages
+
+The request or the reply of a method may be a `google.protobuf` type itself.
+It is then what protojson has for that type, in a handler, in a stream and in
+the client (in releases after 0.20.0; the generated methods said `array` for
+all of them before):
+
+| Type | In PHP |
+|---|---|
+| `Struct`, `ListValue`, `Any`, `Empty` | an array |
+| `Timestamp`, `Duration`, `FieldMask` | a string (`"2026-12-28T10:00:00Z"`, `"90s"`, `"a,b"`) |
+| `StringValue`, `BoolValue`, `DoubleValue` and the other wrappers | the value itself (a string for the 64-bit integers, base64 for `BytesValue`) |
+| `Value` | any value |
+
+```php
+// rpc Rename (google.protobuf.StringValue) returns (google.protobuf.Timestamp);
+public function Rename(mixed $request, Context $ctx): mixed
+{
+    return gmdate('Y-m-d\TH:i:s\Z');   // $request is the string
+}
+```
+
+`null` and `[]` as a reply are the message with nothing set. In a stream of
+`Value`, `recv()` returns `null` at the end and for a null that was sent, so
+send such values in a message of your own.
+
+### Several `.proto` files
+
+`$grpc->proto()` can be called for each file, and `protos` of a client is a
+list. Each file is read from its own directory, so two of them may have one
+name (`eu/shop.proto` and `us/shop.proto`; in releases after 0.20.0), and
+the same file may come twice, also as another one's import. A type that two
+files define in two ways stops the server at its start, and fails the
+client's calls, with the type's name.
+
 Streaming methods get a `Cairo\Grpc\ServerStream`. Server streaming handlers
 take `(request, stream, ctx)` and `send()` their replies; client-streaming
 and bidirectional ones take `(stream, ctx)` and `recv()` (or `foreach`) the
