@@ -49,12 +49,24 @@ A read takes 16 MiB at most (`read()`, `readExactly()`, `readLine()`,
 until PHP has them, which `memory_limit` does not count, and the length is
 often one that the peer announced: read a longer message in pieces.
 
+A read of no bytes returns `''` at once: the body of a message whose length
+is 0.
+
 A connection's own timeout (`setTimeout()`) ends a read or a write with a
-`TimeoutException`, and the connection stays open. The request's deadline,
+`TimeoutException`, and the connection stays open. What a read had taken by
+then is the next read's, so a `readLine()` that timed out in the middle of a
+line can be called again. (In releases up to 0.20.0 those bytes are lost,
+and a read of no bytes waits for some.) The request's deadline,
 or a `Context::withTimeout()` around the call, ends it with the context's
 exception and closes the connection: the answer to what was asked would
 still arrive, and the next read would take it for its own. A datagram
 socket and a listener stay open.
 
-`readFrom()` on a `unixgram` socket returns `''` as the sender of a
-datagram that came from a socket with no name.
+Several tasks may wait in one listener's `accept()`, one socket's
+`readFrom()` or one connection's reads. They take turns, and each has its
+own time limit.
+
+`writeTo()` takes a host and a port, or the path of a `unixgram` socket, and
+its timeout covers the lookup of a name. `readFrom()` on a `unixgram` socket
+returns `''` as the sender of a datagram that came from a socket with no
+name.
