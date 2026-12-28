@@ -45,6 +45,10 @@ lets an exception out: the waits under the request's context then throw
 `Context\TaskFailed`, whose `getPrevious()` is the task's exception.
 `$ctx->err()` returns it, as it returns the other two.
 
+And it ends when every task of the request waits for another one and nothing
+can wake them any more: each wait then throws `Context\Deadlock`. See
+[when tasks wait for one another](concurrency.md#when-tasks-wait-for-one-another).
+
 A part of a request can get its own, shorter budget, as with Go's
 `context.WithTimeout`:
 

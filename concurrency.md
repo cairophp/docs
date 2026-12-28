@@ -98,6 +98,52 @@ fiber gets `TaskFailed` at its next wait. And in [classic mode](classic.md)
 PHP's own functions wait with the thread, as under PHP-FPM, so there only
 Cairo's waits (`Cairo\sleep()`, channels, the groups) are told.
 
+## When tasks wait for one another
+
+A Go program whose goroutines all wait for one another ends with "all
+goroutines are asleep". Cairo says the same of a request:
+
+```php
+$prices = new Channel(2);
+$wg = new WaitGroup();
+$wg->go(fn () => $prices->send(price($a)));
+$wg->go(fn () => $prices->send(price($b)));
+$wg->add();                                // one more, and nobody calls done()
+$wg->wait();                               // would wait for ever
+```
+
+When every task of a request sleeps, and nothing in the server can wake one
+of them any more, each of their waits throws `Cairo\Context\Deadlock` a
+second or two later. With nothing caught the answer is a 500, and the log
+names the request and each place where a task waits:
+
+```
+cairo: deadlock: all tasks of GET /prices are asleep, and nothing can wake
+them. They wait in Cairo\Sync\WaitGroup->wait() at /app/server.php:41.
+Each wait throws Cairo\Context\Deadlock.
+```
+
+The usual causes are an `add()` with no `done()`, a full channel that nobody
+receives from, a `foreach` over a channel that nobody closes, two locks that
+two tasks take in opposite orders, and tasks that `await()` each other.
+
+This is no timeout and no guess: Cairo looks at who still has the channels,
+locks and tasks that the request waits for. So it says nothing where there
+may be a way out, and such a wait ends with the request's deadline, as
+before:
+
+- a channel or a lock in a static property, or one that another request has;
+- a wait with a limit of its own (`withTimeout()`, the timeout of a
+  `select()`);
+- a [channel](#a-channel-for-every-thread) or a
+  [lock](#locks-for-the-whole-server) shared by a name, and a `Cond`;
+- some tasks of a request that are stuck while another one still works or
+  waits for a query: they are looked at once that one sleeps too;
+- the script's own code in [classic mode](classic.md).
+
+It is always on and needs no setting. A script of `cairo php` that is stuck
+this way ends with an error too.
+
 ## async() and await()
 
 The older way to start a task still works. `async()` returns a `Task` that
