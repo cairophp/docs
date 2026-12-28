@@ -155,8 +155,9 @@ that case; otherwise it throws `Context\DeadlineExceeded` or
 `Context\Canceled`. After `close()`, receivers get what is buffered, then
 `recv()` throws `Channel\Closed` (select() returns `ok` false), and `send()`
 throws `Channel\Closed`. `trySend()` and `tryRecv()` never wait. Values stay
-in PHP and are not copied, so a channel cannot cross PHP threads; use
-`offload()` for that.
+in PHP and are not copied, so such a channel is one PHP thread's:
+[`Channel::named()`](#a-channel-for-every-thread) is the channel that every
+thread shares.
 
 ## Locks
 
@@ -190,7 +191,7 @@ $wg->go(fn () => $limit->with(fn () => fetch($url)));   // 8 at a time
 |---|---|
 | `Mutex` | One task at a time: `lock()`, `tryLock()`, `unlock()`, `with($fn)` |
 | `Semaphore($n)` | `$n` permits: `acquire($k = 1)`, `tryAcquire($k)`, `release($k)`, `with($fn, $k)`, `available()` |
-| `Once` | `do($fn)` runs `$fn` once for the thread; a task that calls it meanwhile waits for it to end. A function that threw has run, as in Go |
+| `Once` | `do($fn)` runs `$fn` once for the thread; a task that calls it meanwhile waits for it to end. A function that threw has run, as in Go. `value($fn)` is that for a result: the first call computes it and every call returns it, and a function that threw has not run, so the next call tries again |
 | `Cond` | `new Cond(new Mutex())`: with `$cond->mutex` locked, `wait()` unlocks it, waits for `signal()` or `broadcast()`, and locks it again |
 
 A lock that is free costs about 30 ns, and waits are served in the order
@@ -223,13 +224,226 @@ request locked. `unlock()` of a mutex that is not locked, and `release()`
 of more permits than are held, throw a `LogicException`. When the context
 ends in `Cond::wait()`, it throws and the mutex is not held.
 
-These locks are one PHP thread's. A lock made in server.php exists once in
-each thread, so it orders the requests of that thread and not those of
-another: for a rule that must hold for the whole server, lock in the
-database (a row lock, a unique key). In classic mode a thread runs one
-request at a time, and a lock orders the tasks of that request. A lock
-cannot be cloned, serialized or sent to `offload()`. For a connection that
-tasks share, use a [pool](pools.md), which also resets it.
+A lock made with `new` is one PHP thread's. Made in server.php it exists
+once in each thread, so it orders the requests of that thread and not those
+of another: for a rule that must hold for the whole server, ask for the
+lock by a name ([next](#locks-for-the-whole-server)). In classic mode a
+thread runs one request at a time, and a lock orders the tasks of that
+request. A lock cannot be cloned, serialized or sent to `offload()`. For a
+connection that tasks share, use a [pool](pools.md), which also resets it.
+
+### Locks for the whole server
+
+A name makes a lock shared, as it does for a channel: `Mutex::named()`,
+`Semaphore::named()` and `Once::named()` are one for every PHP thread of
+the server.
+
+```php
+use Cairo\Sync\{Mutex, Semaphore, Once};
+
+// one task of the whole server rebuilds at a time
+$http->post('/rebuild', function (): Response {
+    Mutex::named('rebuild')->with(fn () => rebuildIndex());
+    return Response::json(['ok' => true]);
+});
+
+// three exports at a time, whichever threads they run on
+$http->get('/export/{id}', function (Request $req): Response {
+    $file = Semaphore::named('exports', 3)->with(fn () => export($req->param('id')));
+    return Response::file($file);
+});
+
+// loaded once for the server: one thread runs the function, every thread has the value
+$settings = Once::named('settings')->value(fn () => loadSettings());
+```
+
+They have the methods of a thread's own lock and its rules: a wait
+suspends only its fiber, waits are served in the order they came, across
+threads, and `with()` and the end of a task give a lock back. What differs:
+
+- **It is released on the thread that took it.** Any task of that thread
+  may unlock it; an `unlock()` or a `release()` from another thread throws
+  a `LogicException`. Lock and unlock in the same request, or use `with()`.
+- **A request that is over holds nothing.** What a request still held when
+  it ended is released for every thread, also when a fatal error ended it
+  and no code of the app ran any more.
+- **Give a wait a timeout.** A wait for a named lock ends at its context's
+  deadline, but a failed task of the request does not wake it:
+
+  ```php
+  $ctx->withTimeout(2)->run(fn () => Mutex::named('rebuild')->lock());
+  ```
+- The first to ask for a semaphore's name decides its permits; asking for
+  the name with another number throws a `LogicException`.
+- What `Once::named()->value()` returns is copied to the other threads, so
+  it must be a value PHP can serialize, and it counts against the
+  [shared limits](#shared-by-every-thread). A thread keeps its copy.
+- A named mutex has no `Cond`.
+
+A named lock that is free costs about 0.3 µs for a lock and unlock, ten
+times a thread's own, and one that another task holds costs a call into Go
+and the wake-up of the thread that waited. Use it where the rule is the
+server's: one rebuild, one refresh of a token that every thread uses, a
+limit on calls to a service. It is the server's and no more: several
+servers behind a load balancer each have their own, and a rule across them
+is still the database's (a row lock, a unique key) or Redis'.
+
+## Shared by every thread
+
+Each PHP thread has its own memory. A static property, a global and an
+object made in server.php exist once in each thread, and a request sees
+those of the thread it landed on: a counter kept there counts a part of the
+requests, and a cache is filled once for each thread. Two classes are the
+same for every thread of the server, by a name, and so is a
+[channel with a name](#a-channel-for-every-thread):
+
+```php
+use Cairo\Sync\{Atomic, Map};
+
+$hits = Atomic::named('hits');      // one integer for the server
+$open = Atomic::named('open', true); // a bool; Atomic::named('revenue', 0.0) is a float
+$rates = Map::named('rates');       // one map for the server
+
+$http->get('/rate/{of}', function (Request $req) use ($hits, $rates): Response {
+    $hits->add(1);
+    $of = $req->param('of');
+    // one thread fetches the rate, and every thread reads it from then on
+    $rate = $rates->load($of) ?? $rates->loadOrStore($of, fetchRate($of));
+    return Response::json(['rate' => $rate, 'hits' => $hits->load()]);
+});
+```
+
+A name makes a thing shared: there is no `new`, and the same name is the
+same integer or the same map wherever it is asked for, in server.php, in a
+request, in a task or in an `offload()` job.
+
+| Class | What it does |
+|---|---|
+| `Atomic::named($name, $initial)` | An int, a float or a bool, as Go's `atomic.Int64` and `atomic.Bool`: `load()`, `store($v)`, `add($delta)` (the new value; not for a bool), `swap($v)` (the one before), `compareAndSwap($old, $new)` |
+| `Map::named($name)` | A map, as Go's `sync.Map`: `load($key, $default = null)`, `store($key, $value)`, `loadOrStore($key, $value, &$loaded)`, `loadAndDelete($key)`, `delete($key)`, `swap($key, $value)`, `compareAndSwap($key, $old, $new)`, `compareAndDelete($key, $old)`, `range($fn)`, `clear()`, `count()` |
+
+An `Atomic` holds the type of the value it is first asked for with, an int
+when it is asked for with none. From then on it takes and gives that type:
+a value of another type is a `TypeError` (a float also takes an int), and
+asking for the name with a value of another type throws a
+`LogicException`. A float is compared bit for bit in `compareAndSwap()`,
+so `0.0` is not `-0.0`.
+
+Each call is one step: no other thread's call happens in the middle of it,
+and none waits. Two calls are two steps, so a value that is read, changed
+and stored again can lose another thread's change in between. `add()` does
+it in one step for a number, `loadOrStore()` for a value that is made once,
+and for anything else `compareAndSwap()` in a loop, which stores only if
+the value is still the one that was read:
+
+```php
+do {
+    $was = $visits->loadOrStore($page, ['count' => 0]);
+    $now = ['count' => $was['count'] + 1];
+} while (!$visits->compareAndSwap($page, $was, $now));
+```
+
+**A value is a copy.** It is copied into the map and copied out again, so
+what `load()` returns is the caller's own: changing it changes nothing in
+the map until it is stored. Anything that PHP can serialize is a value (a
+closure and a resource are not), and an object comes out as a copy whose
+class every thread must be able to load. A key is an int or a string, the
+same key as in a PHP array (`'5'` is `5`). Two values are the same, for
+`compareAndSwap()` and `compareAndDelete()`, when they are of the same type
+and equal: `1` is not `1.0` or `'1'`, and an array is itself only with its
+keys in the same order. `range()` walks a copy of the map taken when it was
+called, and stops when the function returns `false`.
+
+**It lives as long as the process.** A request that ends leaves its values
+there, a [reload](reload.md) of the code keeps them, and a restart begins
+with nothing. Nothing leaves a map by itself: delete what is no longer
+needed. Another server of the same app has its own, so what several
+servers must agree on, and what must outlive a restart, stays in the
+database or in Redis.
+
+**It is bounded.** These values are memory outside PHP's `memory_limit`,
+and a call that would pass a limit throws:
+
+| Limit | Default | The exception |
+|---|---|---|
+| Names of one kind | 1,024 | `\OverflowException` |
+| A name | 1 to 255 bytes | `\LengthException` |
+| One value with its key | 1 MiB | `\LengthException` |
+| All values together | 64 MiB | `\OverflowException` |
+
+`$app->sharedLimits(names: 4096, value: '4M', memory: '256M')` names other
+limits (each is optional), and so does `shared:` in
+[cairo.yml](configuration.md). Call it before the first value is shared:
+the limits are set once for the process, and a reload that names others is
+[another declaration](reload.md). A name is for a thing the code knows, not
+for a piece of a request: a counter for each user is one `Map` with the
+user's id as the key, never `Atomic::named("user:$id")`, which makes a
+name that stays for every user who ever came.
+
+A call costs about 0.1 µs for an `Atomic` and 0.2 to 0.7 µs for a `Map`,
+most of it the way into Go and the copy. That is little beside a query, and
+fifty times a PHP array: what one request needs alone stays in its own
+variables.
+
+### A channel for every thread
+
+`new Channel()` is one thread's: the tasks of a request pass values on it,
+and a request on another thread has no way to it. `Channel::named()` is a
+channel that every thread of the server shares:
+
+```php
+// Any request sends, and a fiber of any thread receives.
+$http->post('/orders', function (Request $req): Response {
+    Channel::named('audit', 1024)->send(['order' => $req->json()['id'], 'at' => time()]);
+    return Response::json(['ok' => true], 202);
+});
+
+$http->get('/audit/next', function (Request $req, Context $ctx): Response {
+    $audit = Channel::named('audit', 1024);
+    try {
+        return Response::json($ctx->withTimeout(5.0)->run(fn () => $audit->recv()));
+    } catch (Context\DeadlineExceeded) {
+        return Response::text('', 204);
+    }
+});
+```
+
+It is a `Channel` with every method of one: `send()`, `recv()`,
+`trySend()`, `tryRecv()`, `close()`, `isClosed()`, `count()` and `foreach`.
+Each value is received once, by one fiber of one thread. A wait suspends
+only its fiber, as on any channel, and ends with its context: a wait that a
+timeout ended took no value. With no capacity a `send()` returns once a
+receiver has the value, on whichever thread that receiver runs; with a
+capacity it returns at once while there is room, and a full channel holds
+its sender back. After `close()` what is buffered is still received, and
+then `recv()` throws `Channel\Closed` on every thread.
+
+What differs from a thread's own channel:
+
+- **The first to ask for a name decides its capacity** (0 to 65,536).
+  Asking for the name with another capacity is a `\LogicException`, so
+  name the capacity once, in a constant.
+- **A value is a copy**, as in a `Map`: anything PHP can serialize. What
+  is buffered counts against the limits above, so a channel that nobody
+  receives from throws `\OverflowException` for its senders once the
+  shared memory is full, and does not grow past it.
+- **`select()` takes none** (a `\LogicException`). Receive from it in a
+  task of its own and pass the value on over a `new Channel()`, which
+  `select()` takes.
+- **It lives as long as the process.** A reload keeps what is buffered and
+  a restart loses it, and a value that a request received before it
+  crashed is gone. Work that must not be lost belongs in a queue that
+  keeps it (the database, Redis, a broker).
+- **Nothing receives by itself.** A value waits until a request or a task
+  calls `recv()`.
+- **A failed task does not end the wait.** The fiber that waits on a named
+  channel learns of a [task that failed](#when-a-task-fails) when its wait
+  ends, so give such a wait a timeout.
+
+With room, a send or a receive costs about 0.3 µs, where a thread's own
+channel costs 0.02: between the tasks of one request, `new Channel()` is
+the one to use. A send or a receive that has to wait costs what a call into
+Go costs, a few microseconds, and more when its thread was asleep.
 
 A fiber also gives way without waiting: in fiber mode one that has computed
 in PHP code for a whole [time slice](time-slices.md) (5 ms) lets the

@@ -156,6 +156,9 @@ assertions compiled out.
 | `limits.time_slice` | `5ms` | [Time slices](time-slices.md); `0` for none (`timeSlice()`) |
 | `limits.grace` | `30s` | How long a stop waits for the requests in flight (`--grace`) |
 | `limits.drain` | `0` | After a stop signal, how long `/readyz` answers 503 before the stop (`--drain`) |
+| `shared.names` | 1024 | How many names of a kind the threads may share ([Shared by every thread](concurrency.md#shared-by-every-thread); `sharedLimits()`) |
+| `shared.value` | `1M` | The largest shared value, with its key |
+| `shared.memory` | `64M` | All shared values together: memory outside PHP's `memory_limit` |
 | `http[].listen` | required | The address of an HTTP server; `http()` with no address is the first |
 | `http[].public_dir` | none | Files served before the routes (`publicDir()`) |
 | `http[].static` | none | URL prefix to directory (`static()`) |

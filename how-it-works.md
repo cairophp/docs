@@ -57,7 +57,9 @@ modes and the non-blocking layers. This page is the short version.
    `run()` runs on an offload thread (`offload(new Thumbnail($path, 200))`).
    The job goes from its request thread straight to the offload thread with
    the least to do, and its result straight back; an empty job takes about
-   35 µs, so `offload()` is for work that takes longer than that.
+   35 µs when it finds the other thread asleep, and a few microseconds when
+   jobs follow one another, so `offload()` is for work that takes longer
+   than that.
    A job that throws raises `Cairo\OffloadException` naming the original
    exception class. So does a result that cannot be serialized, and a job
    whose offload thread stopped while it ran.
