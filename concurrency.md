@@ -158,6 +158,79 @@ throws `Channel\Closed`. `trySend()` and `tryRecv()` never wait. Values stay
 in PHP and are not copied, so a channel cannot cross PHP threads; use
 `offload()` for that.
 
+## Locks
+
+The tasks of a PHP thread run one at a time and change places only at a
+wait. Code with no wait in it runs in one piece and needs no lock. A lock is
+for a step that waits in the middle: read a value, wait for a query or an
+HTTP call, write the value back. `Cairo\Sync` has Go's:
+
+```php
+use Cairo\Sync\{Mutex, Semaphore, Once, Cond};
+
+$lock = new Mutex();
+$limit = new Semaphore(8);
+
+$http->get('/token', function () use ($lock, $tokens): Response {
+    // without the lock, every request that finds the token expired
+    // asks for a new one
+    $token = $lock->with(function () use ($tokens): string {
+        if ($tokens->expired()) {
+            $tokens->refresh();          // an HTTP call: the task waits here
+        }
+        return $tokens->current();
+    });
+    return Response::json(['token' => $token]);
+});
+
+$wg->go(fn () => $limit->with(fn () => fetch($url)));   // 8 at a time
+```
+
+| Class | What it does |
+|---|---|
+| `Mutex` | One task at a time: `lock()`, `tryLock()`, `unlock()`, `with($fn)` |
+| `Semaphore($n)` | `$n` permits: `acquire($k = 1)`, `tryAcquire($k)`, `release($k)`, `with($fn, $k)`, `available()` |
+| `Once` | `do($fn)` runs `$fn` once for the thread; a task that calls it meanwhile waits for it to end. A function that threw has run, as in Go |
+| `Cond` | `new Cond(new Mutex())`: with `$cond->mutex` locked, `wait()` unlocks it, waits for `signal()` or `broadcast()`, and locks it again |
+
+A lock that is free costs about 30 ns, and waits are served in the order
+they came: a task that asks a semaphore for many permits is not passed over
+by those that ask for one, and `tryLock()` and `tryAcquire()` take nothing
+while a task waits.
+
+**A lock is never left taken by a task that is gone.** A request that is
+stopped at its deadline is unwound with no `finally` run, so prefer
+`with()`: it gives the lock back whatever became of the function, the
+deadline included. And a task that ends while it holds a lock has it
+unlocked, and the log says so (`a task ended with a Cairo\Sync\Mutex
+locked, which was unlocked for it`): that line is a bug in the code that
+locked.
+
+A wait for a lock ends with its context, as every wait does: at the
+request's deadline, or when a task of the request failed. For a limit of
+its own, wait under a context with one:
+
+```php
+try {
+    $ctx->withTimeout(0.2)->run(fn () => $lock->lock());
+} catch (Context\DeadlineExceeded) {
+    return Response::text('busy', 503);
+}
+```
+
+Whoever has the object can unlock it, as in Go: a task may unlock what its
+request locked. `unlock()` of a mutex that is not locked, and `release()`
+of more permits than are held, throw a `LogicException`. When the context
+ends in `Cond::wait()`, it throws and the mutex is not held.
+
+These locks are one PHP thread's. A lock made in server.php exists once in
+each thread, so it orders the requests of that thread and not those of
+another: for a rule that must hold for the whole server, lock in the
+database (a row lock, a unique key). In classic mode a thread runs one
+request at a time, and a lock orders the tasks of that request. A lock
+cannot be cloned, serialized or sent to `offload()`. For a connection that
+tasks share, use a [pool](pools.md), which also resets it.
+
 A fiber also gives way without waiting: in fiber mode one that has computed
 in PHP code for a whole [time slice](time-slices.md) (5 ms) lets the
 thread's other fibers run and goes on after them. `Cairo\keepTurn()` keeps
