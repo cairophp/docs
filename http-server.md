@@ -90,7 +90,7 @@ so within the limits your `php.ini` sets, as PHP-FPM does:
 |-------------------|---------------|----------------|
 | `post_max_size` | 8M | A request's body. More gets 413, before any of it is read when `Content-Length` says so. 0 is no limit |
 | `upload_max_filesize` | 2M | One uploaded file. A larger one arrives with `UPLOAD_ERR_INI_SIZE` and no content |
-| `max_file_uploads` | 20 | Files in one request; those past it are left out |
+| `max_file_uploads` | 20 | Files in one request; those past it are left out. A field that no file was chosen for is not counted |
 | `file_uploads` | On | Off leaves every file out |
 | `max_input_vars` | 1000 | Fields of a form; those past it are left out |
 | `max_multipart_body_parts` | -1 | Parts of a multipart body (-1 is `max_input_vars` + `max_file_uploads`); more gets 400 |
@@ -99,7 +99,9 @@ so within the limits your `php.ini` sets, as PHP-FPM does:
 The settings are read once, when the server starts. To accept larger
 uploads, raise `post_max_size` and `upload_max_filesize`, as for any PHP
 server. [`Middleware::maxBody()`](middleware.md) lowers the limit of a body
-for one server.
+for one server. A form's own `MAX_FILE_SIZE` field works as in PHP: a file
+after it that is larger arrives with `UPLOAD_ERR_FORM_SIZE`. It is the
+client's, so check a file's size yourself.
 
 Three more limits are Cairo's own:
 
