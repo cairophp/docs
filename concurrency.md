@@ -201,9 +201,9 @@ while a task waits.
 
 **A lock is never left taken by a task that is gone.** A request that is
 stopped at its deadline is unwound with no `finally` run, so prefer
-`with()`: it gives the lock back whatever became of the function, the
-deadline included. And a task that ends while it holds a lock has it
-unlocked, and the log says so (`a task ended with a Cairo\Sync\Mutex
+`with()`, or a [`defer()`](#defer) right after `lock()`: both give the lock
+back whatever became of the function, the deadline included. And a task that
+ends while it holds a lock has it unlocked, and the log says so (`a task ended with a Cairo\Sync\Mutex
 locked, which was unlocked for it`): that line is a bug in the code that
 locked.
 
@@ -287,6 +287,81 @@ server's: one rebuild, one refresh of a token that every thread uses, a
 limit on calls to a service. It is the server's and no more: several
 servers behind a load balancer each have their own, and a rule across them
 is still the database's (a row lock, a unique key) or Redis'.
+
+## defer()
+
+`defer()` runs a call when the function that it is written in ends, as in
+Go. The cleanup stands next to the line that made it necessary:
+
+```php
+use Cairo\Sync\Mutex;
+use function Cairo\defer;
+
+function writeReport(Mutex $lock, iterable $rows): int
+{
+    $lock->lock();
+    defer($lock->unlock(...));
+
+    $file = fopen('report.csv', 'w');
+    defer(fclose(...), $file);
+
+    foreach ($rows as $row) {
+        fputcsv($file, $row);
+    }
+    return (int) ftell($file);              // then fclose(), then unlock()
+}
+```
+
+It runs however the function ends: by a return, by an exception, by
+`exit()`, and also when the request is stopped at its
+[deadline](context.md), where PHP runs no `finally` block. That last case
+is why it is more than another way to write `try` and `finally`.
+
+- **The last deferred runs first**, and all of them run, also when one
+  throws. What one throws leaves the function, with the exception that was
+  on its way as its previous.
+- **The arguments are taken at the `defer()`**, not when the call runs:
+  `defer(fclose(...), $file)` closes this file even if `$file` is another
+  one by then.
+- **Each function has its own.** What a closure defers runs when that
+  closure ends, so a `defer()` inside a task of `go()` runs when the task's
+  function ends, and a generator's when it is done or gone. A loop defers
+  once for each turn, and all of it runs when the function ends: put the
+  body of the loop in a function to clean up at each turn.
+- **It cannot change what the function returns.** The value is known before
+  the first deferred call runs.
+- **A deferred call may wait**, and only its task waits with it. Once the
+  request was canceled or has passed its deadline, a wait is refused there
+  as everywhere, so a cleanup that has to reach another server runs under
+  [`withoutCancel()`](context.md#cleanup-after-the-context-has-ended):
+
+  ```php
+  defer(fn () => $ctx->withoutCancel(2)->run(fn () => $remoteLock->release()));
+  ```
+
+In a request that is being stopped, nobody is left to catch an exception,
+so one that a deferred call throws there goes to the log, and the other
+calls run. The deferred calls of each function have about 50 ms there for
+work that does not wait.
+
+A function that defers nothing pays nothing: PHP's compiler gives a
+function that defers a hidden variable, and the calls run as that variable
+goes, when the function ends. Four limits come with that:
+
+- The call has to be written as one. `defer(...)` as a closure, or the name
+  in a variable, throws a `LogicException`.
+- Outside every function, a script's `defer()` runs when the script is over.
+  In `server.php` it throws a `LogicException`, because nothing ends there.
+- `get_defined_vars()` in a function that defers shows the hidden variable,
+  and the calls wait for as long as something keeps that array.
+- A fatal error (the memory limit) ends the request with no deferred call,
+  as it runs no destructor.
+
+`Context::defer()` is something else: it runs a call when the task ends,
+which for a request is after its answer was sent. Use `defer()` to give
+back what a function took, and `Context::defer()` for work after the
+answer. `examples/defer` in cairophp/cairo has a report that locks, writes
+and cleans up.
 
 ## Shared by every thread
 

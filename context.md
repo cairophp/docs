@@ -11,11 +11,11 @@ the deadline passes, Go interrupts the request's PHP thread, and at the next
 loop iteration or function call the request's fiber gets
 `Context\DeadlineExceeded`, so it can clean up. If the code catches it and
 carries on, 50 ms later the fiber is unwound the way `exit()` does it: catch
-and `finally` blocks are skipped and destructors run. Only that request
-stops; other fibers on the thread carry on. The same applies to its
-`async()` tasks. Cairo's own runtime code is never interrupted. A single
-long call into C (one huge `preg_match()` or `sort()`) runs to its end
-before the check.
+and `finally` blocks are skipped, destructors and what the functions passed
+to [`defer()`](concurrency.md#defer) run. Only that request stops; other
+fibers on the thread carry on. The same applies to its `async()` tasks.
+Cairo's own runtime code is never interrupted. A single long call into C
+(one huge `preg_match()` or `sort()`) runs to its end before the check.
 
 The deadline holds whoever is still waiting for the answer. A client that
 leaves ends the request at once for everything that waits (those calls throw
