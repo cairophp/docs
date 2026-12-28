@@ -89,12 +89,15 @@ function show(Request $req, Context $ctx): Response
 }
 ```
 
-Three tools help with code you cannot change:
+Four tools help with code you cannot change:
 
 - `Cairo\RequestLocal::register(Auth::class, 'current')` makes a static
   property each request's own ([Request-local statics](../request-local.md)).
 - `$app->detectLeaks()` logs every static property that a request changed,
   so you find the ones you missed. Use it while you test.
+- [`cairo serve --race`](../races.md) logs the statics that two requests
+  race for, with the lines that read, changed and wrote each. Use it while
+  you test with requests at the same time.
 - Running the same app in isolated mode is always possible: it is one line,
   and every request then has the thread to itself.
 
