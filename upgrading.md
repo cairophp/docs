@@ -26,6 +26,14 @@ the versions for 0.20 too.
 
 ## In releases after 0.20.0
 
+- **A cached route names the headers that its answer varies on.** An answer
+  whose `Vary` has a request header that `cache(vary: [...])` does not list
+  is no longer kept: a log line names the route and the header to add. Look
+  for "a cached route's answer is not kept" after the upgrade, or PHP runs
+  for each of those requests ([Response cache](response-cache.md)).
+- **The servers of one app stop at once.** A request in flight that calls
+  another server of its own app over the network is refused once the stop
+  has begun ([Stopping the server](supervision.md#stopping-the-server)).
 - **The Mercure hub is no longer part of Cairo.** `$http->mercure()`, the
   class `Cairo\Http\Mercure` and `mercure_publish()` are gone, and so are
   the build tag `nomercure`, the build argument `CAIRO_TAGS` and the option
