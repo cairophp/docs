@@ -124,8 +124,8 @@ Each wait throws Cairo\Context\Deadlock.
 ```
 
 The usual causes are an `add()` with no `done()`, a full channel that nobody
-receives from, a `foreach` over a channel that nobody closes, and two locks
-that two tasks take in opposite orders.
+receives from, a `foreach` over a channel that nobody closes, two locks that
+two tasks take in opposite orders, and tasks that `await()` each other.
 
 This is no timeout and no guess: Cairo looks at who still has the channels,
 locks and tasks that the request waits for. So it says nothing where there
