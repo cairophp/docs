@@ -48,6 +48,12 @@ it is there too. The ways out:
 No wait has to be in the code: a [time slice](time-slices.md) can end
 between the read and the write too.
 
+A report is not a proof. The detector sees that a task read the property,
+that another one changed it and that the first one then assigned to it. It
+cannot see what the assigned value was made of, so a value that has nothing
+to do with what was read is reported too. Look at the three lines first, and
+[leave the property out](#turning-it-on) when the code is right.
+
 ## Another request's value
 
 ```php
@@ -101,10 +107,16 @@ A property that tasks race for on purpose is left out by its name:
 $app->detectRaces(ignore: ['App\Stats::$lastSeen']);
 ```
 
+A class with no name is told by its place, as
+`class@anonymous(/app/server.php:12)::$user`, and is left out by that.
+
 ## What it does not report
 
 - A change in one step (`++`, `.=`, a key of an array), a cache that two
   requests fill with the same value, a value that is put back as it was.
+- A task that sets a property and uses it before it waits, and does so again
+  after the wait, such as a tenant or a locale that is set for each step.
+  Each step uses its own value.
 - What `RequestLocal` registered, and the statics of an app that runs in
   [worlds](request-local.md#worlds-several-booted-apps-on-one-thread), as
   Laravel does on [cairophp/laravel](https://github.com/cairophp/laravel):
@@ -115,6 +127,9 @@ And what it cannot see:
 - The properties of objects: a service that all requests share and that keeps
   something in `$this`. The [leak detector](request-local.md#finding-statics-that-hold-request-state)
   looks into the objects that statics lead to.
+- Two requests that write one key of a shared array
+  (`Cart::$items['total'] = $total`). A key is changed in one step, and the
+  detector follows the whole property, not each key of it.
 - Globals, the static variables of a function, and a write through a
   reference to a static (`$x = &Stock::$left`).
 - The first use on a thread of a class whose declaration names constants
