@@ -34,6 +34,12 @@ the versions for 0.20 too.
   [topics](guides/live-updates.md#3-one-message-to-every-listener-topics),
   over Server-Sent Events or WebSockets. An app that needs the Mercure
   protocol runs a hub as a server of its own and publishes to it over HTTP.
+- **Run `cairo gen` again** when a `.proto` file of yours has an enum with
+  `allow_alias`, a `double` that can be `NAN` or `INF`, or a method whose
+  request or reply is a `google.protobuf` type such as `StringValue` or
+  `Timestamp`. Such a method is now `mixed` in the generated interface, where
+  it said `array` and could not be implemented
+  ([gRPC](grpc.md#methods-with-googleprotobuf-messages)).
 
 ## From 0.19
 
