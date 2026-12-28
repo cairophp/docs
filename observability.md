@@ -48,6 +48,11 @@ path of the request. A request that matched no route has an empty `route`.
 An app served through `fallback()`, as a [framework](frameworks.md) is, has
 the one route `/`: Cairo does not know the framework's routes.
 
+`status` is the status the request was answered with. An answer that broke
+off (a stream whose handler failed) has the status it began with, a request
+whose client left before PHP answered has 499, and a WebSocket has 101. The
+access log and the spans have the same.
+
 Labels never come from what a client is free to choose. A method that is
 not one of HTTP's is counted as `other`, and a gRPC call to a method that no
 declared service has is not counted (nor are the built-in health and
