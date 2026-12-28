@@ -33,7 +33,7 @@ tasks run: a task that sends on a full channel waits for a receiver.
 
 | | Like Go's | What it does |
 |---|---|---|
-| `Cairo\Sync\WaitGroup` | `sync.WaitGroup` | `go($fn, ...$args)` starts a task that the group counts, and `wait()` returns when every counted task has ended. `add($n)` and `done()` count by hand |
+| `Cairo\Sync\WaitGroup` | `sync.WaitGroup` | `go($fn, ...$args)` starts a task that the group counts, and `wait()` returns when every counted task has ended. `add($n)` and `done()` count by hand, for work that `go()` of the group did not start: a task that it started is counted down when it ends, and a count below zero fails the task that counted |
 | `Cairo\Sync\Group` | `errgroup.Group` | Its tasks succeed or fail together: the first exception that leaves one cancels the others, and `wait()` throws it. `limit($n)` runs at most `$n` at a time |
 
 ```php
