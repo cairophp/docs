@@ -126,8 +126,11 @@ assertions compiled out.
   `cairo.yml:14: limits.max_reqests: no such setting (limits has drain, grace, ...)`.
 - **The environment.** `${NAME}` and `${NAME:-default}` take a value from
   the environment, in any value. A name that is not set and has no default
-  is an error, and `$$` writes a `$`. Keep secrets in the environment, never
-  in the file.
+  is an error, and `$$` writes a `$`. In releases after 0.20.0 a default can
+  hold names too: `${LISTEN:-${HOST:-127.0.0.1}:8000}`. Keep secrets in the
+  environment, never in the file.
+- **One document.** What follows a second `---` is an error (in releases
+  after 0.20.0; before, it was passed over).
 - **Times** carry their unit: `5s`, `100ms`, `1m30s` (a bare `0` is zero).
   **Sizes** are bytes or `K`, `M`, `G`, as php.ini writes them.
 - **Paths** are relative to the file's directory, wherever the server was

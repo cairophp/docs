@@ -120,11 +120,21 @@ On SIGINT or SIGTERM Cairo stops accepting connections and waits for the
 requests in flight, for `--grace` at most (30 s by default). With
 `--drain 5s` it first keeps serving for that long while its
 [readiness probe](observability.md) answers 503, so a load balancer stops
-sending before connections close. Then each PHP
-thread finishes what it still holds before it ends: a request whose client
-has left runs to its end, `finally` blocks included, and a fiber that still
-waits for an answer from Go gets it first. Once the grace time is over, the
-server exits with whatever is left.
+sending before connections close.
+
+An app with several servers (HTTP and gRPC, say) stops them all together,
+and each has the whole of `--grace` (up to 0.20.0 they stopped one after
+another). So a request in flight cannot call another server of its own app
+over the network once the stop has begun: that server takes no new
+connection any more. Call the code directly there, or finish such calls
+within `--drain`, while every server still serves.
+
+Then each PHP thread finishes what it still holds before it ends: a request
+whose client has left runs to its end, `finally` blocks included, and a
+fiber that still waits for an answer from Go gets it first. What PHP wrote to
+a `tls://` stream before it closed it is sent before the process ends (in
+releases after 0.20.0). Once the grace time is over, the server exits with
+whatever is left.
 
 A handler that calls `exit()` ends its whole thread, as a fatal error does:
 the requests that thread was running get 500, and Cairo starts a fresh
