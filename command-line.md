@@ -47,7 +47,7 @@ nothing is an option. `cairo admin` reads its options the same way.
 | `--listen :8080` | `:8080` | The address, for a folder or a plain script, or for the first HTTP server of cairo.yml. A declaration names its own addresses |
 | `--timeout 30s` | none | A deadline for each request, for a folder or a plain script: past it the script stops and the client gets 504 |
 | `--time-slice 5ms` | 5 ms | For how long a request computes before the thread's other requests get their turn; `0` for until it waits ([Time slices](time-slices.md)). Overrides `$app->timeSlice()` |
-| `--race` | off | Watch the static properties that requests race for, for development and tests ([Finding races](races.md)). Exit status 66 when it found one. Overrides `$app->detectRaces()` |
+| `--race` | off | Watch the static properties and the shared objects that requests race for, for development and tests ([Finding races](races.md)). Exit status 66 when it found one. Overrides `$app->detectRaces()` |
 | `--huge-pages=false` | on | Run Cairo's code and opcache's memory on pages of 4 KiB, not [huge pages](docker.md#huge-pages) |
 | `--sched-batch=false` | on | Leave the server's threads under the normal scheduling policy, not Linux's [batch policy](docker.md#the-batch-policy) |
 | `--compress` | off | [Compress](compression.md) what the scripts answer, for a folder or a plain script. A declaration calls `$http->compress()` |
