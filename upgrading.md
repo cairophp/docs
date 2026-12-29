@@ -60,6 +60,13 @@ the versions for 0.20 too.
   start several HTTP and gRPC servers itself, with no `Cairo\App` and no
   `return` ([Programs](programs.md)). `cairo serve`, `cairo php` and every
   `server.php` work as before.
+- **A request that waits for an SQLite lock no longer holds its thread**,
+  with no line of yours. Other requests of the thread run meanwhile, so on a
+  connection that requests share, such as one in a static, their calls can
+  now alternate. Give each request a connection of its own (a
+  [pool](pools.md)), or have it as it was with
+  `blocking(['pdo:sqlite', 'sqlite3'])`
+  ([Non-blocking extensions](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)).
 
 ## From 0.19
 
