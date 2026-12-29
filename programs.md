@@ -40,13 +40,18 @@ It takes one second and not three: the file and each `go()` have a fiber of
 their own, and what waits suspends only its fiber
 ([Concurrency API](concurrency.md)).
 
-A script has what `php` gives it: `$argv`, `STDIN`, its exit status, errors
-on the screen. `PHP_SAPI` is `cli`. The options of `cairo run` stand before
-the file, and all that follows the file is the script's own:
+A script has what `php` gives it: `$argv`, `STDIN`, its exit status,
+`session_start()`, `set_time_limit()`. `PHP_SAPI` is `cli`. Errors are
+written to standard error, so what the script prints stays clean. The options
+of `cairo run` stand before the file, and all that follows the file is the
+script's own:
 
 ```sh
 cairo run -d memory_limit=512M import.php --from 2026-01-01
 ```
+
+A task that computes and never waits does not hold the others up: it gives way
+to them every 5 ms ([time slices](time-slices.md)).
 
 PHP's opcache and its JIT are on, as in a server, so a script that computes
 runs faster than with `cairo php`: a sieve took half the time. A very short
@@ -143,6 +148,10 @@ them. What follows from the rule:
   Composer's `autoload.php` runs on each thread.
 - A `static` variable inside a closure starts at its declared value on each
   thread.
+- PHP's session is the program's own. A handler that calls
+  `session_start()` needs `mode: isolated` or `classic` under `app:` in
+  cairo.yml ([Concurrency modes](modes.md)), and then has the save handler
+  that the program set.
 
 Some things cannot be copied. A handler that uses one stops the program at
 `serve()`, with an error that names the handler, the variable and the way
