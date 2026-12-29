@@ -83,6 +83,9 @@ a working app with one.
   something only where the file does not asks `Config::configured('threads')`,
   or of a server `$http->configured('publicDir')`, and
   `Config::configured('http')` says that the file declares an HTTP server.
+- `Config::mode()` tells the mode the program serves in (`fibers`,
+  `isolated` or `classic`), whether the file or the code set it: a library
+  that keeps something for each request asks this before it chooses how.
 
 ## php.ini
 
