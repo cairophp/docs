@@ -164,11 +164,19 @@ out:
 | An open file or a socket | Open it in the handler, or let one task own it and send to it on a `Channel::named()` |
 | A variable by reference, `use (&$count)` | `Atomic::named()` or `Map::named()` |
 | A `Channel` or a lock with no name | The same with a name |
-| An object of a class with no name (`new class`) | Give the class a name |
+| An object of a class with no name (`new class`), or a closure made in one | Give the class a name |
 
-Two handlers that look the same to Cairo, on one line and with the same
-arguments and variables, cannot be told apart. The error says so: put each
-on a line of its own.
+Two handlers that look the same to Cairo, on one line of a function (or of
+the file's own code) and with the same arguments and variables, cannot be
+told apart. The error says so: put each on a line of its own.
+
+### Offloaded jobs
+
+`offload()` sends a job to the offload threads, which start with the
+servers. Before that, and in a script that starts no server, the job runs in
+place, on the program's own thread. The program's other tasks go on beside
+it, one at a time. The result is a copy and a failure is an
+`OffloadException` in both cases, so the same code works.
 
 ### One thread
 
