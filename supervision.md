@@ -130,11 +130,12 @@ connection any more. Call the code directly there, or finish such calls
 within `--drain`, while every server still serves.
 
 Then each PHP thread finishes what it still holds before it ends: a request
-whose client has left runs to its end, `finally` blocks included, and a
-fiber that still waits for an answer from Go gets it first. What PHP wrote to
-a `tls://` stream before it closed it is sent before the process ends (in
-releases after 0.20.0). Once the grace time is over, the server exits with
-whatever is left.
+whose client has left runs to its end, `finally` blocks included, and so does
+a task that
+[goes on after its request](context.md#a-task-that-goes-on-after-its-request).
+What PHP wrote to a `tls://` stream before it closed it is sent before the
+process ends (in releases after 0.20.0). Once the grace time is over, the
+server exits with whatever is left.
 
 A handler that calls `exit()` ends its whole thread, as a fatal error does:
 the requests that thread was running get 500, and Cairo starts a fresh

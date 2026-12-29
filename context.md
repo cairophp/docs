@@ -105,4 +105,27 @@ deadline: the rest of the request's code is stopped as described above.
 `PDO::rollBack()` needs none: Cairo runs it this way by itself (see
 [A PDO transaction ends with its request](runtime-hooks.md#a-pdo-transaction-ends-with-its-request)).
 
+### A task that goes on after its request
+
+`withoutCancel()` is also how a task goes on once its request was answered:
+
+```php
+$http->post('/orders', function (Request $r, Context $ctx) use ($mailer): Response {
+    $order = Order::from($r);
+    go(fn () => $ctx->withoutCancel(30)->run(fn () => $mailer->confirm($order)));
+
+    return Response::json($order, 201);   // does not wait for the mail
+});
+```
+
+The PHP thread that the task runs on does not end before the task has:
+[a stop](supervision.md#stopping-the-server) waits for it (for `--grace` at
+most), and so do [a recycled thread](supervision.md) and a
+[reload](reload.md). (Up to 0.20.0 a task that slept, or read a pipe, was cut
+there.) That is no promise that the work is done: a process that is killed
+takes it along, so what must not be lost belongs in a queue. In
+[classic mode](classic.md) the thread takes its next request once the task is
+over, and a script of a folder ends its tasks with the request. A task of
+`Context::background()` belongs to no request, and nothing waits for it.
+
 <!-- illustration: context -->
