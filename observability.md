@@ -6,12 +6,13 @@ OpenTelemetry traces. Each is one line in `server.php`, Go does the work, and
 none of it runs unless you declare it:
 
 ```php
-$app->tracing(service: 'orders');                              // traces, sent with OTLP
+Config::tracing(service: 'orders');                              // traces, sent with OTLP
 
-$http = $app->http(':8080');                                   // the app
+$http = new Http\Server(':8080');                                   // the app
 $http->get('/orders/{id}', [OrderController::class, 'show']);
 
-$app->http('127.0.0.1:9100')->metrics()->health();             // for the monitoring only
+$ops = new Http\Server('127.0.0.1:9100');
+$ops->metrics()->health();             // for the monitoring only
 ```
 
 The [slow request log](slow-requests.md), [heavy routes](heavy-routes.md)
@@ -93,7 +94,7 @@ balancer keeps sending requests to a process for a moment after it was told
 to stop. `--drain` covers that moment:
 
 ```sh
-cairo serve server.php --drain 5s
+cairo run --drain 5s server.php
 ```
 
 On SIGTERM or SIGINT the readiness probe answers 503 at once and Cairo keeps
@@ -124,14 +125,14 @@ own and have it check what you need.
 
 ## Tracing
 
-`$app->tracing()` makes every HTTP request and every gRPC call a span, and
+`Config::tracing()` makes every HTTP request and every gRPC call a span, and
 sends the spans in batches to a collector with OTLP over HTTP. It is the
 OpenTelemetry Go SDK, set up by Cairo. A tracer that is a PHP extension,
 such as Datadog's, is another thing:
 [Datadog and other tracing extensions](datadog.md).
 
 ```php
-$app->tracing(service: 'orders', endpoint: 'http://otel-collector:4318', sample: 0.1);
+Config::tracing(service: 'orders', endpoint: 'http://otel-collector:4318', sample: 0.1);
 ```
 
 Each argument can be left out, and then the standard variables of the

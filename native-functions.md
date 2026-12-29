@@ -89,9 +89,8 @@ A `QuickFunc` has no context because there is nothing in it to end: it
 must not wait. One that does holds its PHP thread, with every request on
 it, as blocking PHP code does.
 
-Where PHP code is not in a fiber of a request (the declare phase of
-`server.php`, an `offload()` job, a script of `cairo php` with one fiber),
-a `Func` is called on the thread, which waits for it.
+Where no other fiber could run meanwhile (an `offload()` job, a script with
+one fiber), a `Func` is called on the thread, which waits for it.
 
 ## Calling a function
 
@@ -316,7 +315,7 @@ declares a handler by name, and your Go code calls it:
 ```php
 use Cairo\Context;
 
-$app->handle('orders.paid', function (array $order, Context $ctx) use ($orders): array {
+handle('orders.paid', function (array $order, Context $ctx) use ($orders): array {
     return ['ok' => $orders->markPaid((int) $order['id'])];
 });
 ```
@@ -391,7 +390,7 @@ if errors.As(err, &failed) && failed.Kind == "not_found" {
 | `result` | What the handler returned does not fit `out`, or cannot cross (a resource) |
 | `arguments` | `in` has no form in PHP (a channel, a function) |
 | `reentrant` | The call could only wait for itself (below) |
-| `not_running` | No server runs in this process: a test of your Go code, `cairo php` |
+| `not_running` | No server runs in this process: a test of your Go code, or a script that starts no server |
 | `internal` | The PHP thread ended under the call |
 
 A call whose `ctx` ended returns `ctx.Err()`, so
@@ -529,7 +528,7 @@ the binary that [loads extensions](extensions.md)), for amd64 and arm64.
 
 What you compile in is part of the server: it runs with the server's
 rights, in its process, and a module's `init()` runs at every start of the
-binary, `cairo php` and `cairo version` included. Add a module as you
+binary, for a script and for `cairo version` too. Add a module as you
 would add a Composer package: one you trust, at a version you pinned.
 
 Without Docker, in a checkout of Cairo's source, `GO_MODULES` does the
@@ -564,7 +563,7 @@ module.
   the `NativeException`'s message. Do not put into it what PHP code might
   echo and a client must not read, and answer clients with your own text.
 - **Go reaches the handlers you declared, and nothing else of PHP.**
-  `cairo.Call()` runs a name that `server.php` gave to `$app->handle()`.
+  `cairo.Call()` runs a name that `server.php` gave to `Cairo\handle()`.
   There is no way to name a PHP function, a class or a file from Go. What
   a handler gets is data, as a request's body is: check it as you would.
 - **A handler's exception text reaches your Go code.** The `Message` of a

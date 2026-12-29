@@ -29,7 +29,7 @@ These functions of PHP's own are on Cairo's list from the start:
 |---|---|
 | `stream_select()` | the wait for any of its streams |
 | `shell_exec()`, `exec()`, `system()`, `passthru()` | the command's output and its exit |
-| `proc_open()` pipes and sockets, and the streams of `stream_socket_pair()` (the sockets in releases after 0.20.0): `fread()`, `fgets()`, `fwrite()`, `stream_get_contents()`, `file_put_contents()` | a pipe or a socket that is empty, or full |
+| `proc_open()` pipes and sockets, and the streams of `stream_socket_pair()` (the sockets from 0.21): `fread()`, `fgets()`, `fwrite()`, `stream_get_contents()`, `file_put_contents()` | a pipe or a socket that is empty, or full |
 | `proc_close()` | the child's exit |
 | `stream_socket_accept()` | the next connection |
 | `flock()` | a lock that someone else holds |
@@ -127,7 +127,7 @@ requests share, such as a client that a framework keeps in a static:
 ## Listing an extension
 
 ```php
-$app->nonBlocking(['memcached', 'sockets']);
+Config::nonBlocking(['memcached', 'sockets']);
 ```
 
 A line of your own lists an extension that Cairo does not list, or gives
@@ -204,7 +204,7 @@ the request's deadline.
 ### A gate for each connection
 
 ```php
-$app->nonBlocking(['ftp'], perConnection: true);
+Config::nonBlocking(['ftp'], perConnection: true);
 ```
 
 The fibers of a thread take turns on each connection instead of in the
@@ -249,7 +249,7 @@ thread, or a lock across its wait on connections of their own.
 ### Concurrent
 
 ```php
-$app->nonBlocking(['sockets'], concurrent: true);
+Config::nonBlocking(['sockets'], concurrent: true);
 ```
 
 The fibers are inside the extension at the same time, so 50 requests that
@@ -271,7 +271,7 @@ responsibility:
 ### Concurrent, with a limit
 
 ```php
-$app->nonBlocking(['sockets'], concurrent: true, max: 16);
+Config::nonBlocking(['sockets'], concurrent: true, max: 16);
 ```
 
 At most 16 fibers of a thread are inside the extension at the same time.
@@ -389,8 +389,8 @@ can name that function, and it then follows its own entry while the rest of
 the extension follows the extension's:
 
 ```php
-$app->nonBlocking(['sockets']);                               // takes turns
-$app->nonBlocking(['sockets:socket_read'], concurrent: true); // does not
+Config::nonBlocking(['sockets']);                               // takes turns
+Config::nonBlocking(['sockets:socket_read'], concurrent: true); // does not
 ```
 
 The entry that names a function always counts for that function, whichever
@@ -453,7 +453,7 @@ up only where [`blocking()`](#turning-it-off) took it off.
 One extension, or one entry:
 
 ```php
-$app->blocking(['memcached', 'pdo:odbc']);
+Config::blocking(['memcached', 'pdo:odbc']);
 ```
 
 Its waits hold the thread as PHP's own do, whoever listed it: Cairo, or a
@@ -463,14 +463,14 @@ Every extension that Cairo lists by itself, so that only your own
 `nonBlocking()` lines count, as up to Cairo 0.12:
 
 ```php
-$app->hooks(Hook::ALL & ~Hook::LOADED);
+Config::hooks(Hook::ALL & ~Hook::LOADED);
 ```
 
 The whole mechanism, PHP's own functions from
 [the first table](#what-needs-no-line-in-your-app) included:
 
 ```php
-$app->hooks(Hook::ALL & ~Hook::EXTENSIONS);
+Config::hooks(Hook::ALL & ~Hook::EXTENSIONS);
 ```
 
 ## Limits

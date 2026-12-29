@@ -141,7 +141,7 @@ before:
   waits for a query: they are looked at once that one sleeps too;
 - the script's own code in [classic mode](classic.md).
 
-It is always on and needs no setting. A script of `cairo php` that is stuck
+It is always on and needs no setting. A script that is stuck
 this way ends with an error too.
 
 ## async() and await()
@@ -506,7 +506,7 @@ and a call that would pass a limit throws:
 | One value with its key | 1 MiB | `\LengthException` |
 | All values together | 64 MiB | `\OverflowException` |
 
-`$app->sharedLimits(names: 4096, value: '4M', memory: '256M')` names other
+`Config::sharedLimits(names: 4096, value: '4M', memory: '256M')` names other
 limits (each is optional), and so does `shared:` in
 [cairo.yml](configuration.md). Call it before the first value is shared:
 the limits are set once for the process, and a reload that names others is
@@ -586,8 +586,8 @@ thread's other fibers run and goes on after them. `Cairo\keepTurn()` keeps
 the calling fiber's turn until its next wait, for the few lines that read a
 value the thread's requests share, compute and write it back.
 
-All of this is the scheduler of a PHP thread, and a script that
-[`cairo php`](cli.md) runs has it too: the script is the thread's one
+All of this is the scheduler of a PHP thread, and a
+[script](cli.md) has it too: the script is the thread's one
 request. Where none runs, inside an `offload()` job and in a script's
 shutdown functions, `go()` and `async()` run their task to the end before
 they return (what it throws leaves `go()`),

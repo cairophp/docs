@@ -5,18 +5,19 @@ Cairo needs no second PHP for `artisan`, `bin/console`, Composer or a script
 of your own:
 
 ```sh
-cairo php artisan migrate --force
-cairo php bin/console cache:clear
-cairo php composer.phar install --no-dev
-cairo php -r 'echo PHP_VERSION, "\n";'
+cairo run artisan migrate --force
+cairo run bin/console cache:clear
+cairo run composer.phar install --no-dev
+cairo run -r 'echo PHP_VERSION, "\n";'
 ```
 
 It is the PHP inside the binary, with the same version, extensions and
 settings as the server: what a command can use, a request can. PostgreSQL's
 waits suspend only their fiber here too ([PostgreSQL](postgresql.md)).
 
-[`cairo run script.php`](programs.md) runs a script the same way, and can
-also start servers from it (in releases after 0.20.0).
+A script can also start servers: [Programs](programs.md) has that side of
+`cairo run`. The older command `cairo php` takes the same scripts and options
+and starts no server; [what differs](#cairo-php) is below.
 
 ## What a script gets
 
@@ -25,17 +26,19 @@ A script runs as it does under `php`:
 - `PHP_SAPI` is `cli`, which is what frameworks ask to know they run in a
   terminal (`runningInConsole()` in Laravel).
 - `$argv` and `$argc` start at the script; `STDIN`, `STDOUT` and `STDERR` are
-  there; output is not buffered; errors are shown; there is no time limit.
+  there; output is not buffered; there is no time limit. Errors are written
+  to standard error.
 - The exit status is the script's: `exit(3)` ends the command with 3, and an
   uncaught exception or a fatal error with 255.
 - A first line that starts with `#!` is skipped.
 - The `Cairo\` classes exist, and the script runs under Cairo's scheduler,
-  as a request does. No server starts.
+  as a request does.
+- Opcache and its JIT are on, as in a server.
 
 ## Concurrency in a script
 
-Any script that `cairo php` runs can use what a request uses:
-[`async()`, `await()`, channels and `select()`](concurrency.md),
+A script can use what a request uses:
+[`go()`, `async()`, `await()`, channels and `select()`](concurrency.md),
 [contexts with a deadline](context.md) and the waits that suspend only their
 fiber. Nothing has to be declared or started first:
 
@@ -58,13 +61,13 @@ print_r(await(all($tasks)));   // the three queries run at the same time
 ```
 
 ```sh
-cairo php report.php
+cairo run report.php
 ```
 
 <!-- illustration: mode-cli -->
 
-The script itself is a fiber, the first one, and each `async()` starts
-another on the same thread. `sleep()`, sockets, curl, PDO and the `Cairo\`
+The script itself is a fiber, the first one, and each `go()` or `async()`
+starts another on the same thread. `sleep()`, sockets, curl, PDO and the `Cairo\`
 clients suspend the fiber that waits and the others go on: 50 tasks that each
 sleep one second end after one second, and 20 tasks that each run a
 one-second query end after about one second too, each on a connection of its
@@ -79,8 +82,8 @@ What to know:
 - **Tasks end with the script.** When the script comes to its end, or calls
   `exit()`, the tasks nobody waited for are canceled: their context ends, and
   with it what they wait for. `await()` what has to finish.
-- **`offload()` runs the job in place.** A command has one PHP thread; the
-  offload pool is the server's.
+- **`offload()` runs the job in place** in a script that starts no server: the
+  offload threads start with the servers.
 - **The script's variables are the globals**, its stack is the bottom of the
   backtrace, and it has 16 MiB of stack for deep recursion. A task has
   `fiber.stack_size` (2 MiB unless you set it), as in a request.
@@ -100,7 +103,7 @@ Under Cairo's scheduler nothing does, and the command ends with the message
 above. Run such a program outside the scheduler:
 
 ```sh
-CAIRO_SCHEDULER=off cairo php worker.php
+CAIRO_SCHEDULER=off cairo run worker.php
 ```
 
 The script then runs as under `php`, in no fiber: waits block, `async()` runs
@@ -109,7 +112,7 @@ another fiber throws a `LogicException`.
 
 ## Options
 
-`cairo php -h` lists them. They are PHP's own:
+They are PHP's own:
 
 | Option | What it does |
 |---|---|
@@ -124,7 +127,8 @@ another fiber throws a `LogicException`.
 
 Options come before the script, and what follows the script goes to it. Put
 `--` before arguments that start with a dash when there is no script
-(`cairo php -r 'var_dump($argv);' -- -v`).
+(`cairo run -r 'var_dump($argv);' -- -v`). The options that are about servers
+are in [Command line](command-line.md#cairo-run).
 
 `php.ini` is found as for the server ([PHP settings](building.md)):
 `CAIRO_PHP_INI`, then `PHPRC`, then PHP's own search. A file named
@@ -132,7 +136,7 @@ Options come before the script, and what follows the script goes to it. Put
 PHP.
 
 Not there: the interactive shell (`-a`), the built-in web server (`-S`; use
-`cairo serve`), and `-B`, `-R`, `-F`, `-E`, `-s` and `-w`.
+`cairo run public/`), and `-B`, `-R`, `-F`, `-E`, `-s` and `-w`.
 
 ## The name `php`
 
@@ -170,14 +174,14 @@ echo '<?php echo PHP_SAPI;' | /usr/local/bin/cairo   # cli
 At a terminal, or with nothing on its standard input, `cairo` alone prints
 its usage.
 
-Cairo's own commands (`serve`, `php`, `gen`, `funcs`, `skills`, `admin`,
+Cairo's own commands (`run`, `serve`, `php`, `gen`, `funcs`, `skills`, `admin`,
 `version` and `help`) are always the commands, also next to a file of that
-name: `cairo php admin` runs a script named `admin`.
+name: `cairo run admin` runs a script named `admin`.
 
 ## Queue workers and other long commands
 
-A worker is a script like any other: `cairo php artisan queue:work`,
-`cairo php bin/console messenger:consume`, `cairo php artisan schedule:work`.
+A worker is a script like any other: `cairo run artisan queue:work`,
+`cairo run bin/console messenger:consume`, `cairo run artisan schedule:work`.
 One process runs one worker; start as many as you need under your supervisor
 (systemd, Kubernetes, Supervisor), as with PHP.
 
@@ -277,20 +281,39 @@ What to know:
   Cairo binary. `SIGINT`, `SIGTERM` and `SIGHUP` end the command, as under
   PHP. `SIGUSR1`, `SIGUSR2` and `SIGALRM` are ignored, where `php` would
   end: a `pcntl_alarm()` with no handler for `SIGALRM` does nothing.
-- The server has none of this. In `cairo serve` the `pcntl_*` functions do
-  not exist, although `extension_loaded('pcntl')` is true there too: a
-  handler in a request would take the signals that stop the server.
+- Signals are the program's: call `pcntl_signal()` in the file that
+  `cairo run` runs, and not where a request is answered. There it is an
+  error that says so, or with `--threads 1`, where requests run on the
+  program's own thread, a handler that takes the signals which stop the
+  server. A program that starts servers can also take a signal on a
+  channel ([`Signal::notify()`](programs.md#stop-it-yourself)).
 
 `examples/cli/signals.php` in the Cairo repository has a worker that stops
 after the job in hand, a job with a time limit, and a script that waits for
 a signal on a channel.
 
+## `cairo php`
+
+`cairo php` is PHP's command line alone, and what the binary is under the
+name `php`. It takes the scripts and the options above, and differs from
+`cairo run` in this:
+
+| | `cairo run script.php` | `cairo php script.php` |
+|---|---|---|
+| Opcache and the JIT | on | off, unless php.ini has `opcache.enable_cli` |
+| PHP's errors | on standard error | on standard output, as php.ini's `display_errors` says |
+| A file that starts a server | starts it | an error that names `cairo run` |
+| Cairo's own options (`--threads`, `--watch`) | yes | no |
+| `CAIRO_PHP_CLI`, below | not for a script | yes |
+
+With PHP's own options (`-r`, `-l`, `-m`, ...) the two are the same.
+
 ## Commands in another PHP
 
 A command may need what an ordinary PHP has and the one in the binary does
 not: `pcntl_fork()`, an extension that you compiled for your own PHP, the
-interactive shell. Name that PHP in `CAIRO_PHP_CLI`, and Cairo hands every
-command to it:
+interactive shell. Name that PHP in `CAIRO_PHP_CLI`, and `cairo php` hands
+its commands to it:
 
 ```sh
 export CAIRO_PHP_CLI=/usr/bin/php     # a path, or a name on PATH
@@ -300,8 +323,8 @@ cairo php artisan horizon             # runs /usr/bin/php artisan horizon
 It applies to `cairo php`, to the
 [name `php`](#the-name-php) and to the commands that PHP code starts through
 `PHP_BINARY`. The process becomes that PHP: the arguments, the signals and
-the exit status are its own. The server is not affected: `cairo serve`
-always runs the PHP in the binary.
+the exit status are its own. A script or a server of `cairo run` always runs
+on the PHP in the binary.
 
 What to know:
 
@@ -322,11 +345,12 @@ What to know:
 
 ## Starting up
 
-A command starts in about the time of `php` plus the start of the Cairo
-binary: on the machine these pages were measured on, `cairo php -r ''` took
-35 ms against 20 ms for the PHP 8.5 command line, with the scheduler or
-without it. Opcache follows
-`opcache.enable_cli`, which is off unless your `php.ini` turns it on.
+`cairo run script.php` starts opcache and its JIT with the script, which
+`cairo php` does not. On the machine these pages were measured on, an empty
+script took 53 ms from start to end with `cairo run` and 35 ms with `cairo
+php`; a script that computes took half the time with `cairo run`.
+`-d opcache.enable=0` saves the start for a very short command that runs
+often.
 
 `examples/cli` in the Cairo repository has a command that reads its
 arguments, standard input and a database, and one that runs its queries at

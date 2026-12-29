@@ -6,7 +6,7 @@ declare, or on the `new Cairo\Http\Server(':8080')` of a
 [program](programs.md), which has the same methods:
 
 ```php
-$http = $app->http(':8080');
+$http = new Http\Server(':8080');
 $http->timeouts(read: 30, write: 30, header: 10, idle: 120);
 ```
 
@@ -127,7 +127,7 @@ $http->maxBodies(512 << 20);   // bytes of request bodies in memory at once
   uploaded it. Under an `open_basedir`, `move_uploaded_file()` and
   `$file->moveTo()` check the place the file goes to and not the upload,
   as PHP's own function does, so the setting need not list
-  `upload_tmp_dir` (in releases after 0.20.0). `$file->contents()` reads
+  `upload_tmp_dir` (from 0.21). `$file->contents()` reads
   the upload under the setting: move it first, or keep the uploads in a
   folder that the setting lists.
 

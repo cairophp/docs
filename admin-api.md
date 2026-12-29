@@ -33,7 +33,7 @@ temporary directory. `admin.socket` in the file names another path
 (relative to the file), or turns it off with `false` (`off`, `no` and `0`
 too, in any case); `cairo admin` looks
 where the file says. A server without a cairo.yml has no socket unless
-`cairo serve --admin-socket auto` (or a path) asks for one, and
+`cairo run --admin-socket auto` (or a path) asks for one, and
 `--admin-socket off` turns it off for any.
 
 The socket is the only way in: the API is never on a server's port. Its

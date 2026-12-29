@@ -4,11 +4,10 @@ New in 0.18. `cairo.yml`, in the app's root, holds everything about an app
 that is not its code: the Cairo and PHP it runs on, the file it serves, its
 php.ini and PHP settings, the PHP threads, the limits, the servers and the
 detectors. `server.php` keeps what is code: the routes, the gRPC services,
-the middleware and the handlers. A [program](programs.md) (`cairo run`)
-reads the same file: a server in it gives its settings to the server that
-the program makes on the same address, and the code sets the rest with
-[`Cairo\Config`](programs.md#settings). A file is optional: an app without one
-is configured in code and with flags, as before.
+the middleware and the handlers. A server of the file gives its settings to
+the server that the code makes on the same address, and the code sets the
+rest with [`Cairo\Config`](programs.md#settings). A file is optional: an app
+without one is configured in code and with flags.
 
 ```yaml
 cairo: "0.20"
@@ -42,16 +41,12 @@ diagnostics:
 
 declare(strict_types=1);
 
-use Cairo\App;
-use Cairo\Http\Request;
-use Cairo\Http\Response;
+use Cairo\Http\{Request, Response, Server};
 
-$app = new App();   // starts from cairo.yml
+$http = new Server();   // with no address: the file's first HTTP server
+$http->get('/', fn (Request $req): Response => Response::text("hi\n"));
 
-// http() with no address is the file's first HTTP server.
-$app->http()->get('/', fn (Request $req): Response => Response::text("hi\n"));
-
-return $app;
+$http->serve();
 ```
 
 `cairo init` of the [cairo CLI](cairo-cli.md) writes a `cairo.yml` and a
@@ -60,11 +55,12 @@ a working app with one.
 
 ## Where it is read from
 
-- `cairo serve` reads `cairo.yml` in the current directory, or the file that
-  `--config FILE` or `CAIRO_CONFIG` names. With no file argument it serves
+- `cairo run` reads `cairo.yml` in the current directory, or the file that
+  `--config FILE` or `CAIRO_CONFIG` names. With no file argument it runs
   `app.entry`. The runtime does not look in the directories above; the
   [CLI](cairo-cli.md) does, and names the file it found.
-- `cairo php` in that directory starts PHP with the file's php.ini and its
+- PHP's command line in that directory (`cairo run -r`, `cairo php`) starts
+  with the file's php.ini and its
   `ini:` settings, before its own `-d` options, when the file belongs to
   you or to root, and is a file (not a FIFO or a device) reached through a
   link only that you or root made (name another user's with
@@ -81,13 +77,12 @@ a working app with one.
   settings, as PHP's own command line takes no php.ini from there.
 - A flag comes first, then the environment (`CAIRO_THREADS`,
   `CAIRO_TIME_SLICE`), then the file, then Cairo's default.
-  `cairo serve --listen ADDR` is the address of the file's first HTTP server.
+  `cairo run --listen ADDR` is the address of the file's first HTTP server.
 - A setting that the file and `server.php` both set stops the server, and
   the error names both places: set each thing in one place. Code that sets
-  something only where the file does not asks `Config::configured('threads')`
-  in a [program](programs.md#settings), and `$app->configured('threads')` on an `App`
-  (a server's: `$http->configured('publicDir')`), and
-  `$app->configured('http')` says that the file declares an HTTP server.
+  something only where the file does not asks `Config::configured('threads')`,
+  or of a server `$http->configured('publicDir')`, and
+  `Config::configured('http')` says that the file declares an HTTP server.
 
 ## php.ini
 
@@ -130,11 +125,11 @@ assertions compiled out.
   `cairo.yml:14: limits.max_reqests: no such setting (limits has drain, grace, ...)`.
 - **The environment.** `${NAME}` and `${NAME:-default}` take a value from
   the environment, in any value. A name that is not set and has no default
-  is an error, and `$$` writes a `$`. In releases after 0.20.0 a default can
-  hold names too: `${LISTEN:-${HOST:-127.0.0.1}:8000}`. Keep secrets in the
-  environment, never in the file.
-- **One document.** What follows a second `---` is an error (in releases
-  after 0.20.0; before, it was passed over).
+  is an error, and `$$` writes a `$`. From 0.21 a default can hold names too:
+  `${LISTEN:-${HOST:-127.0.0.1}:8000}`. Keep secrets in the environment,
+  never in the file.
+- **One document.** What follows a second `---` is an error (from 0.21;
+  before, it was passed over).
 - **Times** carry their unit: `5s`, `100ms`, `1m30s` (a bare `0` is zero).
   **Sizes** are bytes or `K`, `M`, `G`, as php.ini writes them.
 - **Paths** are relative to the file's directory, wherever the server was
@@ -143,17 +138,16 @@ assertions compiled out.
 
 ## Every setting
 
-The setters are methods of `Cairo\App` and its servers. In a
-[program](programs.md#settings) those of the process are `Cairo\Config`'s,
-under the same names.
+The setters of `http[]` and `grpc[]` are methods of the server, and the
+others are [`Cairo\Config`](programs.md#settings)'s.
 
-| Key | Default | What it sets (and its `server.php` setter) |
+| Key | Default | What it sets (and its setter in code) |
 |---|---|---|
 | `cairo` | none | The Cairo the app runs on: `"0.20"` (the newest 0.20.x) or `"0.20.1"`. The CLI installs it; a runtime of another version warns |
 | `php` | none | The PHP version, `"8.4"`. The CLI installs the runtime with it |
-| `app.entry` | none | The file `cairo serve` serves with no argument: `server.php`, `public/index.php` |
+| `app.entry` | none | The file `cairo run` runs with no argument: `server.php`, `public/index.php` |
 | `app.framework` | `none` | `none`, `laravel` or `symfony`: what the CLI sets up and writes into the app's Dockerfile |
-| `app.mode` | `fibers` | `fibers`, `isolated` or `classic` ([Modes](modes.md); `concurrency()`) |
+| `app.mode` | `fibers` | `fibers`, `isolated` or `classic` ([Modes](modes.md); `mode()`) |
 | `php_ini` | none: Cairo's defaults alone | The app's php.ini |
 | `ini` | none | php.ini settings, after `php_ini`'s |
 | `threads` | `auto`: one per CPU the process may use | PHP request threads (`threads()`) |
@@ -173,7 +167,7 @@ under the same names.
 | `hooks` | all on | Which of PHP's waits suspend only their request ([Runtime hooks](runtime-hooks.md); `hooks()`): `sleep`, `sockets`, `connect`, `dns`, `curl`, `pgsql`, `extensions` and `loaded`, each `false` to turn it off, or `hooks: false` for none (from Cairo 0.21) |
 | `non_blocking` | none | Extensions whose waits suspend only their request ([Non-blocking extensions](nonblocking.md#in-cairoyml); `nonBlocking()`): a name, or `name` with `concurrent`, `max` or `per_connection` (from Cairo 0.21) |
 | `blocking` | none | Extensions whose waits hold the thread ([Turning it off](nonblocking.md#turning-it-off); `blocking()`) (from Cairo 0.21) |
-| `http[].listen` | required | The address of an HTTP server; `http()` with no address is the first |
+| `http[].listen` | required | The address of an HTTP server; `new Http\Server()` with no address is the first |
 | `http[].public_dir` | none | Files served before the routes (`publicDir()`) |
 | `http[].static` | none | URL prefix to directory (`static()`) |
 | `http[].compress` | off | `true`, or `encodings` (`zstd`, `gzip`, `br`), `min_bytes`, `types`, `skip_private` ([Compression](compression.md); `compress()`) |
@@ -184,7 +178,7 @@ under the same names.
 | `http[].tls` | none | `cert` and `key` files ([HTTPS](https.md); `tls()`) |
 | `http[].auto_tls` | none | `domains`, `cache`, `email`, `directory`: certificates from ACME (`autoTls()`) |
 | `http[].redirect_http` | off | `true` for `:80`, or an address (`redirectHttp()`) |
-| `grpc[].listen`, `grpc[].tls` | | A gRPC server and its TLS ([gRPC](grpc.md); `grpc()`) |
+| `grpc[].listen`, `grpc[].tls` | | A gRPC server and its TLS ([gRPC](grpc.md); `new Grpc\Server()` with no address is the first, `tls()`) |
 | `diagnostics.slow_requests` | off | [Slow request log](slow-requests.md) (`slowRequests()`) |
 | `diagnostics.heavy_routes` | off | [Heavy routes](heavy-routes.md) (`heavyRoutes()`) |
 | `diagnostics.detect_blocking` | off | [Finding blocking code](blocking.md) (`detectBlocking()`) |
@@ -205,12 +199,11 @@ served on the file's HTTP server, and what the file sets wins over their own
 options.
 
 - **Laravel** ([cairophp/laravel](https://github.com/cairophp/laravel) 0.5):
-  `server.php` takes the file's server with `$http = $runtime->http($app)`,
-  and the file's `threads`, limits, `app.mode` and `public_dir` win over
+  its published `server.php` takes the file's server, and the file's `threads`, limits, `app.mode` and `public_dir` win over
   `config/cairo.php`. Octane's driver
   ([cairophp/laravel-octane](https://github.com/cairophp/octane)) does the
   same over Octane's options, in both modes.
 - **Symfony** ([cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime)):
-  `cairo serve` in the app's directory serves `public/index.php` on the
+  `cairo run` in the app's directory serves `public/index.php` on the
   file's server, and the file wins over the runtime's options. With
   `app.mode: fibers` the app's sessions must be its requests' own.

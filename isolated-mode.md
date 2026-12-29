@@ -8,8 +8,8 @@ Symfony apps, most legacy code) can run with one request per PHP thread at a
 time:
 
 ```php
-$app->concurrency('isolated')
-    ->resetAfterRequest($container->get(CurrentUser::class), fn () => Cache::flushLocal());
+Config::concurrency('isolated');
+Config::resetAfterRequest($container->get(CurrentUser::class), fn () => Cache::flushLocal());
 
 $http->get('/legacy', function (): void {     // classic PHP works
     header('Content-Type: application/json');
@@ -121,9 +121,9 @@ time, and few threads at work, because the others compute. `maxRunning()`
 (from 0.20) is for that app:
 
 ```php
-$app->concurrency('isolated')
-    ->threads(100)
-    ->maxRunning(threads: 4);   // about the number of CPUs
+Config::concurrency('isolated');
+Config::threads(100);
+Config::maxRunning(threads: 4);   // about the number of CPUs
 ```
 
 In `cairo.yml` it is `limits.max_running`. A request begins only while

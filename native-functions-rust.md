@@ -221,7 +221,7 @@ Rust code calls it:
 ```php
 use Cairo\Context;
 
-$app->handle('monitor.changed', function (array $change, Context $ctx) use ($alerts): void {
+handle('monitor.changed', function (array $change, Context $ctx) use ($alerts): void {
     $alerts->send($change['service'], $change['up']);
 });
 ```
@@ -264,9 +264,8 @@ of its own, which ends when `ctx` ends. The slow request log names a call
 beside the requests: `fn(&cairo::Context) -> Result<(), E>`. The server
 runs it on a thread of its own once it has started, and its context ends
 when the server stops: return then. An error it returns is logged, a
-panic too, and the server goes on. PHP gets no function for it, and
-`cairo php` starts no server and runs none of them. The name is for the
-log.
+panic too, and the server goes on. PHP gets no function for it, and a
+script that starts no server runs none of them. The name is for the log.
 
 **A function that waits can call too**, with its own `ctx`:
 
@@ -294,7 +293,7 @@ happened:
 | `arguments` | `input` has no form in PHP (a map whose keys are neither strings nor integers, an integer wider than 64 bits) |
 | `canceled`, `deadline_exceeded` | `ctx` ended before the answer came |
 | `reentrant` | The call could only wait for itself (below) |
-| `not_running` | No server runs in this process (`cairo php`) |
+| `not_running` | No server runs in this process: a script that starts none |
 
 With `?` the failure becomes your function's own, kind and message, so
 PHP that called your function gets the kind the handler threw.
@@ -430,7 +429,7 @@ step 38.
 - **The same list.** Only the functions that `cairo::module!` names can be
   called, by those names.
 - **Rust reaches the handlers and nothing else of PHP.** `cairo::call()`
-  runs a name that `server.php` gave to `$app->handle()`, as Go's
+  runs a name that `server.php` gave to `Cairo\handle()`, as Go's
   `cairo.Call()` does.
 - **Arguments are checked before your code runs.** Every length is
   checked against the data, nesting stops at 64 levels (128 inside the

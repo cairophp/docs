@@ -46,7 +46,7 @@ COPY --chown=cairo:cairo . /app
 ```
 
 Installing needs root, and the image runs as `cairo` (uid 1000): switch to
-root for it and back. `cairo php -m` lists what is loaded, and the server's
+root for it and back. `cairo run -m` lists what is loaded, and the server's
 threads load the same.
 
 | Tag | What it follows |
@@ -57,16 +57,16 @@ threads load the same.
 | `0.20-trixie`, `trixie` | The same, with the newest PHP |
 
 The same goes for `php8.3`, `php8.5` and `php8.6`. The image starts as the
-Alpine one does ([Docker](docker.md#an-image-for-your-app)): it runs
-`cairo serve server.php` in `/app`, as the user `cairo`. `php` in it is the
+Alpine one does ([Docker](docker.md#an-image-for-your-app)): it starts
+`server.php` in `/app`, as the user `cairo`. `php` in it is the
 `php` image's own command line, not Cairo's: run the app's commands with
-`cairo php`, as in `docker run --rm my-app php artisan migrate`, where `php`
+`cairo run`, as in `docker run --rm my-app run artisan migrate`, where `run`
 is the argument that the image's `cairo` takes.
 
 The `php` image has fewer extensions than the release binary. It has
 opcache (Cairo loads it), curl, openssl, sodium and PDO with SQLite, but not
 mbstring, intl, gd, zip, bcmath, pcntl, mysqli or PDO MySQL until you add
-them; Cairo's native image adds `pdo_pgsql`. `cairo php -m` lists what yours has.
+them; Cairo's native image adds `pdo_pgsql`. `cairo run -m` lists what yours has.
 
 ## The glibc binary
 
@@ -97,12 +97,12 @@ curl -fsSL https://pecl.php.net/get/redis | tar -xz && cd redis-*/
 /opt/cairo/php8.5/bin/phpize
 ./configure --with-php-config=/opt/cairo/php8.5/bin/php-config
 make && sudo make install       # into /opt/cairo/php8.5/lib/php/extensions/...
-cairo php -d extension=redis -m | grep redis
+cairo run -d extension=redis -m | grep redis
 ```
 
 `make install` puts the `.so` in the kit's extension directory, where
 `extension=redis` finds it by name; an absolute path works from anywhere.
-To load it everywhere, in servers and in `cairo php`, put `extension=redis`
+To load it everywhere, in servers and in scripts, put `extension=redis`
 in `/opt/cairo/php8.5/lib/php.ini`, the php.ini the binary reads when none
 is named. Another one goes with `--php-ini` or `CAIRO_PHP_INI`
 ([PHP settings](building.md)). The binary never reads the system PHP's
@@ -113,7 +113,7 @@ the system's, as for any extension. One that the binary has inside it too,
 such as OpenSSL or libxml2, is the binary's for the extension as well: an
 extension built against another major version of it may fail. CI builds
 the glibc binary of each PHP and architecture, builds shmop with its kit,
-and loads it in `cairo php` and in a server.
+and loads it in a script and in a server.
 
 ## A static binary with more extensions
 
@@ -206,7 +206,7 @@ docker build -f Dockerfile.static --output dist \
   --build-arg PHP_VERSION=8.5.14 \
   --build-arg PECL_EXTENSIONS="apcu-5.1.28=ca9c1820810a168786f8048a4c3f8c9e3fd941407ad1553259fb2e30b5f057bf" \
   --build-arg EXTRA_EXTENSIONS="--enable-apcu --enable-shmop" .
-./dist/cairo php -m
+./dist/cairo run -m
 ```
 
 A PECL package is built in, so it needs the version that builds with that

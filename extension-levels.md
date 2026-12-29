@@ -106,7 +106,7 @@ static property is such a connection. Listed, the driver takes turns, and
 the same five fibers on one connection each got their own answer:
 
 ```php
-$app->nonBlocking(['pdo:mysql']);   // or 'mysqli', 'pdo:pgsql', 'pgsql'
+Config::nonBlocking(['pdo:mysql']);   // or 'mysqli', 'pdo:pgsql', 'pgsql'
 ```
 
 Requests that share a connection share its transaction too. Taking turns
@@ -386,8 +386,8 @@ What stands behind each row:
   threads share, so the second thread to end aborts the process. That is
   every stop of the server, and also a [reload](reload.md) and a thread
   that is [recycled](supervision.md). It needs no request and no use of an
-  `http\` class, only the two extensions loaded. A script under
-  [`cairo php`](cli.md) has one thread and is not affected. The waits
+  `http\` class, only the two extensions loaded. A [script](cli.md) that
+  starts no server has one thread and is not affected. The waits
   themselves were fine: listed, five fibers with a client each took the
   time of one at the concurrent level. PHP's streams and curl do the same
   work with no entry.
@@ -404,7 +404,7 @@ What stands behind each row:
 
 | Extension | Why | Instead |
 |---|---|---|
-| rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber. Measured: `consume(300)` held the thread for 300 ms at every level, and a `flush()` after producing for about 200 ms | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script with [`cairo php`](cli.md) |
+| rdkafka | librdkafka talks to the brokers on threads of its own, and the PHP thread waits for them on a condition variable. That is not a call Cairo can move to a fiber. Measured: `consume(300)` held the thread for 300 ms at every level, and a `flush()` after producing for about 200 ms | Ask with a timeout of 0 and `Cairo\sleep()` in between, or run the consumer as a script of its own with [`cairo run`](programs.md) |
 | event, ev, uv, swoole, openswoole, parallel | They bring an event loop or threads of their own | They are not made to run inside a request of another server |
 
 ## Extensions that do not wait
@@ -472,8 +472,8 @@ ever stood still:
 ```php
 use function Cairo\{all, async, await};
 
-$app->threads(1);
-$app->nonBlocking(['memcached'], concurrent: true);
+Config::threads(1);
+Config::nonBlocking(['memcached'], concurrent: true);
 
 $http->get('/try', function () {
     $stall = 0.0;

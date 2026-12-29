@@ -22,7 +22,7 @@ threads, fibers your own code creates) the original functions run.
 <!-- illustration: hooks -->
 
 ```php
-$app->hooks(Hook::ALL);    // the default; Hook::NONE turns them off
+Config::hooks(Hook::ALL);    // the default; Hook::NONE turns them off
 ```
 
 In [cairo.yml](configuration.md), from Cairo 0.21, a hook is off when the file
@@ -52,7 +52,7 @@ fiber of its own. A call there of an extension that
 own waits (`await()`, a channel, `Cairo\sleep()`) throw PHP's `FiberError`
 there before PHP 8.4, as `Fiber::suspend()` does. Release what waits (a
 connection, a statement) where the code is done with it, and leave nothing
-that waits to a destructor. In releases after 0.20.0.
+that waits to a destructor. From 0.21.
 
 ## A wait that the deadline ends closes its connection
 

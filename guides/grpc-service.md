@@ -56,7 +56,7 @@ cairo gen: wrote 7 files to gen (require gen/autoload.php)
 `ListItemsRequest`) with typed properties and a named-argument constructor,
 the interface your service implements (`InventoryInterface`), a typed
 client (`InventoryClient`) and the compiled `.proto` file that both use
-(`InventoryProto`, in releases after 0.20.0). The namespace comes from the proto package;
+(`InventoryProto`, from 0.21). The namespace comes from the proto package;
 `option php_namespace = "Acme\\Inventory";` in the file names another.
 Field names become camelCase properties, as in protojson: `price_cents` is
 `$item->priceCents`. Run `cairo gen` again whenever the `.proto` changes.
@@ -117,20 +117,19 @@ details go to the server's log only.
 
 ```php
 <?php // server.php
-use Cairo\App;
+use Cairo\Grpc;
 use Cairo\Middleware;
 
 require __DIR__ . '/gen/autoload.php';
 require __DIR__ . '/src/InventoryService.php';
 
-$app = new App();
-
-$app->grpc(':9000')
+$grpc = new Grpc\Server(':9000');
+$grpc
     ->service(InventoryService::class)
     ->use(Middleware::timeout(5))
     ->reflection();          // lets grpcurl and Postman list the API; leave off on a public port
 
-return $app;
+$grpc->serve();
 ```
 
 The interface that `InventoryService` implements names the service, and the
@@ -144,7 +143,7 @@ in place of `->service(InventoryService::class)`:
 ```
 
 ```sh
-cairo serve server.php
+cairo run server.php
 ```
 
 ```
@@ -204,7 +203,7 @@ try {
 ```
 
 ```sh
-cairo php client.php
+cairo run client.php
 ```
 
 ```
@@ -225,25 +224,25 @@ same app that calls the gRPC service and answers in JSON:
 
 ```php
 <?php // server.php
-use Cairo\App;
+use Cairo\Grpc;
 use Cairo\Grpc\{ClientException, Code};
-use Cairo\Http\{Request, Response};
+use Cairo\Http\{Request, Response, Server};
 use Cairo\Middleware;
 use Inventory\V1\{GetItemRequest, InventoryClient};
+use function Cairo\go;
 
 require __DIR__ . '/gen/autoload.php';
 require __DIR__ . '/src/InventoryService.php';
 
-$app = new App();
-
-$app->grpc(':9000')
+$grpc = new Grpc\Server(':9000');
+$grpc
     ->service(InventoryService::class)
     ->use(Middleware::timeout(5))
     ->reflection();
 
 $inventory = new InventoryClient(getenv('INVENTORY_ADDR') ?: 'localhost:9000', ['timeout' => 1]);
 
-$http = $app->http(':8080');
+$http = new Server(':8080');
 $http->get('/items/{sku}', function (Request $req) use ($inventory): Response {
     try {
         $item = $inventory->GetItem(new GetItemRequest(sku: $req->param('sku')));
@@ -257,7 +256,8 @@ $http->get('/items/{sku}', function (Request $req) use ($inventory): Response {
     return Response::json($item->toArray());
 });
 
-return $app;
+go(fn () => $grpc->serve());
+$http->serve();
 ```
 
 ```sh

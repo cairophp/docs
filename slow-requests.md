@@ -5,7 +5,7 @@ sleeps, channel waits and offload jobs. So Cairo can log where a slow request
 spent its time, with no code in the app:
 
 ```php
-$app->slowRequests(0.5);   // log requests that take longer than 0.5 s
+Config::slowRequests(0.5);   // log requests that take longer than 0.5 s
 ```
 
 ```

@@ -60,7 +60,7 @@ OpenSSL's higher levels), an option that is not on PHP's list, and the two
 `null` counts as not set.
 
 A file name among the options (`cafile`, `capath`, `local_cert`,
-`local_pk`) is read as PHP code reads a file (in releases after 0.20.0): a
+`local_pk`) is read as PHP code reads a file (from 0.21): a
 relative name from the working directory of the code, which is a classic
 script's own folder and wherever `chdir()` went, and `local_cert` and
 `local_pk` from inside `open_basedir` alone. A certificate or a key outside

@@ -127,7 +127,7 @@ it silently: nothing crashes, and one user sees another's data. In
 development, turn on the detector:
 
 ```php
-$app->detectLeaks();
+Config::detectLeaks();
 ```
 
 When a request ends, Cairo reads every static property of the app's classes,
@@ -154,7 +154,7 @@ exercise the app (its test suite, or a load test) with it on.
 registered static.
 
 Where two requests really used one static at the same time,
-[`cairo serve --race`](races.md) names the lines of code that did.
+[`cairo run --race`](races.md) names the lines of code that did.
 
 ## Worlds: several booted apps on one thread
 

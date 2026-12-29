@@ -2,12 +2,9 @@
 
 `cairo run` runs a PHP file as a program: once, from top to bottom, as `php`
 does and as Go runs `main()`. A script ends when its last line has run. A
-program that starts servers goes on until they stop. Nothing has to be
-declared or returned.
-
-This is in releases after 0.20.0. The runtime has the command (the image, or
-`install.sh` of cairophp/cairo). The [cairo CLI](cairo-cli.md) does not hand
-it on yet.
+program that starts servers goes on until they stop. `cairo run` is new in
+0.21 and does what `cairo serve` and `cairo php` do; an app written for them
+runs on as it is ([Upgrading](upgrading.md)).
 
 ## A script
 
@@ -41,7 +38,8 @@ their own, and what waits suspends only its fiber
 ([Concurrency API](concurrency.md)).
 
 A script has what `php` gives it: `$argv`, `STDIN`, its exit status,
-`session_start()`, `set_time_limit()`. `PHP_SAPI` is `cli`. Errors are
+`session_start()`, `set_time_limit()` ([PHP command line](cli.md)). `PHP_SAPI`
+is `cli`. Errors are
 written to standard error, so what the script prints stays clean. The options
 of `cairo run` stand before the file, and all that follows the file is the
 script's own:
@@ -87,9 +85,8 @@ cairo run server.php
 ```
 
 - **Each server is an object of its own**, `Cairo\Http\Server` or
-  `Cairo\Grpc\Server`, and a program can have several. An address is what
-  `$app->http()` takes. Its settings are its methods
-  ([HTTP server](http-server.md), [gRPC](grpc.md)).
+  `Cairo\Grpc\Server`, and a program can have several. Its settings are its
+  methods ([HTTP server](http-server.md), [gRPC](grpc.md)).
 - **`serve()` waits until its server has stopped**, so a second server is
   served from a task, with `go()`.
 - **Everything else is ordinary code.** A task beside the servers is a
@@ -97,7 +94,7 @@ cairo run server.php
   answer requests.
 
 A gRPC server is the same, with the classes that
-[`cairo gen`](grpc.md#generate-typed-classes) wrote:
+[`cairo gen`](command-line.md#cairo-gen) wrote:
 
 ```php
 $grpc = new Cairo\Grpc\Server(':9000');
@@ -182,7 +179,8 @@ it, one at a time. The result is a copy and a failure is an
 With `--threads 1` (or `threads: 1`) the requests run on the program's own
 thread, each in its fiber. Then nothing is copied: the program and all
 handlers use the same variables, as in Node, and `use (&$count)` works. PHP
-then uses one CPU.
+then uses one CPU, and what ends the thread ends the program: a fatal error or
+`exit()` in a handler.
 
 ## How a program ends
 
@@ -297,10 +295,6 @@ by then. A later call, or one in a request, is a `LogicException`.
 | `hooks()`, `nonBlocking()`, `blocking()` | Which PHP functions [suspend only their task](runtime-hooks.md) |
 | `resetAfterRequest()` | What is reset after each request in [isolated mode](isolated-mode.md) |
 
-They have the names and the arguments of the methods of `Cairo\App`, so what
-the other pages say of `$app->maxInFlight(200)` is true of
-`Config::maxInFlight(200)`.
-
 - **The program's own tasks** have `timeSlice()`, `hooks()`, `nonBlocking()`,
   `blocking()` and `detectRaces()` from the call on, in a script too. The
   others are about the servers' requests.
@@ -313,8 +307,8 @@ the other pages say of `$app->maxInFlight(200)` is true of
 **In cairo.yml.** [cairo.yml](configuration.md) sets most of them without
 code. A setting has one place: one that is in both is an error that names the
 two. An option of `cairo run` (`--threads`, `--offload-threads`,
-`--time-slice`, `--race`) wins over either, and it takes [those of `cairo
-serve`](command-line.md#cairo-serve).
+`--time-slice`, `--race`) wins over either
+([Command line](command-line.md#cairo-run)).
 
 A server in cairo.yml gives its settings to the server that the program makes
 on the same address. With no address, `new Http\Server()` is the first
@@ -323,8 +317,7 @@ the address is written once, and `cairo run --listen :9090 server.php` changes
 the HTTP one for that run.
 
 **Handlers for Go and Rust.** `Cairo\handle()` declares a function that the
-app's [Go or Rust code](native-functions.md) calls by its name, as
-`$app->handle()` does:
+app's [Go or Rust code](native-functions.md) calls by its name:
 
 ```php
 use function Cairo\handle;
@@ -338,18 +331,18 @@ of both kinds.
 ## What else `cairo run` takes
 
 ```sh
-cairo run public/              # a folder: a site, as `cairo serve public/`
-cairo run server.php           # a file that returns a Cairo\App: as `cairo serve server.php`
+cairo run public/              # a folder: a site, as under nginx and PHP-FPM
 cairo run -r 'echo 1;'         # PHP's -r, -l, -i, -m, -v and --ri
 echo '<?php echo 1;' | cairo run -
 ```
 
-- **A file is a program and a folder is a site.** `cairo run
+- **A file is a program and a folder is a site**
+  ([Serving a folder](classic.md#serving-a-folder)). `cairo run
   public/index.php` runs that page once and prints it. To serve the site,
   name the folder.
-- Symfony's front controller with
+- **Symfony's front controller** with
   [cairophp/symfony-runtime](frameworks.md#symfony-through-its-front-controller)
-  is served with `cairo serve public/index.php`, as before.
-- `cairo serve` and `cairo php` work as before. `cairo serve` runs a file
-  that makes its own servers as `cairo run` does, so the Docker images serve
-  one with no other command. `cairo php` refuses it, and names `cairo run`.
+  starts a server itself: `cairo run public/index.php`.
+- **A `server.php` that returns a `Cairo\App`** is served as before.
+
+[Command line](command-line.md#cairo-run) has every option.

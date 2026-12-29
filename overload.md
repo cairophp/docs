@@ -21,7 +21,7 @@ rows.
 ## The newest first, once the oldest is old
 
 ```php
-$app->newestFirstAfter(0.1);   // the default; 0 keeps the order of arrival
+Config::newestFirstAfter(0.1);   // the default; 0 keeps the order of arrival
 ```
 
 Requests are served in the order they came. That is fair, and under overload
@@ -59,7 +59,7 @@ that give up after 5 s:
 ## A longest wait, and a 503
 
 ```php
-$app->maxQueueWait(2.0);   // seconds; 0, the default, is no limit
+Config::maxQueueWait(2.0);   // seconds; 0, the default, is no limit
 ```
 
 A request that has waited this long is not run. Its client gets a `503` with

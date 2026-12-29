@@ -77,14 +77,14 @@ docker build -t my-app .
 docker run -p 8080:8080 my-app
 ```
 
-The image's working directory is `/app` and it runs `cairo serve` there:
-the `app.entry` of the app's [cairo.yml](configuration.md), or else
-`server.php` (before 0.18 it ran `cairo serve server.php`). Make the server
-listen on all interfaces (`$app->http(':8080')`, or in cairo.yml
+The image's working directory is `/app`, and it starts the app's server
+there: the `app.entry` of the app's [cairo.yml](configuration.md), or else
+`server.php` (before 0.18 always `server.php`). Make the server
+listen on all interfaces (`new Http\Server(':8080')`, or in cairo.yml
 `listen: ${CAIRO_LISTEN:-127.0.0.1:8000}` with `ENV CAIRO_LISTEN=:8080` in
-the image), not on `127.0.0.1`, or the published port reaches nothing. To serve another file
-or pass flags, give the command: `docker run my-app serve app/server.php
---threads 4`. `docker run ghcr.io/cairophp/cairo:0.20 version` prints the
+the image), not on `127.0.0.1`, or the published port reaches nothing. To run another file
+or pass flags, give the command: `docker run my-app run --threads 4
+app/server.php`. `docker run ghcr.io/cairophp/cairo:0.20 version` prints the
 version.
 
 From 0.18 the binary is also `/usr/local/bin/cairo-runtime`, the name the
@@ -98,17 +98,18 @@ cache, uploads), and mount volumes that uid 1000 may write to. A port below
 1024 needs `USER root` in your Dockerfile; publishing `-p 80:8080` does not.
 
 The image is also PHP's command line ([PHP command line](cli.md)): the
-binary runs scripts as `cairo php`, and `/usr/local/bin/php` is a link to it.
+binary runs scripts with `cairo run`, and `/usr/local/bin/php`, a link to it,
+is PHP's own command line.
 So the commands of your app run in the same image as the app:
 
 ```sh
-docker run --rm my-app php artisan migrate --force      # runs: cairo php artisan migrate --force
-docker run --rm my-app php bin/console cache:warmup
+docker run --rm my-app run artisan migrate --force
+docker run --rm my-app run bin/console cache:warmup
 ```
 
 In Kubernetes that is an init container or a Job with
-`args: ["php", "artisan", "migrate", "--force"]`, and a queue worker is a
-Deployment of the same image with `args: ["php", "artisan", "queue:work"]`.
+`args: ["run", "artisan", "migrate", "--force"]`, and a queue worker is a
+Deployment of the same image with `args: ["run", "artisan", "queue:work"]`.
 
 Install Composer packages when you build the image. Composer is a PHP
 script, so it runs on the image as well, with the extensions the app will
@@ -160,7 +161,7 @@ Three things the limit does not tell Cairo:
 
 - A CPU *request* in Kubernetes with no limit, and CPU shares
   (`--cpu-shares`): the container may use every CPU, so that is what is
-  counted. Name the number (`$app->threads(4)`, `--threads 4`).
+  counted. Name the number (`Config::threads(4)`, `--threads 4`).
 - Memory. Each thread boots the app and has its own `memory_limit`: where
   memory is what is short, name fewer threads than CPUs.
 - [Isolated and classic mode](modes.md), where a thread runs one request at
@@ -172,7 +173,7 @@ you set them and counts the machine's CPUs for the threads, as before.
 
 ## Huge pages
 
-`cairo serve` asks the kernel for pages of 2 MiB for the part of opcache's
+`cairo run` asks the kernel for pages of 2 MiB for the part of opcache's
 memory that is in use: the compiled scripts and the JIT's code, which every
 request walks through. The CPU finds memory through a small cache that
 covers 512 times more with such pages, and a framework's request runs
@@ -192,7 +193,7 @@ PHP page the same as before.
   for a Laravel, a Symfony or a plain PHP page. PHP's own switch for them,
   `USE_ZEND_ALLOC_HUGE_PAGES=1` in the server's environment, still works.
 
-`cairo serve` runs its code from huge pages too: Go's, Cairo's and PHP's,
+`cairo run` runs its code from huge pages too: Go's, Cairo's and PHP's,
 in the binary or, in the `-trixie` images, in `libphp.so`. The CPU keeps the
 addresses of a few hundred pages of code at hand, and a request runs through
 more code than that on pages of 4 KiB, so as the server starts, before
@@ -237,7 +238,7 @@ Laravel and a Symfony page, 1.3 to 2.3% on a plain PHP page.
 
 ## The batch policy
 
-`cairo serve` runs its threads under Linux's batch policy (`SCHED_BATCH`).
+`cairo run` runs its threads under Linux's batch policy (`SCHED_BATCH`).
 Under the normal policy a thread that wakes takes the CPU from the thread
 that runs there. Go's threads, which take the requests in and write the
 answers out, wake about three times a request, and on a server whose CPUs
@@ -332,16 +333,16 @@ so `docker stop` reaches it without a command in between. Migrations, queue
 workers and the scheduler run from the same image:
 
 ```sh
-docker run --rm my-app php artisan migrate --force
-docker run -d my-app php artisan queue:work
-docker run -d my-app php artisan schedule:work
+docker run --rm my-app run artisan migrate --force
+docker run -d my-app run artisan queue:work
+docker run -d my-app run artisan schedule:work
 ```
 
 ## macOS and Windows
 
 Cairo runs on Linux only ([supported platforms](install.md#supported-platforms)).
 On macOS and Windows the [cairo CLI](cairo-cli.md) runs it in Docker for
-you: `cairo serve` there starts the app's image with the app mounted and
+you: `cairo run` there starts the app's image with the app mounted and
 its ports published. Without the CLI, develop in Docker with your project
 mounted:
 

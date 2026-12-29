@@ -9,7 +9,7 @@ at a time, so tests pass and the mistake comes with the load. The race
 detector finds both:
 
 ```sh
-cairo serve --race server.php
+cairo run --race server.php
 ```
 
 It watches the static properties of the app's classes, and the properties of
@@ -124,7 +124,7 @@ requests at the same time against it, and stop the server with `SIGINT` or
 `SIGTERM`. It exits with status 66 when it found a race, so a CI job fails:
 
 ```sh
-cairo serve --race server.php & server=$!
+cairo run --race server.php & server=$!
 vendor/bin/phpunit --testsuite api
 kill -INT $server; wait $server
 ```
@@ -136,10 +136,10 @@ requests made is not found, so give it requests that overlap.
 
 | Where | How |
 |---|---|
-| Command line | `cairo serve --race`, or `--race=false` for off |
+| Command line | `cairo run --race server.php`, or `--race=false` for off |
 | Environment | `CAIRO_RACE=on`; `0`, `false`, `no` and `off` are off |
 | cairo.yml | `diagnostics.detect_races: true` |
-| server.php | `$app->detectRaces()` |
+| server.php | `Config::detectRaces()` |
 
 The flag and the environment come before the other two. An app that asks for
 it in server.php has the server start anew once, before it listens, because
@@ -148,7 +148,7 @@ the detector has to be there before PHP compiles any code.
 A property that tasks race for on purpose is left out by its name:
 
 ```php
-$app->detectRaces(ignore: ['App\Stats::$lastSeen']);
+Config::detectRaces(ignore: ['App\Stats::$lastSeen']);
 ```
 
 A class with no name is told by its place, as

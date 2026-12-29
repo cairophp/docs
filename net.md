@@ -34,13 +34,13 @@ with PHP's meaning ([the table](tls.md#the-contexts-ssl-options)):
 `local_pk`, `passphrase`, `SNI_enabled`, `SNI_server_name`,
 `min_proto_version`, `max_proto_version` and `alpn_protocols`. Any other
 option throws. Where neither `cafile` nor `capath` is given, php.ini's
-`openssl.cafile` and `openssl.capath` are taken, as for a stream (in
-releases after 0.20.0). A file name among them is read as a stream's is
+`openssl.cafile` and `openssl.capath` are taken, as for a stream (from
+0.21). A file name among them is read as a stream's is
 ([the same section](tls.md#the-contexts-ssl-options)): a relative one from
 the working directory, and `local_cert` and `local_pk` from inside
 `open_basedir`. The `cert`
-and the `key` of `listen('tls', ...)` are read by the same two rules (in
-releases after 0.20.0). Failures
+and the `key` of `listen('tls', ...)` are read by the same two rules (from
+0.21). Failures
 throw `Cairo\Net\NetException` with a `kind` (`dial`, `tls`, `timeout`,
 `closed`, `eof`, `not_found`, ...); `TimeoutException` for timeouts.
 

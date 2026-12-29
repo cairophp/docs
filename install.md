@@ -86,7 +86,7 @@ FROM ghcr.io/cairophp/cairo:0.20
 COPY --chown=cairo:cairo . /app
 ```
 
-The binary is PHP's command line too: `cairo php artisan migrate` runs a
+The binary is PHP's command line too: `cairo run artisan migrate` runs a
 script with the PHP inside it ([PHP command line](cli.md)).
 
 To build it yourself, see [Building](building.md). For your IDE and PHPStan, add
@@ -118,13 +118,13 @@ the stubs package ([IDE and static analysis](ide.md)).
   (memcached, amqp, the MongoDB driver, ext-sockets and more). Another C
   extension that opens its own sockets blocks the whole thread until the
   app lists it with [`nonBlocking()`](nonblocking.md);
-  `App::detectBlocking()` names the ones that do.
+  `Config::detectBlocking()` names the ones that do.
 - **Extensions.** The default release binary has a fixed set of extensions
   ([Building](building.md)) and cannot load others (`dl()` is off). For
   phpredis, imagick, mongodb and other PECL extensions, use the glibc binary
   or the native image, which load them, or build a static binary with them
   ([Adding PHP extensions](extensions.md)); they must be thread-safe. `pcntl`
-  is there for the scripts of `cairo php` only, without `pcntl_fork()`
+  is there for scripts and programs, without `pcntl_fork()`
   ([signals](cli.md#signals)).
 - **One process.** Cairo runs one process with many PHP threads; it does not
   fork. A fatal error in PHP kills only its thread, which is replaced, but a

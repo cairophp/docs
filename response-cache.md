@@ -21,7 +21,7 @@ $http->get('/products', $listProducts)
   `vary` names that header.
 - A response whose own `Vary` names a request header that `vary` does not
   list is not stored, and the log says once for the route which header to
-  add (in releases after 0.20.0): stored, the first client's version would go
+  add (from 0.21): stored, the first client's version would go
   to everybody. A framework that sets `Vary: Accept-Language` needs that
   name in the route's `vary`. `Accept-Encoding` needs no entry unless PHP
   encodes the body itself.

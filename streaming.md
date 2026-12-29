@@ -106,7 +106,7 @@ ends the thread, and with it every stream the thread holds
 
 For thousands of streams, give the threads the memory in `php.ini`
 (`memory_limit = 1G` is room for about 45,000 streams a thread), or cap
-what a thread takes with `$app->maxInFlight()`: requests over the cap wait
+what a thread takes with `Config::maxInFlight()`: requests over the cap wait
 in Go and none of them fails, but the cap counts every request, so a thread
 full of streams lets nothing else in. The process also needs a file
 descriptor for each connection (`ulimit -n`), and Linux gives a process
@@ -156,7 +156,7 @@ $http->get('/report', function (): void {
 
 An answer that is never flushed is sent whole, with its length, as before.
 Once something was sent, a `Response` that the handler returns has no place
-left: it is dropped, and the log says so (in releases after 0.20.0).
+left: it is dropped, and the log says so (from 0.21).
 Output grows no larger than 8 KiB before it is sent once a stream has begun.
 
 In fiber mode, work after the answer goes in `Context::defer()`, and it may

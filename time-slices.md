@@ -15,12 +15,12 @@ They are on, with nothing to set. To change the length, or to turn them
 off:
 
 ```php
-$app->timeSlice(0.01);   // seconds: 10 ms. 0 turns them off
+Config::timeSlice(0.01);   // seconds: 10 ms. 0 turns them off
 ```
 
 ```sh
-cairo serve server.php --time-slice 10ms    # or CAIRO_TIME_SLICE=10ms
-cairo serve server.php --time-slice 0       # a request has its thread until it waits
+cairo run --time-slice 10ms server.php    # or CAIRO_TIME_SLICE=10ms
+cairo run --time-slice 0 server.php       # a request has its thread until it waits
 ```
 
 ## What they change
@@ -136,7 +136,7 @@ longer than the setting, and its later slices are exact.
   and that calls no function of PHP's own keeps its thread: `offload()` it.
 - **It is for fiber mode.** In [isolated](isolated-mode.md) and
   [classic](classic.md) mode a thread runs one request at a time, and a
-  script of [`cairo php`](cli.md) has its thread to itself.
+  script with one fiber has its thread to itself.
 
 ## Where a fiber is switched
 
@@ -232,8 +232,8 @@ PHP code that Cairo does not know of; a slice that ended there would let
 another request run in the middle of that C code, which is memory
 corruption on the thread. Slices stay on for every PHP version, so on a
 PHP newer than 8.6, turn them off until a Cairo release says it has been
-checked: `CAIRO_TIME_SLICE=0`, `cairo serve --time-slice 0` or
-`App::timeSlice(0)`.
+checked: `CAIRO_TIME_SLICE=0`, `cairo run --time-slice 0` or
+`Config::timeSlice(0)`.
 
 ## Code that shares state between requests
 
@@ -262,7 +262,7 @@ if (!isset(self::$clients[$key])) {
 }
 ```
 
-[`cairo serve --race`](races.md) finds such code in statics: it logs the
+[`cairo run --race`](races.md) finds such code in statics: it logs the
 lines when two requests really raced for one.
 
 Any wait ends it, so it protects a few statements, not a transaction. Code

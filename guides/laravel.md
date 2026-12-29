@@ -26,7 +26,7 @@ Octane starts the server with the `cairo` binary it finds on your `PATH`
 ## 2. Serve it
 
 ```sh
-cairo php artisan octane:start --server=cairo
+cairo run artisan octane:start --server=cairo
 ```
 
 ```
@@ -50,7 +50,7 @@ What runs:
   before its thread is replaced by a fresh one.
 
 `php artisan` commands run the same way with the binary:
-`cairo php artisan migrate`, `cairo php artisan tinker`.
+`cairo run artisan migrate`, `cairo run artisan tinker`.
 
 ## 3. Two calls at once
 
@@ -80,7 +80,7 @@ Route::get('/dashboard', function () {
 ```
 
 ```sh
-cairo php artisan octane:start --server=cairo --workers=4
+cairo run artisan octane:start --server=cairo --workers=4
 curl 127.0.0.1:8000/dashboard        # "took_ms": about 300, not 600
 ```
 
@@ -102,7 +102,7 @@ two requests. Octane's `octane:start` has no option for it, so the driver's
 own command starts the server:
 
 ```sh
-cairo php artisan octane:cairo --mode=fibers --workers=4 --concurrency=16
+cairo run artisan octane:cairo --mode=fibers --workers=4 --concurrency=16
 ```
 
 With one thread (`--workers=1`), 16 requests to `/slow` at once take half
@@ -155,8 +155,8 @@ An app that uses nothing of Octane's own API can leave Octane out.
 
 ```sh
 composer require cairophp/laravel
-cairo php artisan cairo:install     # writes server.php and config/cairo.php
-cairo php artisan cairo:serve
+cairo run artisan cairo:install     # writes server.php and config/cairo.php
+cairo run artisan cairo:serve
 ```
 
 ```
@@ -165,7 +165,7 @@ cairo php artisan cairo:serve
 
 `cairo:serve` takes `--threads`, `--in-flight` (the requests a thread runs
 at once), `--timeout`, `--watch` and more; `cairo:reload`, `cairo:stop` and
-`cairo:status` go with it. A container can run `cairo serve server.php`
+`cairo:status` go with it. A container can run `cairo run server.php`
 itself, with no artisan in between. Packages that follow requests by
 Octane's events (Laravel Telescope, for one) keep working: the runtime fires
 them. Its [README](https://github.com/cairophp/laravel) has the settings,
@@ -178,8 +178,8 @@ of every query, in each of the ways above:
 ## 6. Reload, queues and the scheduler
 
 ```sh
-cairo php artisan octane:start --server=cairo --watch     # development: reload on change
-cairo php artisan octane:reload --server=cairo            # after a deploy
+cairo run artisan octane:start --server=cairo --watch     # development: reload on change
+cairo run artisan octane:reload --server=cairo            # after a deploy
 ```
 
 Cairo watches the files itself (no Node, no chokidar), and replaces each
@@ -190,8 +190,8 @@ changes `.env`, restart it.
 Queue workers and the scheduler are commands:
 
 ```sh
-cairo php artisan queue:work
-cairo php artisan schedule:work
+cairo run artisan queue:work
+cairo run artisan schedule:work
 ```
 
 They stop cleanly on `SIGTERM`, finishing the job in hand. In Docker, the
