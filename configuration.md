@@ -4,7 +4,9 @@ New in 0.18. `cairo.yml`, in the app's root, holds everything about an app
 that is not its code: the Cairo and PHP it runs on, the file it serves, its
 php.ini and PHP settings, the PHP threads, the limits, the servers and the
 detectors. `server.php` keeps what is code: the routes, the gRPC services,
-the middleware and the handlers. A file is optional: an app without one is
+the middleware and the handlers. A [program](programs.md) (`cairo run`)
+reads the same file: a server in it gives its settings to the server that
+the program makes on the same address. A file is optional: an app without one is
 configured in `server.php` and with flags, as before.
 
 ```yaml
@@ -126,8 +128,11 @@ assertions compiled out.
   `cairo.yml:14: limits.max_reqests: no such setting (limits has drain, grace, ...)`.
 - **The environment.** `${NAME}` and `${NAME:-default}` take a value from
   the environment, in any value. A name that is not set and has no default
-  is an error, and `$$` writes a `$`. Keep secrets in the environment, never
-  in the file.
+  is an error, and `$$` writes a `$`. In releases after 0.20.0 a default can
+  hold names too: `${LISTEN:-${HOST:-127.0.0.1}:8000}`. Keep secrets in the
+  environment, never in the file.
+- **One document.** What follows a second `---` is an error (in releases
+  after 0.20.0; before, it was passed over).
 - **Times** carry their unit: `5s`, `100ms`, `1m30s` (a bare `0` is zero).
   **Sizes** are bytes or `K`, `M`, `G`, as php.ini writes them.
 - **Paths** are relative to the file's directory, wherever the server was
@@ -156,6 +161,9 @@ assertions compiled out.
 | `limits.time_slice` | `5ms` | [Time slices](time-slices.md); `0` for none (`timeSlice()`) |
 | `limits.grace` | `30s` | How long a stop waits for the requests in flight (`--grace`) |
 | `limits.drain` | `0` | After a stop signal, how long `/readyz` answers 503 before the stop (`--drain`) |
+| `shared.names` | 1024 | How many names of a kind the threads may share ([Shared by every thread](concurrency.md#shared-by-every-thread); `sharedLimits()`) |
+| `shared.value` | `1M` | The largest shared value, with its key |
+| `shared.memory` | `64M` | All shared values together: memory outside PHP's `memory_limit` |
 | `http[].listen` | required | The address of an HTTP server; `http()` with no address is the first |
 | `http[].public_dir` | none | Files served before the routes (`publicDir()`) |
 | `http[].static` | none | URL prefix to directory (`static()`) |
@@ -172,6 +180,7 @@ assertions compiled out.
 | `diagnostics.heavy_routes` | off | [Heavy routes](heavy-routes.md) (`heavyRoutes()`) |
 | `diagnostics.detect_blocking` | off | [Finding blocking code](blocking.md) (`detectBlocking()`) |
 | `diagnostics.detect_leaks` | off | The leak detector (`detectLeaks()`) |
+| `diagnostics.detect_races` | off | [Finding races](races.md) (`detectRaces()`) |
 | `tracing` | off | `service`, `endpoint`, `sample` ([Tracing](observability.md); `tracing()`) |
 | `admin.socket` | `auto` | The [admin API](admin-api.md)'s socket: `auto`, a path, or `false` for none (`off`, `no` and `0` too, in any case, from Cairo 0.19) |
 | `build.extensions`, `build.pecl` | none | PHP extensions of the app's own runtime, which the CLI builds ([`cairo ext`](cairo-cli.md#extensions-and-native-functions)): PHP's own by name, PECL packages as `name` or `name-version` |

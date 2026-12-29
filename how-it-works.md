@@ -5,6 +5,12 @@ follows a request through the whole process step by step, with the file
 behind each step: the start-up, the crossings between Go and PHP, the three
 modes and the non-blocking layers. This page is the short version.
 
+It describes a `server.php` that returns a `Cairo\App`. A
+[program](programs.md) (`cairo run`) differs in its first two steps: its
+file runs once, on a thread of its own, and at its first `serve()` each
+request thread gets a copy of its handlers instead of running the file.
+From step 3 on both are the same.
+
 <!-- illustration: journey -->
 
 1. **Declare.** `cairo serve server.php` runs the file once. `App`, `http()`,
@@ -57,7 +63,9 @@ modes and the non-blocking layers. This page is the short version.
    `run()` runs on an offload thread (`offload(new Thumbnail($path, 200))`).
    The job goes from its request thread straight to the offload thread with
    the least to do, and its result straight back; an empty job takes about
-   35 µs, so `offload()` is for work that takes longer than that.
+   35 µs when it finds the other thread asleep, and a few microseconds when
+   jobs follow one another, so `offload()` is for work that takes longer
+   than that.
    A job that throws raises `Cairo\OffloadException` naming the original
    exception class. So does a result that cannot be serialized, and a job
    whose offload thread stopped while it ran.

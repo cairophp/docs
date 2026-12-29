@@ -61,6 +61,8 @@ A server that stops does not wait for its streams, which have no end of
 their own. Each is refused its next `write()` or `send()` with
 `Context\Canceled`, as when its client has left: the handler ends, what it
 had sent is delivered, and the client connects again, to the new server.
+A stream that a request begins while the server is already stopping has
+5 seconds first, so a short answer is sent whole.
 A handler that neither writes nor ends holds the stop for the grace time
 (`--grace`, 30 seconds), so let a quiet stream send a comment now and then.
 
@@ -153,6 +155,8 @@ $http->get('/report', function (): void {
 | `fastcgi_finish_request()` | Sends the answer written so far as the whole answer; the code after it runs on, with the database and everything else that waits |
 
 An answer that is never flushed is sent whole, with its length, as before.
+Once something was sent, a `Response` that the handler returns has no place
+left: it is dropped, and the log says so (in releases after 0.20.0).
 Output grows no larger than 8 KiB before it is sent once a stream has begun.
 
 In fiber mode, work after the answer goes in `Context::defer()`, and it may

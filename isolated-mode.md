@@ -18,7 +18,9 @@ $http->get('/legacy', function (): void {     // classic PHP works
 ```
 
 In isolated mode Cairo fills `$_GET`, `$_POST` (url-encoded and multipart
-forms), `$_FILES`, `$_COOKIE`, `$_SERVER` and `$_REQUEST`; `$_SERVER` also
+forms), `$_FILES`, `$_COOKIE`, `$_SERVER` and `$_REQUEST`; `$_SERVER` has
+`HTTPS` for a TLS request alone, `SERVER_PORT`, and `PHP_AUTH_USER` and
+`PHP_AUTH_PW` (or `PHP_AUTH_DIGEST`) from an `Authorization` header, and
 keeps what the app put there as its thread started (Symfony's runtime and
 Dotenv put the app's settings there), under the request's own keys; the
 process's environment is in `getenv()` and `$_ENV` (a `putenv()` is the

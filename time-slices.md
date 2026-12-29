@@ -262,6 +262,9 @@ if (!isset(self::$clients[$key])) {
 }
 ```
 
+[`cairo serve --race`](races.md) finds such code in statics: it logs the
+lines when two requests really raced for one.
+
 Any wait ends it, so it protects a few statements, not a transaction. Code
 that goes on to compute for long after it holds its thread until then, as
 all code did before.

@@ -43,7 +43,8 @@ an issue in cairophp/cairo.
 - Serve it in isolated mode first. Turn on fiber mode only for code that keeps
   no request state in static properties, globals or singletons, and turn on
   `$app->detectLeaks()` while you try it: it names the statics that change
-  between requests ([Isolated mode](isolated-mode.md), [Fiber-local
+  between requests. [`cairo serve --race`](races.md) names the lines where
+  two requests race for one ([Isolated mode](isolated-mode.md), [Fiber-local
   state](request-local.md)).
 - A C extension that opens its own sockets blocks the thread in fiber mode
   unless it is on Cairo's list. The common ones (memcached, mongodb, amqp,

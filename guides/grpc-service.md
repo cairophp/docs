@@ -49,13 +49,14 @@ cairo gen --out gen proto/inventory.proto
 ```
 
 ```
-cairo gen: wrote 6 files to gen (require gen/autoload.php)
+cairo gen: wrote 7 files to gen (require gen/autoload.php)
 ```
 
 `gen/Inventory/V1/` now has a class per message (`Item`, `GetItemRequest`,
 `ListItemsRequest`) with typed properties and a named-argument constructor,
-the interface your service implements (`InventoryInterface`) and a typed
-client (`InventoryClient`). The namespace comes from the proto package;
+the interface your service implements (`InventoryInterface`), a typed
+client (`InventoryClient`) and the compiled `.proto` file that both use
+(`InventoryProto`, in releases after 0.20.0). The namespace comes from the proto package;
 `option php_namespace = "Acme\\Inventory";` in the file names another.
 Field names become camelCase properties, as in protojson: `price_cents` is
 `$item->priceCents`. Run `cairo gen` again whenever the `.proto` changes.
@@ -125,12 +126,21 @@ require __DIR__ . '/src/InventoryService.php';
 $app = new App();
 
 $app->grpc(':9000')
-    ->proto(__DIR__ . '/proto/inventory.proto')
-    ->service('inventory.v1.Inventory', InventoryService::class)
+    ->service(InventoryService::class)
     ->use(Middleware::timeout(5))
     ->reflection();          // lets grpcurl and Postman list the API; leave off on a public port
 
 return $app;
+```
+
+The interface that `InventoryService` implements names the service, and the
+generated code has the compiled `.proto` file, so the server needs nothing
+else. Cairo 0.20.0 and older need both by name; there, write these two lines
+in place of `->service(InventoryService::class)`:
+
+```php
+    ->proto(__DIR__ . '/proto/inventory.proto')
+    ->service('inventory.v1.Inventory', InventoryService::class)
 ```
 
 ```sh
@@ -227,8 +237,7 @@ require __DIR__ . '/src/InventoryService.php';
 $app = new App();
 
 $app->grpc(':9000')
-    ->proto(__DIR__ . '/proto/inventory.proto')
-    ->service('inventory.v1.Inventory', InventoryService::class)
+    ->service(InventoryService::class)
     ->use(Middleware::timeout(5))
     ->reflection();
 

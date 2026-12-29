@@ -15,6 +15,9 @@ It is the PHP inside the binary, with the same version, extensions and
 settings as the server: what a command can use, a request can. PostgreSQL's
 waits suspend only their fiber here too ([PostgreSQL](postgresql.md)).
 
+[`cairo run script.php`](programs.md) runs a script the same way, and can
+also start servers from it (in releases after 0.20.0).
+
 ## What a script gets
 
 A script runs as it does under `php`:

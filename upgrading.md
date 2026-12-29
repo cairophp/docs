@@ -26,6 +26,14 @@ the versions for 0.20 too.
 
 ## In releases after 0.20.0
 
+- **A cached route names the headers that its answer varies on.** An answer
+  whose `Vary` has a request header that `cache(vary: [...])` does not list
+  is no longer kept: a log line names the route and the header to add. Look
+  for "a cached route's answer is not kept" after the upgrade, or PHP runs
+  for each of those requests ([Response cache](response-cache.md)).
+- **The servers of one app stop at once.** A request in flight that calls
+  another server of its own app over the network is refused once the stop
+  has begun ([Stopping the server](supervision.md#stopping-the-server)).
 - **The Mercure hub is no longer part of Cairo.** `$http->mercure()`, the
   class `Cairo\Http\Mercure` and `mercure_publish()` are gone, and so are
   the build tag `nomercure`, the build argument `CAIRO_TAGS` and the option
@@ -34,6 +42,24 @@ the versions for 0.20 too.
   [topics](guides/live-updates.md#3-one-message-to-every-listener-topics),
   over Server-Sent Events or WebSockets. An app that needs the Mercure
   protocol runs a hub as a server of its own and publishes to it over HTTP.
+- **Run `cairo gen` again** when a `.proto` file of yours has an enum with
+  `allow_alias`, a `double` that can be `NAN` or `INF`, or a method whose
+  request or reply is a `google.protobuf` type such as `StringValue` or
+  `Timestamp`. Such a method is now `mixed` in the generated interface, where
+  it said `array` and could not be implemented
+  ([gRPC](grpc.md#methods-with-googleprotobuf-messages)).
+- **A gRPC service needs only its class**: `$grpc->service(Orders::class)`,
+  with no `proto()` and no service name
+  ([gRPC](grpc.md#register-a-service)). Nothing has to change: the form with
+  both works as before, also with the generated code you have. For the new
+  one, and for one class that serves two services with streaming methods,
+  run `cairo gen` again. Generate and serve with the same version: a server
+  of 0.20.0 gives the streaming methods of newly generated code arrays
+  instead of messages.
+- **`cairo run` is new.** It runs a PHP file once, as a program that can
+  start several HTTP and gRPC servers itself, with no `Cairo\App` and no
+  `return` ([Programs](programs.md)). `cairo serve`, `cairo php` and every
+  `server.php` work as before.
 
 ## From 0.19
 

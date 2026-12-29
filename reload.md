@@ -101,6 +101,10 @@ change them:
 - **What `server.php` declares**: the servers and their addresses, the
   routes, the middleware and the settings of the app. Go built the servers
   from that.
+- **A [program](programs.md)** (`cairo run`, in releases after 0.20.0). Its
+  file runs once, so any new code of it needs a new start. The signal,
+  `--watch` and `cairo admin reload` all start it anew in place, and the
+  requests in flight are answered first.
 - **The environment.** A library that reads a `.env` file (vlucas/phpdotenv,
   as Laravel uses it) puts the values in the process's environment and
   leaves alone what is set there already. A thread that starts later would

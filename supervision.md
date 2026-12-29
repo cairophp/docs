@@ -12,13 +12,14 @@ when it arrives (a large body, say) is no fatal error: that request alone
 gets a 500, and the thread goes on. A fatal error is what PHP code runs
 into afterwards.
 
-PHP 8.6 has a second limit, the hard one (`memory_hard_limit_percent`, twice
-`memory_limit` by default): past `memory_limit` the request gets its fatal
-error at PHP's next safe point, and an allocation that would pass the hard
-limit before that ends PHP's process at once, which under PHP-FPM is the
-process of one request. Under Cairo it is the same fatal error as above:
-it ends the thread that made the allocation, and the server serves on. PHP
-prints its own line to the server's output first, with the sizes:
+PHP 8.6, and the newest releases of PHP 8.3 to 8.5, have a second limit, the
+hard one (`memory_hard_limit_percent`, twice `memory_limit` by default):
+past `memory_limit` the request gets its fatal error at PHP's next safe
+point, and an allocation that would pass the hard limit before that ends
+PHP's process at once, which under PHP-FPM is the process of one request.
+Under Cairo it is the same fatal error as above: it ends the thread that
+made the allocation, and the server serves on. PHP prints its own line to
+the server's output first, with the sizes:
 
 ```
 Hard memory limit of 268435456 bytes exhausted (tried to allocate 1073741824 bytes) in /app/src/Report.php on line 41
@@ -27,6 +28,15 @@ level=ERROR msg="PHP Fatal error:  Hard memory limit exhausted (PHP's own line b
 
 A script run with `cairo php` ends there with status 137, as under PHP's own
 command line.
+
+In Cairo 0.19.0 and 0.20.0 a request that passed the hard limit left a lock
+of PHP's taken, and the requests after it that made a temporary file waited
+for ever. Later releases do not. Until you can update, set this in
+`php.ini`:
+
+```ini
+memory_hard_limit_percent = 100000
+```
 
 To keep slow leaks in check, a request thread can be replaced on purpose:
 
@@ -110,11 +120,21 @@ On SIGINT or SIGTERM Cairo stops accepting connections and waits for the
 requests in flight, for `--grace` at most (30 s by default). With
 `--drain 5s` it first keeps serving for that long while its
 [readiness probe](observability.md) answers 503, so a load balancer stops
-sending before connections close. Then each PHP
-thread finishes what it still holds before it ends: a request whose client
-has left runs to its end, `finally` blocks included, and a fiber that still
-waits for an answer from Go gets it first. Once the grace time is over, the
-server exits with whatever is left.
+sending before connections close.
+
+An app with several servers (HTTP and gRPC, say) stops them all together,
+and each has the whole of `--grace` (up to 0.20.0 they stopped one after
+another). So a request in flight cannot call another server of its own app
+over the network once the stop has begun: that server takes no new
+connection any more. Call the code directly there, or finish such calls
+within `--drain`, while every server still serves.
+
+Then each PHP thread finishes what it still holds before it ends: a request
+whose client has left runs to its end, `finally` blocks included, and a
+fiber that still waits for an answer from Go gets it first. What PHP wrote to
+a `tls://` stream before it closed it is sent before the process ends (in
+releases after 0.20.0). Once the grace time is over, the server exits with
+whatever is left.
 
 A handler that calls `exit()` ends its whole thread, as a fatal error does:
 the requests that thread was running get 500, and Cairo starts a fresh
