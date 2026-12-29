@@ -178,6 +178,17 @@ then uses one CPU.
 A program that waits for something else than a server, such as a channel that
 its handlers send to, has that wait ended once its servers have stopped.
 
+A program can handle a signal itself, with PHP's `pcntl_signal()` in the file
+(not in a request's handler, where it is an error):
+
+```php
+pcntl_async_signals(true);
+pcntl_signal(SIGUSR1, fn () => error_log('visits: ' . $visits->load()));   // Atomic::named('visits')
+```
+
+Cairo then does nothing of its own for that signal, `SIGTERM` included, until
+the program gives it back with `pcntl_signal(SIGUSR1, SIG_DFL)`.
+
 A handler that fails is the request's matter alone, as in any server: a 500,
 and the program goes on.
 
