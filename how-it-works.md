@@ -5,6 +5,12 @@ follows a request through the whole process step by step, with the file
 behind each step: the start-up, the crossings between Go and PHP, the three
 modes and the non-blocking layers. This page is the short version.
 
+It describes a `server.php` that returns a `Cairo\App`. A
+[program](programs.md) (`cairo run`) differs in its first two steps: its
+file runs once, on a thread of its own, and at its first `serve()` each
+request thread gets a copy of its handlers instead of running the file.
+From step 3 on both are the same.
+
 <!-- illustration: journey -->
 
 1. **Declare.** `cairo serve server.php` runs the file once. `App`, `http()`,

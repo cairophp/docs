@@ -10,6 +10,27 @@ From 0.18 the command you type in an app is usually the
 installed on its own (`install.sh` of cairophp/cairo, the image) still
 answers to `cairo`.
 
+## `cairo run`
+
+```sh
+cairo run [options] file.php [args...]   # a program: the file runs once, from top to bottom
+cairo run [options] public/              # a folder: a site, as `cairo serve public/`
+cairo run -r 'echo PHP_VERSION, "\n";'   # PHP's -r, -l, -i, -m, -v and --ri; "-" is standard input
+```
+
+In releases after 0.20.0. Runs any PHP file: a script, or a program that
+makes its servers and serves them itself ([Programs](programs.md)). A file
+that returns a `Cairo\App` is served as `cairo serve` serves it.
+
+It takes the options of [`cairo serve`](#cairo-serve) below and PHP's
+`-d name=value`. They stand before the file: what follows the file is the
+program's own `$argv`. `--threads 1` has the requests run on the program's
+own thread, where they share its variables. The process ends with the
+program's exit status.
+
+`SIGUSR1`, `--watch` and `cairo admin reload` start a program anew in place,
+because its file runs once ([Reloading the code](reload.md)).
+
 ## `cairo serve`
 
 ```sh

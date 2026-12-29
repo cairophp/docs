@@ -56,6 +56,10 @@ the versions for 0.20 too.
   run `cairo gen` again. Generate and serve with the same version: a server
   of 0.20.0 gives the streaming methods of newly generated code arrays
   instead of messages.
+- **`cairo run` is new.** It runs a PHP file once, as a program that can
+  start several HTTP and gRPC servers itself, with no `Cairo\App` and no
+  `return` ([Programs](programs.md)). `cairo serve`, `cairo php` and every
+  `server.php` work as before.
 
 ## From 0.19
 

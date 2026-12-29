@@ -29,6 +29,9 @@ $app->grpc(':9000')->service(Greeter::class);
 
 ### Register a service
 
+A [program](programs.md) (`cairo run`) makes the server itself, with
+`new Cairo\Grpc\Server(':9000')`, which has the same methods.
+
 The class is all that `service()` needs (in releases after 0.20.0): the
 interface it implements names the service, and the generated code has the
 compiled `.proto` file. The server needs no `.proto` file at run time.
