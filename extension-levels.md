@@ -178,7 +178,7 @@ connection (a socket, a handle, an object) of its own.
 | sockets | `'sockets'` | a gate for each connection | yes | **yes** | **yes** | measured, and in Cairo's own tests |
 | ftp | `'ftp'` | a gate for each connection | yes | **yes** | **yes** | measured |
 | ldap | `'ldap'` | a gate for each connection | yes | **yes** | **yes** | measured |
-| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | not listed | yes | PDO SQLite: yes, no faster. sqlite3: not measured since a result shares its connection's gate | **yes** | measured |
+| sqlite3, PDO SQLite | `'sqlite3'`, `'pdo:sqlite'` | its waits for a lock, with a gate for each connection (in releases after 0.20.0) | yes | PDO SQLite: yes, no faster. sqlite3: not measured since a result shares its connection's gate | **yes** | measured |
 | dba | `'dba'` | not listed | yes | yes, no faster | **yes** | measured |
 | snmp | `'snmp'` | takes turns | yes | **no** | **no** | measured |
 | odbc | `'odbc'` | a gate for each connection | yes | **yes** | **yes** | measured |
@@ -286,15 +286,28 @@ What stands behind each row:
   LDAP library locks the handle across its wait, and the second fiber waits
   for that lock on the thread itself. Taking turns, a shared handle works.
 - **sqlite3 and PDO SQLite.** The one wait in SQLite is for a database that
-  another connection has locked, up to the busy timeout. With no entry that
-  wait holds the thread. Reading and writing the file is disk work, which
-  no entry changes. Taking turns suits SQLite: it lets one connection write
-  at a time anyway, and five writers that queue at the gate were done in
-  443 ms, against 839 ms for five that ask SQLite again and again. Choose
-  the concurrent level when requests keep a transaction open across other
-  waits ([a lock that outlives a call](nonblocking.md#a-lock-that-outlives-a-call)).
-  A connection that fibers share fails there with errors such as
-  `no such table`.
+  another connection has locked, up to the busy timeout (a minute with
+  PDO's default). In releases after 0.20.0 it suspends only its fiber, with
+  no line of yours: 50 requests on one thread that waited for a lock held
+  for 1 s were done after 1.1 s, and a request's deadline ends the wait. Up
+  to 0.20.0 that wait held the thread, and a request of the same thread
+  that had the lock could not give it back: both stood still until the busy
+  timeout. Reading, writing and syncing the file is disk work and stays on
+  the thread. A line of yours changes that for the syncs, and each commit
+  then costs more: 1.0 to 1.3 ms, against 0.7 ms.
+  Taking turns orders the writers: five that queue at the gate were done in
+  443 ms, against 839 ms for five that ask SQLite again and again. But a
+  request that keeps a transaction open across another wait then waits at
+  the gate for the one that waits for its lock
+  ([a lock that outlives a call](nonblocking.md#a-lock-that-outlives-a-call)).
+  At the concurrent level a connection that fibers share fails with errors
+  such as `no such table`.
+  **Connections that share a cache** (`cache=shared` in the name, or an
+  `ATTACH` with it) are the exception: once the process has opened one,
+  SQLite's waits hold the thread, at every level. Such connections have a
+  lock inside SQLite in common, which a second fiber would wait for on the
+  thread, for good; up to 0.20.0 a line of yours for SQLite could freeze the
+  thread that way.
 - **snmp.** The net-snmp library waits on the sockets of all its open
   sessions together. With five `SNMP` objects at the concurrent level, one
   request failed with `socket is already in use by another fiber` and the
