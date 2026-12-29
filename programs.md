@@ -151,7 +151,8 @@ them. What follows from the rule:
 - PHP's session is the program's own. A handler that calls
   `session_start()` needs `mode: isolated` or `classic` under `app:` in
   cairo.yml ([Concurrency modes](modes.md)), and then has the save handler
-  that the program set.
+  that the program set. With `session.auto_start` the handlers' requests
+  begin their sessions there, and the program itself begins none.
 
 Some things cannot be copied. A handler that uses one stops the program at
 `serve()`, with an error that names the handler, the variable and the way
