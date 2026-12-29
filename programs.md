@@ -187,16 +187,56 @@ then uses one CPU.
 A program that waits for something else than a server, such as a channel that
 its handlers send to, has that wait ended once its servers have stopped.
 
-A program can handle a signal itself, with PHP's `pcntl_signal()` in the file
-(not in a request's handler, where it is an error):
+### Stop it yourself
+
+Most programs need no code for this. A program that wants to stop in an order
+of its own takes the signal on a channel and shuts its servers down, as in Go:
 
 ```php
-pcntl_async_signals(true);
-pcntl_signal(SIGUSR1, fn () => error_log('visits: ' . $visits->load()));   // Atomic::named('visits')
+use Cairo\Channel;
+use Cairo\Signal;
+
+$stop = new Channel(1);
+Signal::notify($stop, Signal::TERM, Signal::INT);
+
+go(fn () => $api->serve());
+go(fn () => $grpc->serve());
+
+$stop->recv();         // waits here
+$api->shutdown();      // no new connections; returns once the last request is answered
+$grpc->shutdown();
+echo "bye\n";
 ```
 
-Cairo then does nothing of its own for that signal, `SIGTERM` included, until
-the program gives it back with `pcntl_signal(SIGUSR1, SIG_DFL)`.
+- `shutdown()` gives the requests in flight as long as `--grace` allows, and
+  then the server's `serve()` returns too. The other servers go on. Under
+  `$ctx->withTimeout()` only the wait ends sooner, not the stop.
+- A signal that the program takes is its own: Cairo does nothing more for it,
+  so a program that takes `SIGTERM` must end by itself. `--drain` is part of
+  Cairo's own stop and does not apply then.
+- Nothing waits for the channel. Give it a buffer: a signal that finds it full
+  is lost.
+- When the file's own `serve()` returns, the program goes on to its last line
+  and ends. So let the file wait for the channel, as above, and serve in tasks.
+
+The signals are `HUP`, `INT`, `QUIT`, `USR1`, `USR2`, `TERM` and `WINCH`.
+`notify()`, `serve()` and `shutdown()` are for the program and its tasks. A
+handler that wants the program to stop sends on a channel with a name:
+
+```php
+$quit = Channel::named('quit', 1);
+$api->post('/admin/stop', function () use ($quit) {
+    $quit->trySend(true);
+    return Response::text('stopping');
+});
+
+go(fn () => $api->serve());
+$quit->recv();
+$api->shutdown();
+```
+
+PHP's `pcntl_signal()` works too, in the file and not in a request's handler.
+It gives a signal back to Cairo with `SIG_DFL`.
 
 A handler that fails is the request's matter alone, as in any server: a 500,
 and the program goes on.
@@ -213,7 +253,10 @@ What belongs to one server is set on its object. What belongs to the process
 (threads, limits, detectors, php.ini) is in [cairo.yml](configuration.md) or
 an option of `cairo run`, which takes [those of `cairo
 serve`](command-line.md#cairo-serve). A server in cairo.yml gives its
-settings to the server that the program makes on the same address.
+settings to the server that the program makes on the same address. With no
+address, `new Http\Server()` is the first `http:` server of cairo.yml and
+`new Grpc\Server()` the first `grpc:` one, so the address is written once, and
+`cairo run --listen :9090 server.php` changes the HTTP one for that run.
 
 ## What else `cairo run` takes
 
