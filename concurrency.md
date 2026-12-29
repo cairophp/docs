@@ -304,8 +304,14 @@ $settings = Once::named('settings')->value(fn () => loadSettings());
 ```
 
 They have the methods of a thread's own lock and its rules: a wait
-suspends only its fiber, waits are served in the order they came, across
-threads, and `with()` and the end of a task give a lock back. What differs:
+suspends only its fiber and ends with its context, and `with()` and the end
+of a task give a lock back. What differs:
+
+- **The order is strict on one thread only.** The tasks of a thread get the
+  lock in the order they came. Between threads, a lock that is unlocked is
+  free for whoever comes first, until a thread has waited for about a
+  millisecond, which then has it next. So nobody waits for a thread that is
+  still waking up, and nobody is passed over for ever.
 
 - **It is released on the thread that took it.** Any task of that thread
   may unlock it; an `unlock()` or a `release()` from another thread throws
@@ -313,8 +319,8 @@ threads, and `with()` and the end of a task give a lock back. What differs:
 - **A request that is over holds nothing.** What a request still held when
   it ended is released for every thread, also when a fatal error ended it
   and no code of the app ran any more.
-- **Give a wait a timeout.** A wait for a named lock ends at its context's
-  deadline, but a failed task of the request does not wake it:
+- **Give a wait a timeout** when the request should not wait until its
+  deadline:
 
   ```php
   $ctx->withTimeout(2)->run(fn () => Mutex::named('rebuild')->lock());
@@ -327,8 +333,8 @@ threads, and `with()` and the end of a task give a lock back. What differs:
 - A named mutex has no `Cond`.
 
 A named lock that is free costs about 0.3 µs for a lock and unlock, ten
-times a thread's own, and one that another task holds costs a call into Go
-and the wake-up of the thread that waited. Use it where the rule is the
+times a thread's own, and one that another thread holds costs the wake-up
+of the thread that waits. Use it where the rule is the
 server's: one rebuild, one refresh of a token that every thread uses, a
 limit on calls to a service. It is the server's and no more: several
 servers behind a load balancer each have their own, and a rule across them
