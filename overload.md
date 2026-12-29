@@ -78,8 +78,8 @@ Newest first keeps the answers of the many quick. The few requests that
 lose their place wait for one of the oldest's turns, or, where many clients
 give up, for as long as the overload lasts: that is a long tail in a
 latency graph (a p99 of seconds), beside a median that is as good as on a
-quiet server. `maxQueueWait()` is what ends that tail. Set it on every server that can be
-overloaded:
+quiet server. `maxQueueWait()` is what ends that tail. Set it on every
+server that can be overloaded:
 
 - **1 to 3 s** for pages and APIs. Nobody is helped by an answer that
   comes later, and a `503` in time can be retried or sent elsewhere.
