@@ -2,7 +2,8 @@
 
 Go's HTTP server serves every connection, so its limits are what stand
 between a client and the PHP threads. They are set on the server you
-declare:
+declare, or on the `new Cairo\Http\Server(':8080')` of a
+[program](programs.md), which has the same methods:
 
 ```php
 $http = $app->http(':8080');

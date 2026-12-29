@@ -4,7 +4,9 @@ New in 0.18. `cairo.yml`, in the app's root, holds everything about an app
 that is not its code: the Cairo and PHP it runs on, the file it serves, its
 php.ini and PHP settings, the PHP threads, the limits, the servers and the
 detectors. `server.php` keeps what is code: the routes, the gRPC services,
-the middleware and the handlers. A file is optional: an app without one is
+the middleware and the handlers. A [program](programs.md) (`cairo run`)
+reads the same file: a server in it gives its settings to the server that
+the program makes on the same address. A file is optional: an app without one is
 configured in `server.php` and with flags, as before.
 
 ```yaml

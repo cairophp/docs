@@ -1,0 +1,214 @@
+# Programs: `cairo run`
+
+`cairo run` runs a PHP file as a program: once, from top to bottom, as `php`
+does and as Go runs `main()`. A script ends when its last line has run. A
+program that starts servers goes on until they stop. Nothing has to be
+declared or returned.
+
+This is in releases after 0.20.0. The runtime has the command (the image, or
+`install.sh` of cairophp/cairo). The [cairo CLI](cairo-cli.md) does not hand
+it on yet.
+
+## A script
+
+```php
+<?php // report.php
+use Cairo\Channel;
+use Cairo\Sync\WaitGroup;
+use function Cairo\go;
+
+$found = new Channel(3);
+$wg = new WaitGroup();
+foreach (['orders', 'invoices', 'refunds'] as $name) {
+    $wg->go(function () use ($name, $found): void {
+        sleep(1);                       // a query, a download
+        $found->send("$name is ready");
+    });
+}
+$wg->wait();
+$found->close();
+foreach ($found as $line) {
+    echo $line, "\n";
+}
+```
+
+```sh
+cairo run report.php
+```
+
+It takes one second and not three: the file and each `go()` have a fiber of
+their own, and what waits suspends only its fiber
+([Concurrency API](concurrency.md)).
+
+A script has what `php` gives it: `$argv`, `STDIN`, its exit status, errors
+on the screen. `PHP_SAPI` is `cli`. The options of `cairo run` stand before
+the file, and all that follows the file is the script's own:
+
+```sh
+cairo run -d memory_limit=512M import.php --from 2026-01-01
+```
+
+PHP's opcache and its JIT are on, as in a server, so a script that computes
+runs faster than with `cairo php`: a sieve took half the time. A very short
+one starts about 15 ms later for it, which `-d opcache.enable=0` saves.
+
+## A server
+
+```php
+<?php // server.php
+use Cairo\Http;
+use Cairo\Http\{Request, Response};
+use function Cairo\go;
+
+echo "starting\n";                              // printed once
+
+$shop = 'Cairo shop';
+
+$api = new Http\Server(':8080');
+$api->get('/', fn () => Response::text($shop));
+$api->get('/orders/{id}', fn (Request $r) => Response::json(['id' => (int) $r->param('id')]));
+
+$admin = new Http\Server('127.0.0.1:8081');
+$admin->get('/health', fn () => Response::text('ok'));
+
+go(fn () => $admin->serve());
+$api->serve();                                  // waits here until the server stops
+
+echo "stopped\n";                               // printed once, on the way out
+```
+
+```sh
+cairo run server.php
+```
+
+- **Each server is an object of its own**, `Cairo\Http\Server` or
+  `Cairo\Grpc\Server`, and a program can have several. An address is what
+  `$app->http()` takes. Its settings are its methods
+  ([HTTP server](http-server.md), [gRPC](grpc.md)).
+- **`serve()` waits until its server has stopped**, so a second server is
+  served from a task, with `go()`.
+- **Everything else is ordinary code.** A task beside the servers is a
+  `go()` before `serve()`. There is one of it, however many PHP threads
+  answer requests.
+
+A gRPC server is the same, with the classes that
+[`cairo gen`](grpc.md#generate-typed-classes) wrote:
+
+```php
+$grpc = new Cairo\Grpc\Server(':9000');
+$grpc->service(Stock::class);
+go(fn () => $grpc->serve());
+```
+
+`examples/run` has two HTTP servers, a gRPC server, a background task and a
+script.
+
+Make every server, with its routes and services, before the first `serve()`.
+A server or a route that comes later is an error that says so.
+
+## What handlers share with the program
+
+Requests are answered by PHP threads, one per CPU by default (`--threads`,
+or `threads:` in cairo.yml), and PHP threads share no memory. So at the first
+`serve()` each thread gets **a copy** of the handlers and of the variables
+they use. The threads load the program's code and do not run the file.
+
+The rule is short: **a name makes a thing shared, and a variable is copied.**
+
+```php
+use Cairo\Sync\Atomic;
+
+$title = 'My shop';                  // each thread has its own copy
+$hits = Atomic::named('hits', 0);    // one, for the program and all threads
+
+$api->get('/', fn () => Response::text($title . ' ' . $hits->add(1)));
+```
+
+| To share | Use |
+|---|---|
+| A counter or a flag | `Atomic::named()` |
+| Data by its key | `Map::named()` |
+| Jobs and messages | `Channel::named()` |
+| A lock | `Mutex::named()` |
+
+[Shared by every thread](concurrency.md#shared-by-every-thread) has each of
+them. What follows from the rule:
+
+- A handler that changes a variable changes the copy of its own thread, and
+  the program does not see it.
+- What the program changes after `serve()` has begun, the handlers do not
+  see.
+- Constants, static properties, `ini_set()`, the time zone and the
+  environment that the program set before `serve()` are copied as well.
+  Composer's `autoload.php` runs on each thread.
+- A `static` variable inside a closure starts at its declared value on each
+  thread.
+
+Some things cannot be copied. A handler that uses one stops the program at
+`serve()`, with an error that names the handler, the variable and the way
+out:
+
+| A handler uses | Instead |
+|---|---|
+| A database connection of the program | A [`Cairo\Pool`](pools.md): each thread opens its own |
+| An open file or a socket | Open it in the handler, or let one task own it and send to it on a `Channel::named()` |
+| A variable by reference, `use (&$count)` | `Atomic::named()` or `Map::named()` |
+| A `Channel` or a lock with no name | The same with a name |
+| An object of a class with no name (`new class`) | Give the class a name |
+
+Two handlers that look the same to Cairo, on one line and with the same
+arguments and variables, cannot be told apart. The error says so: put each
+on a line of its own.
+
+### One thread
+
+With `--threads 1` (or `threads: 1`) the requests run on the program's own
+thread, each in its fiber. Then nothing is copied: the program and all
+handlers use the same variables, as in Node, and `use (&$count)` works. PHP
+then uses one CPU.
+
+## How a program ends
+
+| What happens | What Cairo does |
+|---|---|
+| `SIGTERM` or `SIGINT` | The servers stop taking connections and answer the requests in flight (`--grace`, 30 s). Then `serve()` returns and the code after it runs |
+| The file's last line has run, or `exit()` | The same, and the process ends with the script's exit status. Tasks that still run end with it, as goroutines do |
+| An exception that nobody catches, in the file or in a task | It is logged, the requests in flight are answered, and the process ends with status 255, so that a supervisor such as systemd or Docker starts it again |
+
+A program that waits for something else than a server, such as a channel that
+its handlers send to, has that wait ended once its servers have stopped.
+
+A handler that fails is the request's matter alone, as in any server: a 500,
+and the program goes on.
+
+## New code
+
+The file runs once, so new code needs a new start. `--watch`, `SIGUSR1` and
+`cairo admin reload` [restart the program in place](reload.md): the requests
+in flight are answered first, and the process keeps its number.
+
+## Settings
+
+What belongs to one server is set on its object. What belongs to the process
+(threads, limits, detectors, php.ini) is in [cairo.yml](configuration.md) or
+an option of `cairo run`, which takes [those of `cairo
+serve`](command-line.md#cairo-serve). A server in cairo.yml gives its
+settings to the server that the program makes on the same address.
+
+## What else `cairo run` takes
+
+```sh
+cairo run public/              # a folder: a site, as `cairo serve public/`
+cairo run server.php           # a file that returns a Cairo\App: as `cairo serve server.php`
+cairo run -r 'echo 1;'         # PHP's -r, -l, -i, -m, -v and --ri
+echo '<?php echo 1;' | cairo run -
+```
+
+- **A file is a program and a folder is a site.** `cairo run
+  public/index.php` runs that page once and prints it. To serve the site,
+  name the folder.
+- Symfony's front controller with
+  [cairophp/symfony-runtime](frameworks.md#symfony-through-its-front-controller)
+  is served with `cairo serve public/index.php`, as before.
+- `cairo serve` and `cairo php` work as before. `cairo serve` refuses a file
+  that makes its own servers, and names `cairo run`.
