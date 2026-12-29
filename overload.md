@@ -34,6 +34,14 @@ So once the request that has waited longest has waited 0.1 s, the newest one
 goes first, until the oldest is younger than that again. The clients that
 just came get their answer in milliseconds, and the ones that already waited
 too long, wait on: they were not going to be answered in time either way.
+
+Not every client gives up, though. A service that calls yours, or a load
+test, often waits for its answer however long it takes. So every fourth turn
+stays the oldest request's, and such a client gets its answer too. Where
+clients do give up while they wait, that turn would go to the one that is
+about to, so each request that leaves the queue takes one turn from the
+oldest: while many leave, the newest has nearly every turn.
+
 A server that is not overloaded never has a request that waits 0.1 s, so
 nothing changes there.
 
@@ -67,11 +75,11 @@ out after five.
 ### Which value, and why set one
 
 Newest first keeps the answers of the many quick. The few requests that
-lose their place wait on, and a client that never gives up waits for as
-long as the overload lasts: that is a long tail in a latency graph (a p99
-of many seconds), beside a median that is as good as on a quiet server.
-`maxQueueWait()` is what ends that tail. Set it on every server that can be
-overloaded:
+lose their place wait for one of the oldest's turns, or, where many clients
+give up, for as long as the overload lasts: that is a long tail in a
+latency graph (a p99 of seconds), beside a median that is as good as on a
+quiet server. `maxQueueWait()` is what ends that tail. Set it on every
+server that can be overloaded:
 
 - **1 to 3 s** for pages and APIs. Nobody is helped by an answer that
   comes later, and a `503` in time can be retried or sent elsewhere.
@@ -89,9 +97,9 @@ of CPU and a wait of 0.2 s:
 
 | | Good answers a second | Median | 99th percentile |
 |---|---|---|---|
-| Newest first after 0.1 s (the default) | 78.9 | 0.22 s | 31.0 s |
-| Order of arrival (`newestFirstAfter(0)`) | 78.9 | 1.29 s | 1.42 s |
-| The default with `maxQueueWait(2.0)` | 77.0, and 41 refused a second | 0.22 s | 0.51 s |
+| Newest first after 0.1 s (the default) | 78 | 0.22 s | 4.6 s |
+| Order of arrival (`newestFirstAfter(0)`) | 78 | 1.30 s | 1.38 s |
+| The default with `maxQueueWait(2.0)` | 77, and 40 refused a second | 0.22 s | 1.57 s |
 
 The server answers as many either way. With such clients the order of
 arrival looks fine, because a client that waits sends nothing new and the
