@@ -127,7 +127,8 @@ As under PHP-FPM:
   the answer. `flush()` sends what was echoed so far, and
   `fastcgi_finish_request()` and `headers_send(103)` (Early Hints) work
   ([Streamed answers](streaming.md)).
-- PHP's own sessions (`session_start()`), one per request.
+- PHP's own sessions (`session_start()`), one per request, which is stored
+  before the answer goes ([what that means](isolated-mode.md#what-ends-with-a-request)).
 - The environment functions work as under PHP-FPM. The request's CGI
   variables (`REQUEST_METHOD`, `REMOTE_ADDR`, `HTTP_HOST` and the other
   headers, `SCRIPT_FILENAME`, ...) are its environment: `getenv()` finds them
