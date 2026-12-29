@@ -10,7 +10,7 @@ rest with [`Cairo\Config`](programs.md#settings). A file is optional: an app
 without one is configured in code and with flags.
 
 ```yaml
-cairo: "0.20"
+cairo: "0.21"
 php: "8.4"
 
 app:
@@ -146,7 +146,7 @@ others are [`Cairo\Config`](programs.md#settings)'s.
 
 | Key | Default | What it sets (and its setter in code) |
 |---|---|---|
-| `cairo` | none | The Cairo the app runs on: `"0.20"` (the newest 0.20.x) or `"0.20.1"`. The CLI installs it; a runtime of another version warns |
+| `cairo` | none | The Cairo the app runs on: `"0.21"` (the newest 0.21.x) or `"0.21.1"`. The CLI installs it; a runtime of another version warns |
 | `php` | none | The PHP version, `"8.4"`. The CLI installs the runtime with it |
 | `app.entry` | none | The file `cairo run` runs with no argument: `server.php`, `public/index.php` |
 | `app.framework` | `none` | `none`, `laravel` or `symfony`: what the CLI sets up and writes into the app's Dockerfile |

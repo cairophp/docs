@@ -8,7 +8,7 @@ named, with the Cairo of that date.
 | App or framework | Version | How it is served | Mode | Checked | Where |
 |---|---|---|---|---|---|
 | Symfony demo app (symfony/symfony-demo) | 3.1, Symfony 8.1, Doctrine ORM 3.6, Twig 3.27 | `cairo run public/index.php` with cairophp/symfony-runtime | isolated | Home page, blog list and post pages, 404 page, logging in through the form, the admin area with the session | By hand, 2026-11-24 |
-| Symfony, a kernel of its own (the package's `tests/fixture`) | Symfony 7.4 or 8 (Composer resolves the newest for its PHP) | `cairo run public/index.php` with cairophp/symfony-runtime | isolated and fibers | Routes, the document root, forms, 404, one kernel per request in flight (20 requests of 0.5 s on one thread), recycled threads, sessions refused in fiber mode | The package's tests, against each Cairo change it depends on |
+| Symfony, a kernel of its own (the package's `tests/fixture`) | Symfony 7.4 or 8 (Composer resolves the newest for its PHP) | `cairo run public/index.php` with cairophp/symfony-runtime | isolated and fibers | Routes, the document root, forms, 404, one kernel per request in flight (20 requests of 0.5 s on one thread), recycled threads, a session of its own for each request | The package's tests, against each Cairo change it depends on |
 | Symfony kernel given to `server.php` (`examples/frameworks`) | Symfony HttpFoundation 6.4 or 7 | `$http->fallback($kernel)` | fibers | Requests, uploads, cookies, streamed and file responses | In CI |
 | Laravel through Octane (cairophp/laravel-octane 0.4) | The newest Laravel 13 and Octane 2 (Composer resolves them) | `php artisan octane:start --server=cairo`, `octane:cairo --mode=fibers` | isolated and fibers | The driver's 21 tests: requests, state between requests, `Octane::concurrently()`, streamed responses, transactions left open, `octane:reload`, `--watch`, `--max-requests`, the server file started by a container | The driver's CI, on every change and each week, with the released Cairo binary of PHP 8.3 to 8.6 |
 | Laravel on the runtime (cairophp/laravel 0.1) | The newest Laravel 13 | `php artisan cairo:serve` | fibers | The package's 38 tests: requests and their isolation, the commands, connection pools for MariaDB and Redis, `Concurrency::run()`, Octane's events, streamed responses, timeouts | The package's CI, on every change and each week, with the released Cairo binary of PHP 8.3 to 8.6 |
@@ -18,16 +18,16 @@ named, with the Cairo of that date.
 | Scripts of their own (`examples/classic`) | | classic mode, `$http->scripts()` | classic | Fresh state for each request, routing (scripts, `PATH_INFO`, directories, the front controller, hidden files), forms, `php://input`, cookies, sessions, `exit()` and shutdown functions, a fatal error, fibers inside a request | In CI |
 | Any PSR-15 handler (`examples/frameworks`) | nyholm/psr7 | `$http->fallback($handler)` | fibers | Requests, multipart uploads, attributes, streamed bodies | In CI |
 
-## What does not run yet
+## What needs its package
 
-- **Laravel without Octane.** `$http->fallback($laravel->make(Kernel::class))`
-  answers requests, but nothing resets the app between them: the logged-in
-  user, singletons and changed config of one request are there for the next.
-  Use the Octane driver.
+- **Laravel.** `$http->fallback($laravel->make(Kernel::class))` answers
+  requests, but nothing resets the app between them: the logged-in user,
+  singletons and changed config of one request are there for the next. Serve
+  it with [cairophp/laravel](https://github.com/cairophp/laravel)
+  (`php artisan cairo:serve`) or with the Octane driver ([guide](guides/laravel.md)).
 - **Symfony in fiber mode with sessions.** PHP has one session per thread,
   and the requests in flight on a thread would share it. cairophp/symfony-runtime
-  refuses to start an app with `framework.session` in fiber mode;
-  serve it in isolated mode, the default.
+  gives each request a session of its own ([guide](guides/symfony.md#sessions)).
 
 ## Not tested yet
 

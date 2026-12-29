@@ -9,27 +9,27 @@ newest of them.
 
 | Tag | What it follows |
 |---|---|
-| `0.20.0` | That release with the newest PHP, never moved |
-| `0.20` | The newest `0.20.x` with the newest PHP |
+| `0.21.0` | That release with the newest PHP, never moved |
+| `0.21` | The newest `0.21.x` with the newest PHP |
 | `latest` | The newest release with the newest PHP |
-| `0.20.0-php8.4` | That release with PHP 8.4, never moved |
-| `0.20-php8.4` | The newest `0.20.x` with PHP 8.4 |
+| `0.21.0-php8.4` | That release with PHP 8.4, never moved |
+| `0.21-php8.4` | The newest `0.21.x` with PHP 8.4 |
 | `php8.4` | The newest release with PHP 8.4 |
 
 The same goes for `php8.3`, `php8.5` and `php8.6`. Releases up to 0.6.0 have
 one image, with PHP 8.5, under the plain tags only.
 
 Before 1.0 a minor version may change the PHP API ([Stability](stability.md)),
-so build on `0.20`, not on `latest`. The plain tags move to a new PHP when
-Cairo adds one: to keep your PHP too, build on `0.20-php8.6`.
+so build on `0.21`, not on `latest`. The plain tags move to a new PHP when
+Cairo adds one: to keep your PHP too, build on `0.21-php8.6`.
 
 ## Checking an image
 
-A tag such as `latest`, `0.20` or `php8.4` moves to each new release, and
-even `0.20.0` names whatever was pushed under it last. The digest is the
+A tag such as `latest`, `0.21` or `php8.4` moves to each new release, and
+even `0.21.0` names whatever was pushed under it last. The digest is the
 image's fixed name: `docker buildx imagetools inspect
-ghcr.io/cairophp/cairo:0.20.0-php8.4` shows it, and
-`FROM ghcr.io/cairophp/cairo:0.20.0-php8.4@sha256:…` builds on that image
+ghcr.io/cairophp/cairo:0.21.0-php8.4` shows it, and
+`FROM ghcr.io/cairophp/cairo:0.21.0-php8.4@sha256:…` builds on that image
 and no other. A lock of the [cairo CLI](cairo-cli.md) names the images by
 their digests.
 
@@ -38,9 +38,9 @@ beside it in the registry: the image workflow made it at the commit of the
 release's tag. Check it with GitHub's CLI, `gh`, as the cairo CLI does:
 
 ```sh
-gh attestation verify oci://ghcr.io/cairophp/cairo:0.20.0-php8.4 --repo cairophp/cairo \
+gh attestation verify oci://ghcr.io/cairophp/cairo:0.21.0-php8.4 --repo cairophp/cairo \
     --signer-workflow cairophp/cairo/.github/workflows/image.yml \
-    --source-ref refs/tags/v0.20.0
+    --source-ref refs/tags/v0.21.0
 ```
 
 The images of 0.18.0 and before have no attestation (the command answers
@@ -68,7 +68,7 @@ calls, puts a binary of its own into this image, made by the builder image
 ## An image for your app
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.20
+FROM ghcr.io/cairophp/cairo:0.21
 COPY --chown=cairo:cairo . /app
 ```
 
@@ -84,7 +84,7 @@ listen on all interfaces (`new Http\Server(':8080')`, or in cairo.yml
 `listen: ${CAIRO_LISTEN:-127.0.0.1:8000}` with `ENV CAIRO_LISTEN=:8080` in
 the image), not on `127.0.0.1`, or the published port reaches nothing. To run another file
 or pass flags, give the command: `docker run my-app run --threads 4
-app/server.php`. `docker run ghcr.io/cairophp/cairo:0.20 version` prints the
+app/server.php`. `docker run ghcr.io/cairophp/cairo:0.21 version` prints the
 version.
 
 From 0.18 the binary is also `/usr/local/bin/cairo-runtime`, the name the
@@ -116,7 +116,7 @@ script, so it runs on the image as well, with the extensions the app will
 have:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.20
+FROM ghcr.io/cairophp/cairo:0.21
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --chown=cairo:cairo . /app
 RUN php /usr/local/bin/composer install --no-dev --prefer-dist
@@ -133,7 +133,7 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --prefer-dist
 
-FROM ghcr.io/cairophp/cairo:0.20
+FROM ghcr.io/cairophp/cairo:0.21
 COPY --chown=cairo:cairo . /app
 COPY --from=vendor --chown=cairo:cairo /app/vendor /app/vendor
 ```
@@ -316,7 +316,7 @@ the server file that the command would start, with its settings in the
 environment:
 
 ```dockerfile
-FROM ghcr.io/cairophp/cairo:0.20
+FROM ghcr.io/cairophp/cairo:0.21
 COPY --chown=cairo:cairo . /app
 ENV LARAVEL_OCTANE=1 \
     APP_BASE_PATH=/app \
@@ -347,7 +347,7 @@ its ports published. Without the CLI, develop in Docker with your project
 mounted:
 
 ```sh
-docker run --rm -it -p 8080:8080 -v "$PWD":/app ghcr.io/cairophp/cairo:0.20
+docker run --rm -it -p 8080:8080 -v "$PWD":/app ghcr.io/cairophp/cairo:0.21
 ```
 
 Docker Desktop runs the arm64 image on Apple silicon and the amd64 image on
