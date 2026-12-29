@@ -48,6 +48,7 @@ python3 stockd.py &
 
 ```php
 <?php // server.php
+use Cairo\Config;
 use Cairo\Http\{Request, Response, Server};
 
 /** Asks the stock service for one SKU over its line protocol. */
