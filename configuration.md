@@ -6,8 +6,9 @@ php.ini and PHP settings, the PHP threads, the limits, the servers and the
 detectors. `server.php` keeps what is code: the routes, the gRPC services,
 the middleware and the handlers. A [program](programs.md) (`cairo run`)
 reads the same file: a server in it gives its settings to the server that
-the program makes on the same address. A file is optional: an app without one is
-configured in `server.php` and with flags, as before.
+the program makes on the same address, and the code sets the rest with
+[`Cairo\Config`](programs.md#settings). A file is optional: an app without one
+is configured in code and with flags, as before.
 
 ```yaml
 cairo: "0.20"
@@ -141,6 +142,10 @@ assertions compiled out.
 
 ## Every setting
 
+The setters are methods of `Cairo\App` and its servers. In a
+[program](programs.md#settings) those of the process are `Cairo\Config`'s,
+under the same names.
+
 | Key | Default | What it sets (and its `server.php` setter) |
 |---|---|---|
 | `cairo` | none | The Cairo the app runs on: `"0.20"` (the newest 0.20.x) or `"0.20.1"`. The CLI installs it; a runtime of another version warns |
@@ -164,6 +169,9 @@ assertions compiled out.
 | `shared.names` | 1024 | How many names of a kind the threads may share ([Shared by every thread](concurrency.md#shared-by-every-thread); `sharedLimits()`) |
 | `shared.value` | `1M` | The largest shared value, with its key |
 | `shared.memory` | `64M` | All shared values together: memory outside PHP's `memory_limit` |
+| `hooks` | all on | Which of PHP's waits suspend only their request ([Runtime hooks](runtime-hooks.md); `hooks()`): `sleep`, `sockets`, `connect`, `dns`, `curl`, `pgsql`, `extensions` and `loaded`, each `false` to turn it off, or `hooks: false` for none (from Cairo 0.21) |
+| `non_blocking` | none | Extensions whose waits suspend only their request ([Non-blocking extensions](nonblocking.md#in-cairoyml); `nonBlocking()`): a name, or `name` with `concurrent`, `max` or `per_connection` (from Cairo 0.21) |
+| `blocking` | none | Extensions whose waits hold the thread ([Turning it off](nonblocking.md#turning-it-off); `blocking()`) (from Cairo 0.21) |
 | `http[].listen` | required | The address of an HTTP server; `http()` with no address is the first |
 | `http[].public_dir` | none | Files served before the routes (`publicDir()`) |
 | `http[].static` | none | URL prefix to directory (`static()`) |

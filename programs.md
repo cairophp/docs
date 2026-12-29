@@ -258,14 +258,75 @@ in flight are answered first, and the process keeps its number.
 
 ## Settings
 
-What belongs to one server is set on its object. What belongs to the process
-(threads, limits, detectors, php.ini) is in [cairo.yml](configuration.md) or
-an option of `cairo run`, which takes [those of `cairo
-serve`](command-line.md#cairo-serve). A server in cairo.yml gives its
-settings to the server that the program makes on the same address. With no
-address, `new Http\Server()` is the first `http:` server of cairo.yml and
-`new Grpc\Server()` the first `grpc:` one, so the address is written once, and
-`cairo run --listen :9090 server.php` changes the HTTP one for that run.
+What belongs to one server is set on its object: `$api->tls(...)`,
+`$api->compress()`. What belongs to the process is set with `Cairo\Config`:
+
+```php
+use Cairo\Config;
+use Cairo\Http\Server;
+
+Config::threads(8);              // PHP threads that answer requests; default: one for each CPU
+Config::maxMemory('256M');       // a thread past it is replaced
+Config::slowRequests(1.0);       // log requests that take longer, in seconds
+
+$api = new Server(':8080');
+$api->compress();
+$api->serve();
+```
+
+Call them before the first `serve()`: the PHP threads start with what is set
+by then. A later call, or one in a request, is a `LogicException`.
+
+| Set with `Config::` | What it is |
+|---|---|
+| `threads()`, `offloadThreads()` | The PHP threads. With `threads(1)` everything runs on [one thread](#one-thread) |
+| `concurrency()` | `'fibers'` (the default), `'isolated'` or `'classic'`: [how a thread runs requests](modes.md) |
+| `maxInFlight()`, `maxRunning()`, `maxQueueWait()`, `newestFirstAfter()` | More requests than the server can run: [Overload](overload.md) |
+| `maxRequests()`, `maxMemory()` | When a thread is [replaced by a new one](supervision.md) |
+| `timeSlice()` | How long one task may compute before the others go on: [Time slices](time-slices.md) |
+| `sharedLimits()` | The memory of [what threads share by a name](concurrency.md#shared-by-every-thread) |
+| `slowRequests()`, `heavyRoutes()`, `tracing()` | What is [logged and traced](observability.md) |
+| `detectBlocking()`, `detectLeaks()`, `detectRaces()` | Finding [blocking code](blocking.md), leaks and [races](races.md) while you develop |
+| `hooks()`, `nonBlocking()`, `blocking()` | Which PHP functions [suspend only their task](runtime-hooks.md) |
+| `resetAfterRequest()` | What is reset after each request in [isolated mode](isolated-mode.md) |
+
+They have the names and the arguments of the methods of `Cairo\App`, so what
+the other pages say of `$app->maxInFlight(200)` is true of
+`Config::maxInFlight(200)`.
+
+- **The program's own tasks** have `timeSlice()`, `hooks()`, `nonBlocking()`,
+  `blocking()` and `detectRaces()` from the call on, in a script too. The
+  others are about the servers' requests.
+- **With one thread** nothing is replaced: `maxRequests()` and `maxMemory()`
+  do nothing.
+- **`detectRaces()`** starts the program again, with the detector, at the
+  call. What the file did before it is done twice, so make it the first line,
+  or use `cairo run --race`, which needs no code.
+
+**In cairo.yml.** [cairo.yml](configuration.md) sets most of them without
+code. A setting has one place: one that is in both is an error that names the
+two. An option of `cairo run` (`--threads`, `--offload-threads`,
+`--time-slice`, `--race`) wins over either, and it takes [those of `cairo
+serve`](command-line.md#cairo-serve).
+
+A server in cairo.yml gives its settings to the server that the program makes
+on the same address. With no address, `new Http\Server()` is the first
+`http:` server of cairo.yml and `new Grpc\Server()` the first `grpc:` one, so
+the address is written once, and `cairo run --listen :9090 server.php` changes
+the HTTP one for that run.
+
+**Handlers for Go and Rust.** `Cairo\handle()` declares a function that the
+app's [Go or Rust code](native-functions.md) calls by its name, as
+`$app->handle()` does:
+
+```php
+use function Cairo\handle;
+
+handle('orders.paid', fn (array $order, Context $ctx) => $orders->markPaid($order['id']));
+```
+
+`examples/run/settings.php` in the Cairo repository is a server with settings
+of both kinds.
 
 ## What else `cairo run` takes
 

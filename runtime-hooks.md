@@ -25,6 +25,14 @@ threads, fibers your own code creates) the original functions run.
 $app->hooks(Hook::ALL);    // the default; Hook::NONE turns them off
 ```
 
+In [cairo.yml](configuration.md), from Cairo 0.21, a hook is off when the file
+names it, and every other stays on:
+
+```yaml
+hooks:
+  curl: false              # or `hooks: false` for none of them
+```
+
 A hooked call honours the request's deadline like `Cairo\sleep()` does.
 Socket waits go through the epoll of their PHP thread, so a thousand waiting
 queries hold no OS threads and no goroutines. With one PHP thread, 50 PDO queries running

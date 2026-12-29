@@ -157,6 +157,24 @@ A class of yours that extends a class of a listed extension
 (`class Cache extends Memcached`) is listed with it: the methods it inherits
 wait on the fiber too.
 
+### In cairo.yml
+
+From Cairo 0.21, [cairo.yml](configuration.md) has the same lists, with no
+line in the app's code. An entry is a name alone, which takes turns, or a
+name with its level:
+
+```yaml
+non_blocking:
+  - my_ext                                        # takes turns
+  - {name: my_client, per_connection: true}
+  - {name: "pdo:sqlite", concurrent: true, max: 16}
+
+blocking: [mongodb]                               # their waits hold the thread
+```
+
+A list has one place, the file or the code: one that is in both is an error
+at start that names the two.
+
 ### Taking turns
 
 This is the level of an entry that says nothing else. The fibers of a
