@@ -48,6 +48,14 @@ the versions for 0.20 too.
   `Timestamp`. Such a method is now `mixed` in the generated interface, where
   it said `array` and could not be implemented
   ([gRPC](grpc.md#methods-with-googleprotobuf-messages)).
+- **A gRPC service needs only its class**: `$grpc->service(Orders::class)`,
+  with no `proto()` and no service name
+  ([gRPC](grpc.md#register-a-service)). Nothing has to change: the form with
+  both works as before, also with the generated code you have. For the new
+  one, and for one class that serves two services with streaming methods,
+  run `cairo gen` again. Generate and serve with the same version: a server
+  of 0.20.0 gives the streaming methods of newly generated code arrays
+  instead of messages.
 
 ## From 0.19
 

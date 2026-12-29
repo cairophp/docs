@@ -2,8 +2,9 @@
 
 `cairo gen` turns `.proto` files into PHP: a class per message (typed
 properties, a named-argument constructor, `fromArray()` / `toArray()`), a class
-of constants per enum, and per service an interface to implement and a typed
-client. It needs no `protoc` and no `google/protobuf` runtime.
+of constants per enum, and per service an interface to implement, a typed
+client and the compiled `.proto` file that both use. It needs no `protoc` and
+no `google/protobuf` runtime.
 
 ```sh
 cairo gen --out gen proto/helloworld.proto     # -I DIR for imports
@@ -22,7 +23,34 @@ final class Greeter implements Helloworld\GreeterInterface
         return new HelloReply(message: "Hello {$request->name}");
     }
 }
+
+$app->grpc(':9000')->service(Greeter::class);
 ```
+
+### Register a service
+
+The class is all that `service()` needs (in releases after 0.20.0): the
+interface it implements names the service, and the generated code has the
+compiled `.proto` file. The server needs no `.proto` file at run time.
+
+| You write | When |
+|---|---|
+| `->service(Greeter::class)` | The class has no constructor arguments. Each PHP thread makes one object of it. |
+| `->service(new Orders($pool))` | You make the object yourself. |
+| `->service(OrdersInterface::class, Shop::class)` | `Shop` implements the interfaces of two services: register it once for each. |
+| `->proto('orders.proto')->service('orders.Orders', Orders::class)` | The handler has no generated interface and works with arrays. The only form up to 0.20.0. |
+
+A mistake stops the server at its start, with an error that says what to
+write: a class that does not exist or implements no generated interface, a
+constructor with arguments, or a service that is registered twice. When you
+come from 0.20.0 or older, run `cairo gen` again first: the interfaces that
+it wrote do not name their service yet. Until then the last form goes on
+working with them.
+
+A change of the `.proto` file changes what the server declares, so after
+`cairo gen` start the server again ([`--watch`](reload.md) does it for you).
+
+### How a message crosses
 
 Go reads each call with the method's descriptor and passes it to PHP as an
 array in protojson's shape; when a handler's first parameter is a generated
@@ -108,8 +136,9 @@ send such values in a message of your own.
 
 ### Several `.proto` files
 
-`$grpc->proto()` can be called for each file, and `protos` of a client is a
-list. Each file is read from its own directory, so two of them may have one
+Services of several `.proto` files are registered one after another on one
+server. Without generated classes, `$grpc->proto()` can be called for each
+file, and `protos` of a client is a list. Each file is read from its own directory, so two of them may have one
 name (`eu/shop.proto` and `us/shop.proto`; in releases after 0.20.0), and
 the same file may come twice, also as another one's import. A type that two
 files define in two ways stops the server at its start, and fails the
