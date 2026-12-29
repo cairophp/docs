@@ -84,7 +84,8 @@ a working app with one.
   `cairo serve --listen ADDR` is the address of the file's first HTTP server.
 - A setting that the file and `server.php` both set stops the server, and
   the error names both places: set each thing in one place. Code that sets
-  something only where the file does not asks `$app->configured('threads')`
+  something only where the file does not asks `Config::configured('threads')`
+  in a [program](programs.md#settings), and `$app->configured('threads')` on an `App`
   (a server's: `$http->configured('publicDir')`), and
   `$app->configured('http')` says that the file declares an HTTP server.
 
