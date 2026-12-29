@@ -169,6 +169,9 @@ under the same names.
 | `shared.names` | 1024 | How many names of a kind the threads may share ([Shared by every thread](concurrency.md#shared-by-every-thread); `sharedLimits()`) |
 | `shared.value` | `1M` | The largest shared value, with its key |
 | `shared.memory` | `64M` | All shared values together: memory outside PHP's `memory_limit` |
+| `hooks` | all on | Which of PHP's waits suspend only their request ([Runtime hooks](runtime-hooks.md); `hooks()`): `sleep`, `sockets`, `connect`, `dns`, `curl`, `pgsql`, `extensions` and `loaded`, each `false` to turn it off, or `hooks: false` for none (from Cairo 0.21) |
+| `non_blocking` | none | Extensions whose waits suspend only their request ([Non-blocking extensions](nonblocking.md#in-cairoyml); `nonBlocking()`): a name, or `name` with `concurrent`, `max` or `per_connection` (from Cairo 0.21) |
+| `blocking` | none | Extensions whose waits hold the thread ([Turning it off](nonblocking.md#turning-it-off); `blocking()`) (from Cairo 0.21) |
 | `http[].listen` | required | The address of an HTTP server; `http()` with no address is the first |
 | `http[].public_dir` | none | Files served before the routes (`publicDir()`) |
 | `http[].static` | none | URL prefix to directory (`static()`) |
