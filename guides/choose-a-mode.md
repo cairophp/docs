@@ -52,7 +52,7 @@ Nothing to turn on. Start with [Your first app](first-app.md).
 | Requests on a thread at once | many | one | one | the script |
 | The app boots | once per thread | once per thread | for every request | once |
 | Globals and statics | shared by the requests of a thread | cleaned after each request | fresh for each request | the script's |
-| `$_GET`, `$_POST`, `$_SERVER`, `echo` | no: use `Request` and return a `Response` | yes | yes | as in the CLI |
+| `$_GET`, `$_POST`, `$_SERVER`, `echo`, `exit()` | yes, each request its own (in releases after 0.20.0) | yes | yes | as in the CLI |
 | `session_start()` | throws | yes, ended with each request | yes | yes |
 | `async()`, `await()`, `offload()` | yes | yes | yes | yes |
 | Fit for | APIs, gRPC, streams, many waits | frameworks | WordPress, script apps | commands, workers |

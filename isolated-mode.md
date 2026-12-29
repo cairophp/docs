@@ -53,14 +53,16 @@ with each request, Cairo ends itself:
 | `mt_srand()`, `srand()` with a seed | the generator is unseeded again |
 | `putenv()` | gone ([the environment](request-local.md#the-environment)) |
 | An output buffer left open | flushed into the answer |
+| `exit()` | ends the request alone (in releases after 0.20.0; before, the thread started anew) |
 
 PHP's own sessions work as elsewhere: `session_start()` in each request that
 uses one, `session.auto_start`, the settings of `php.ini`. A save handler
 (`session_set_save_handler()`) stays the thread's once it is set, in
 `server.php` or by the first request that needs it. PHP sends the session's
 cookie with `header()`, so it reaches the client from a handler that answers
-with what it echoed (one that returns nothing); a framework's own session
-(Laravel's, Symfony's) puts its cookie on the response itself.
+with what it echoed, and, in releases after 0.20.0, beside an answer that the
+handler returns. A framework's own session (Laravel's, Symfony's) puts its
+cookie on the response itself.
 
 The session is stored by the time the client has the answer, so the
 visitor's next request finds it on whichever thread it lands, also in a

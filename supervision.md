@@ -137,8 +137,11 @@ What PHP wrote to a `tls://` stream before it closed it is sent before the
 process ends (in releases after 0.20.0). Once the grace time is over, the
 server exits with whatever is left.
 
-A handler that calls `exit()` ends its whole thread, as a fatal error does:
-the requests that thread was running get 500, and Cairo starts a fresh
+A fatal error ends its whole thread: the requests that thread was running
+get 500, and Cairo starts a fresh thread. `exit()` in a handler ends its
+request alone, and what was echoed until then is the answer (in releases
+after 0.20.0; before, it ended the thread too). `exit()` in a task ends the
+task, and in a callback of [`Context::defer()`](context.md) it still ends the
 thread.
 
 A running server keeps its own PHP files in a folder of the temporary
