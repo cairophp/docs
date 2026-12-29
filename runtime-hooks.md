@@ -1,11 +1,12 @@
 # Runtime hooks
 
 Cairo swaps the handlers of some blocking PHP functions so that, inside a
-request fiber, they suspend only the fiber, and existing code needs no
-changes. Sleeps and socket waits stay on the PHP thread, which keeps their
-timers and watches the sockets itself, PostgreSQL's included; DNS, connects
-and TLS run in Go. Outside request fibers (the declare phase, offload
-threads, fibers your own code creates) the original functions run.
+fiber of Cairo's (a request, a task, or the program itself), they suspend
+only the fiber, and existing code needs no changes. Sleeps and socket waits
+stay on the PHP thread, which keeps their timers and watches the sockets
+itself, PostgreSQL's included; DNS, connects and TLS run in Go. Elsewhere
+(offload threads, fibers your own code creates with `new Fiber`) the thread
+waits, as under any PHP.
 
 | Hook | Functions | Notes |
 |---|---|---|

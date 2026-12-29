@@ -33,7 +33,7 @@ def icon(name: str) -> str:
 
 # What the binary is made of: the first section after the hero.
 INSIDE = [
-    ("code", "PHP itself", "PHP 8.3 to 8.6, thread-safe, with opcache and the usual extensions built in. <code>cairo php</code> is its command line. No PHP on the machine, no PHP-FPM.", "install", "Install"),
+    ("code", "PHP itself", "PHP 8.3 to 8.6, thread-safe, with opcache and the usual extensions built in. <code>cairo run</code> runs your scripts too. No PHP on the machine, no PHP-FPM.", "install", "Install"),
     ("globe", "Servers", "A full PHP application server: HTTP/2, HTTPS with automatic certificates, gRPC, WebSockets and Server-Sent Events. No nginx or PHP-FPM in front.", "http-server", "HTTP server"),
     ("layers", "A scheduler", "Each request runs in its own fiber. A wait suspends that fiber alone and the thread runs the others. Time slices keep one heavy request from holding the rest.", "how-it-works", "How it works"),
     ("branch", "A concurrency library", "<code>async()</code>, <code>await()</code>, channels, <code>select()</code>, deadlines, connection pools and <code>offload()</code> for CPU work.", "concurrency", "Concurrency API"),

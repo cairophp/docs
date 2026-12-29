@@ -285,33 +285,32 @@ def bench_parts():
 
 # server.php as `cairo init` writes it (its comments and the autoloader's lines left out).
 CODE_HERO = """<?php // server.php
-use Cairo\\App;
 use Cairo\\Context;
-use Cairo\\Http\\{Request, Response};
+use Cairo\\Http\\{Request, Response, Server};
 
-$app = new App();
-$http = $app->http();            // the HTTP server of cairo.yml
+$http = new Server();            // the HTTP server of cairo.yml
 
 $http->get('/', fn (Request $req, Context $ctx): Response =>
     Response::text("Hello from Cairo\\n"));
 
-return $app;
+$http->serve();
 """
 
 # The file behind the terminal beside it: run as it stands on the release above.
 CODE_WAIT = """<?php // server.php
-use Cairo\\App;
-use Cairo\\Http\\{Request, Response};
+use Cairo\\Config;
+use Cairo\\Http\\{Response, Server};
 
-$app = (new App())->threads(1);
-$http = $app->http(':8080');
+Config::threads(1);              // one PHP thread for every request
+
+$http = new Server(':8080');
 
 $http->get('/slow', function (): Response {
     sleep(1);            // PHP's own sleep(): only this fiber waits
     return Response::json(['waited' => 1]);
 });
 
-return $app;
+$http->serve();
 """
 
 # The examples are cut from the guides (guides/*.md), where they were run as they stand.
@@ -355,10 +354,10 @@ CODE_GRPC = """final class InventoryService implements InventoryInterface   // c
     }
 }
 
-$app->grpc(':9000')
-    ->proto(__DIR__ . '/proto/inventory.proto')     // compiled by Cairo, no protoc
-    ->service('inventory.v1.Inventory', InventoryService::class)
-    ->use(Middleware::timeout(5));
+$grpc = new Server(':9000');
+$grpc->service(InventoryService::class);         // no .proto file to name, no protoc
+$grpc->use(Middleware::timeout(5));
+$grpc->serve();
 """
 
 CODE_WS = """$http->get('/rooms/{room}', function (Request $req): Response {
@@ -379,7 +378,7 @@ CODE_WS = """$http->get('/rooms/{room}', function (Request $req): Response {
 })->noTimeout();
 """
 
-CODE_POOL = """// server.php runs on every PHP thread, so each thread builds its own pool.
+CODE_POOL = """// Each PHP thread that answers requests gets a pool of its own.
 $db = new Pool(
     fn () => new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD')),
     max: 10,               // connections per PHP thread
@@ -397,11 +396,14 @@ $http->get('/links/{id}', function (Request $req) use ($db): Response {
 """
 
 # Cut from guides/workers.md, section 3.
-CODE_WORKER = """// worker.php: one process, four loops. Run it with: cairo php worker.php
+CODE_WORKER = """// worker.php: one process, four loops. Run it with: cairo run worker.php
+$stop = new Channel(1);
+Signal::notify($stop, Signal::TERM, Signal::INT);
+
 $running = true;
-$loops = [];
+$loops = new WaitGroup();
 for ($n = 1; $n <= LOOPS; $n++) {
-    $loops[] = async(function () use (&$running, $n): void {
+    $loops->go(function () use (&$running, $n): void {
         $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));   // a connection per loop
         while ($running) {
             $job = claim($pdo);
@@ -419,7 +421,7 @@ for ($n = 1; $n <= LOOPS; $n++) {
 
 $stop->recv();                       // waits here until SIGTERM or Ctrl-C arrives
 $running = false;
-await(all($loops));                  // the loops finish the job in hand
+$loops->wait();                      // the loops finish the job in hand
 """
 
 # Cut from native-functions.md and native-functions-rust.md.
@@ -471,16 +473,16 @@ $db = check('10.0.0.5', 5432, timeout_ms: 500);   // ['up' => true, 'ms' => 1.8]
 
 INSTALL_CLI = """curl -fsSL https://raw.githubusercontent.com/cairophp/cli/main/install.sh | sh
 cairo init
-cairo serve --watch
+cairo run --watch
 """
 
 INSTALL_GO = """go install github.com/cairophp/cli/cmd/cairo@latest
 cairo init
-cairo serve --watch
+cairo run --watch
 """
 
 INSTALL_RUNTIME = """curl -fsSL https://raw.githubusercontent.com/cairophp/cairo/main/install.sh | bash
-cairo serve server.php
+cairo run server.php
 """
 
 # What a developer pastes into a coding agent. Plain text: the agent reads
@@ -499,7 +501,7 @@ On macOS and Windows the Cairo runtime runs in Docker, so Docker must be running
 
 4. Before you write any code for Cairo, read .agents/skills/cairo/SKILL.md, and cairo-laravel/SKILL.md or cairo-symfony/SKILL.md beside it, and follow them for everything you build here. Their references/ and docs/ folders hold the details, and https://cairophp.github.io/docs/llms.txt is the whole documentation.
 
-5. Run `cairo serve --watch`, check that http://127.0.0.1:8000 answers, and tell me what you set up.
+5. Run `cairo run --watch`, check that http://127.0.0.1:8000 answers, and tell me what you set up.
 """
 
 

@@ -4,7 +4,7 @@ from ill import Lane, Mark, Scene, Step, Tok
 HOOKS = Scene(
     id="hooks",
     title="Runtime hooks: PHP's own waits suspend only the fiber",
-    code=[("server.php", "php", """$app->threads(1)->hooks(Hook::ALL);  // the default
+    code=[("server.php", "php", """Config::hooks(Hook::ALL);          // the default
 
 $http->get('/q', function () {
     $pdo = new PDO(DSN, USER, PASS);
@@ -141,7 +141,7 @@ TOPICS = Scene(
 BLOCKING = Scene(
     id="blocking",
     title="Finding code that holds the thread",
-    code=[("server.php", "php", """$app->detectBlocking(0.1);       // seconds
+    code=[("server.php", "php", """Config::detectBlocking(0.1);     // seconds
 
 $http->get('/report', function () {
     $sum = 0;

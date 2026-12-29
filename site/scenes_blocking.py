@@ -33,7 +33,7 @@ echo 'done';
 SHARED = Scene(
     id="blocking-shared",
     title="A shared thread: one blocking call stalls every request on it",
-    code=[("server.php", "php", """$app->threads(1);
+    code=[("server.php", "php", """Config::threads(1);
 
 $http->get('/orders', function () use ($pdo) {
     return Response::json($pdo->query(SQL));   // 20 ms
@@ -90,7 +90,7 @@ password_hash($secret, PASSWORD_BCRYPT, ['cost' => 14]);
              lines=["sleep(1)"], at={"A": ("park", 0)}, show=("hooked",)),
         Step("B waits inside a C extension that opens its own sockets. The ones Cairo has measured (memcached, amqp, the MongoDB driver) are on its list once they are loaded. This one is not, so its wait blocks and holds the thread.",
              lines=["$client->get"], at={"B": ("t1", 0, "block")}, show=("blocks",), held=("t1",)),
-        Step("Name the extension once, with `$app->nonBlocking([...])`, and the same wait parks the fiber like a hooked one.",
+        Step("Name the extension once, with `Config::nonBlocking([...])`, and the same wait parks the fiber like a hooked one.",
              lines=["$client->get"], at={"B": ("park", 1)}, show=("listed",)),
         Step("C does not wait at all: it computes, inside one call of a C function. A fiber gives way between two lines of PHP, never inside such a call, and no hook can change that.",
              lines=["password_hash"], at={"C": ("t1", 0)}, show=("busy",), held=("t1",)),
@@ -104,7 +104,7 @@ password_hash($secret, PASSWORD_BCRYPT, ['cost' => 14]);
 HOW = Scene(
     id="nonblocking-how",
     title="A listed extension: how its wait leaves the thread",
-    code=[("server.php", "php", """$app->nonBlocking(['memcached']);
+    code=[("server.php", "php", """Config::nonBlocking(['memcached']);
 
 $http->get('/item', function () use ($cache) {
     $item = $cache->get('item:42');
@@ -143,7 +143,7 @@ $http->get('/item', function () use ($cache) {
 TURNS = Scene(
     id="nonblocking-turns",
     title="Taking turns: one fiber of a thread inside the extension at a time",
-    code=[("server.php", "php", """$app->nonBlocking(['memcached']);   // takes turns
+    code=[("server.php", "php", """Config::nonBlocking(['memcached']);   // takes turns
 
 $http->get('/item', function () use ($cache) {
     return Response::json($cache->get('item'));
@@ -174,7 +174,7 @@ $http->get('/ping', fn () => Response::text('pong'));
 CONCURRENT = Scene(
     id="nonblocking-concurrent",
     title="concurrent: true: fibers inside together, a connection each",
-    code=[("server.php", "php", """$app->nonBlocking(['memcached'], concurrent: true);
+    code=[("server.php", "php", """Config::nonBlocking(['memcached'], concurrent: true);
 
 $http->get('/item', function () {
     $cache = new Memcached();           // its own
@@ -307,8 +307,8 @@ DEADLINE = Scene(
 FIND = Scene(
     id="nonblocking-find",
     title="Finding the call that blocks, and listing it",
-    code=[("server.php", "php", """$app->detectBlocking(0.1);
-$app->blocking(['sockets']);         // taken out in step 5
+    code=[("server.php", "php", """Config::detectBlocking(0.1);
+Config::blocking(['sockets']);      // taken out in step 5
 
 $http->get('/feed', function () use ($sock) {
     socket_write($sock, "next\\n");
