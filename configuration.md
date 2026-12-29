@@ -6,8 +6,9 @@ php.ini and PHP settings, the PHP threads, the limits, the servers and the
 detectors. `server.php` keeps what is code: the routes, the gRPC services,
 the middleware and the handlers. A [program](programs.md) (`cairo run`)
 reads the same file: a server in it gives its settings to the server that
-the program makes on the same address. A file is optional: an app without one is
-configured in `server.php` and with flags, as before.
+the program makes on the same address, and the code sets the rest with
+[`Cairo\Config`](programs.md#settings). A file is optional: an app without one
+is configured in code and with flags, as before.
 
 ```yaml
 cairo: "0.20"
@@ -140,6 +141,10 @@ assertions compiled out.
 - **Versions** are quoted: `php: "8.10"` is not `8.1`.
 
 ## Every setting
+
+The setters are methods of `Cairo\App` and its servers. In a
+[program](programs.md#settings) those of the process are `Cairo\Config`'s,
+under the same names.
 
 | Key | Default | What it sets (and its `server.php` setter) |
 |---|---|---|
