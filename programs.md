@@ -166,9 +166,8 @@ out:
 | A `Channel` or a lock with no name | The same with a name |
 | An object of a class with no name (`new class`), or a closure made in one | Give the class a name |
 
-Two handlers that look the same to Cairo, on one line of a function (or of
-the file's own code) and with the same arguments and variables, cannot be
-told apart. The error says so: put each on a line of its own.
+A handler can be written anywhere in your code: several on one line, or one
+inside another.
 
 ### Offloaded jobs
 
@@ -254,7 +253,15 @@ and the program goes on.
 
 The file runs once, so new code needs a new start. `--watch`, `SIGUSR1` and
 `cairo admin reload` [restart the program in place](reload.md): the requests
-in flight are answered first, and the process keeps its number.
+in flight are answered first, and the process keeps its number. Until the
+program listens again, a new connection is refused, so in production restart
+one instance at a time behind a proxy.
+
+Under `--watch`, a program that ended by itself waits for your next change
+and then runs again: save a file with a syntax error, read the error, fix it
+and save. `SIGUSR1` does not wait: new code that fails at the start ends the
+process with status 255. `cairo run -l server.php` finds a syntax error in
+that file before you send it.
 
 ## Settings
 
@@ -343,5 +350,6 @@ echo '<?php echo 1;' | cairo run -
 - Symfony's front controller with
   [cairophp/symfony-runtime](frameworks.md#symfony-through-its-front-controller)
   is served with `cairo serve public/index.php`, as before.
-- `cairo serve` and `cairo php` work as before. `cairo serve` refuses a file
-  that makes its own servers, and names `cairo run`.
+- `cairo serve` and `cairo php` work as before. `cairo serve` runs a file
+  that makes its own servers as `cairo run` does, so the Docker images serve
+  one with no other command. `cairo php` refuses it, and names `cairo run`.
