@@ -91,8 +91,9 @@ loop of their own.
 cairo gen [--out gen] [-I DIR]... file.proto...
 ```
 
-Writes PHP classes for the messages, an interface for each service, and a
-client for each, from `.proto` files ([gRPC](grpc.md)). It writes nothing
+Writes PHP classes for the messages, and for each service an interface, a
+client and the compiled `.proto` file, from `.proto` files
+([gRPC](grpc.md)). It writes nothing
 when two of the classes would be one to PHP, whose class names have no case
 (in releases after 0.20.0).
 
