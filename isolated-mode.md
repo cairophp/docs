@@ -49,7 +49,7 @@ with each request, Cairo ends itself:
 | What a request changed | After the request |
 |---|---|
 | The superglobals, what `filter_input()` reads, `header()`, the status | cleared |
-| The session (`session_start()`, `$_SESSION`) | written and closed, as at the end of a PHP-FPM request; the next request reads its own cookie |
+| The session (`session_start()`, `$_SESSION`) | written and closed before the answer goes, as under PHP-FPM; the next request reads its own cookie |
 | `mt_srand()`, `srand()` with a seed | the generator is unseeded again |
 | `putenv()` | gone ([the environment](request-local.md#the-environment)) |
 | An output buffer left open | flushed into the answer |
@@ -61,6 +61,14 @@ uses one, `session.auto_start`, the settings of `php.ini`. A save handler
 cookie with `header()`, so it reaches the client from a handler that answers
 with what it echoed (one that returns nothing); a framework's own session
 (Laravel's, Symfony's) puts its cookie on the response itself.
+
+The session is stored by the time the client has the answer, so the
+visitor's next request finds it on whichever thread it lands, also in a
+store that locks nothing. A request that is past its deadline or whose
+client left still stores its session, and has 5 seconds for it. When the
+save handler fails, the log says so and the page goes out. Code that runs
+after the answer ([`Context::defer()`](context.md)) can still read
+`$_SESSION`; to change it, call `session_start()` again there.
 
 What stays for the thread's next requests is what the app's code set, as a
 static property stays: `ini_set()`, `date_default_timezone_set()`,
