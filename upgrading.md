@@ -504,7 +504,7 @@ there, by what your app does:
 | What changed | What to do |
 |---|---|
 | In isolated mode a session ends with its request, as under PHP-FPM | Call `session_start()` in each request that uses one, or set `session.auto_start` |
-| `session_start()` throws in fiber mode | Serve an app with sessions in isolated mode ([Which mode does my app need?](guides/choose-a-mode.md)) |
+| `session_start()` throws in fiber mode (it works there again, for each request, in releases after 0.20.0) | Serve an app with sessions in isolated mode ([Which mode does my app need?](guides/choose-a-mode.md)) |
 | `set_time_limit()` and `max_execution_time` no longer change anything in fiber and isolated mode | Use `Middleware::timeout()` |
 | A thread past `maxRequests()` or `maxMemory()` serves on while as many threads as the pool has are still finishing their requests | Nothing: it is replaced once one of them has ended |
 

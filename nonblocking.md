@@ -33,6 +33,7 @@ These functions of PHP's own are on Cairo's list from the start:
 | `proc_close()` | the child's exit |
 | `stream_socket_accept()` | the next connection |
 | `flock()` | a lock that someone else holds |
+| `session_start()` (in releases after 0.20.0) | the session's file, while another request of the same visitor has it |
 | `fsync()`, `fdatasync()` | the sync |
 | `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | the resolver's answer |
 | `mail()`, `mb_send_mail()`, `pclose()` | the sendmail program, or the command of a `popen()`, until it has ended |
