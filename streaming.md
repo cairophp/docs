@@ -98,15 +98,19 @@ front).
 
 A stream that waits costs its PHP thread no time, but it holds memory for as
 long as it is open: a fiber, about 22 KB of PHP memory, and about 52 KB of
-the process in all (measured with the handler above, idle). PHP's
-`memory_limit` counts per PHP thread, so the default of 128M is reached at
-about 5,700 open streams on one thread. Reaching it is a fatal error: it
-ends the thread, and with it every stream the thread holds
-([Thread supervision](supervision.md)).
+the process in all (measured with the handler above, idle). Each stream has
+`memory_limit` for itself, so how many there can be is the server's memory
+to say: 10,000 of them have about 520 MB. Once the PHP threads have [as much
+as they may](overload.md#when-memory-is-almost-full), new requests wait, and
+streams that stay open give nothing back: leave them room.
 
-For thousands of streams, give the threads the memory in `php.ini`
-(`memory_limit = 1G` is room for about 45,000 streams a thread), or cap
-what a thread takes with `$app->maxInFlight()`: requests over the cap wait
+Up to Cairo 0.20, `memory_limit` counts for all requests of a thread
+together: the default of 128M is reached at about 5,700 open streams, and
+the thread then ends with every stream it holds. Give the threads the
+memory in `php.ini` there (`memory_limit = 1G` is room for about 45,000
+streams a thread).
+
+`$app->maxInFlight()` caps what a thread takes: requests over the cap wait
 in Go and none of them fails, but the cap counts every request, so a thread
 full of streams lets nothing else in. The process also needs a file
 descriptor for each connection (`ulimit -n`), and Linux gives a process

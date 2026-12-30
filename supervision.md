@@ -1,24 +1,61 @@
 # Thread supervision
 
-A fatal error (such as running out of `memory_limit`) ends the whole PHP
+A fatal error (a function that is declared twice, say) ends the whole PHP
 thread, not only the request that caused it. Cairo answers the requests that
 thread was running with 500 (gRPC `INTERNAL`), logs the PHP error, and starts
 a fresh thread in its place; requests still waiting for that thread are served
 by the new one. A thread that keeps dying right after it starts stops the
 server instead of restarting forever.
 
-A request that does not fit in what the thread has left of `memory_limit`
-when it arrives (a large body, say) is no fatal error: that request alone
-gets a 500, and the thread goes on. A fatal error is what PHP code runs
-into afterwards.
+## Memory
+
+In fiber mode, from Cairo 0.21 on, each request has `memory_limit` for
+itself, as under PHP-FPM, however many run on its thread. One that passes it
+ends alone: its client gets a 500 (gRPC `INTERNAL`), the log has the error
+with its file and line, and the requests beside it notice nothing.
+
+```
+cairo: Error: Allowed memory size of 134217728 bytes exhausted (tried to allocate 2097152 bytes) in /app/src/Report.php:41
+```
+
+- **What the request had is given back.** Its destructors run, so a
+  connection of a [pool](pools.md) goes back and a lock is released. Its
+  `catch` and `finally` blocks do not run: code that goes on is what used
+  the memory up.
+- **`ini_set('memory_limit', '512M')` in a request is that request's own**,
+  and is over with it.
+- **A task counts for its request.** `async()` and `go()` do not get a limit
+  of their own.
+- **The limit is not exact.** PHP looks at it when it needs memory of the
+  system, 2 MiB or more at a time, so a request can have some more before it
+  is stopped.
+- **`memory_get_usage()` is the thread's**, with every request on it.
+- **What code keeps in static properties is the thread's too.** Once that
+  alone has come to `memory_limit`, the thread is replaced between two
+  requests, and none of them fails.
+
+Many requests together can so have more than the machine: see
+[When memory is almost full](overload.md#when-memory-is-almost-full).
+
+This needs PHP 8.6, or a release of PHP 8.3 to 8.5 that has the hard limit
+below (all that Cairo ships have it). With an older PHP, with a Cairo before
+0.21, and in [isolated and classic mode](modes.md), where a thread has one
+request at a time, passing `memory_limit` is a fatal error of the thread.
+
+A request that does not fit in `memory_limit` when it arrives (a large body,
+say) gets a 500 before its handler runs, in every mode.
+
+### The hard limit
 
 PHP 8.6, and the newest releases of PHP 8.3 to 8.5, have a second limit, the
 hard one (`memory_hard_limit_percent`, twice `memory_limit` by default):
-past `memory_limit` the request gets its fatal error at PHP's next safe
+past `memory_limit` the request is ended at PHP's next safe
 point, and an allocation that would pass the hard limit before that ends
 PHP's process at once, which under PHP-FPM is the process of one request.
-Under Cairo it is the same fatal error as above: it ends the thread that
-made the allocation, and the server serves on. PHP prints its own line to
+Under Cairo it is a fatal error: it ends the thread that made the
+allocation, with every request on it, and the server serves on. One call
+that asks for more than `memory_limit` at once can do that (a file of 300 MB
+read into a string). PHP prints its own line to
 the server's output first, with the sizes:
 
 ```
