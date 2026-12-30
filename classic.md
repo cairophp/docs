@@ -88,6 +88,10 @@ cairo serve wordpress/                       # a folder: the table above
 cairo serve public/index.php --listen :80    # a front controller: Laravel, Slim, your own
 ```
 
+With [`cairo run`](programs.md#choosing-the-mode) (in releases after 0.20.0)
+that is `cairo run wordpress/` and `cairo run --mode classic --listen :80
+public/index.php`.
+
 <!-- illustration: mode-plain -->
 
 | You give | What answers |
