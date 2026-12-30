@@ -139,7 +139,11 @@ written and closed before the answer goes, as under PHP-FPM.
 `scripts()` serves a folder of PHP files, and in fiber mode one thread runs
 many of those scripts at once (in releases after 0.20.0; before, `scripts()`
 asked for classic mode). WordPress, Laravel and Symfony run this way from
-their own `index.php`, with no change to them:
+their own `index.php`, with no change to them.
+
+[Classic mode](classic.md) stays the usual way to serve such an app, and a
+folder (`cairo serve public/`) always runs in it. Choose fiber mode when many
+of the app's pages wait for something slow, such as another server's API:
 
 ```php
 <?php // server.php
