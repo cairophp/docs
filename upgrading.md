@@ -1,10 +1,11 @@
 # Upgrading to 0.21
 
-0.21 has one command for everything, `cairo run`, and servers that a PHP
-file makes and serves itself, as in Go: no `Cairo\App`, no `return $app`.
-Tasks are started with [`go()`](concurrency.md), with locks, groups and
+0.21 has one command for everything, `cairo run`, and servers that a PHP file
+makes and serves itself, as in Go: no `Cairo\App`, no `return $app`. Tasks are
+started with [`go()`](concurrency.md), with locks, groups and
 [`defer()`](concurrency.md#defer) as Go has them, and a name makes a channel,
-a map or a lock [the same for every thread](concurrency.md#shared-by-every-thread).
+a map or a lock [the same for every
+thread](concurrency.md#shared-by-every-thread).
 
 **Nothing has to change on the day you upgrade.** `cairo serve`, `cairo php`
 and every `server.php` that returns a `Cairo\App` work as before. `Cairo\App`
@@ -71,8 +72,8 @@ What can be different once you run it:
   `await()` and `all()` are as they were.
 - **A request whose tasks all wait for one another fails** with
   `Cairo\Context\Deadlock` after a second or two, where it hung until its
-  deadline
-  ([When tasks wait for one another](concurrency.md#when-tasks-wait-for-one-another)).
+  deadline ([When tasks wait for one
+  another](concurrency.md#when-tasks-wait-for-one-another)).
 - **A request that waits for an SQLite lock no longer holds its thread**,
   with no line of yours. Other requests of the thread run meanwhile, so on a
   connection that requests share, such as one in a static, their calls can
@@ -160,9 +161,9 @@ Three things to know as you move:
 - **The file runs once.** `server.php` used to run on every PHP thread. Now
   each thread gets a copy of your handlers and of the variables they use, so
   what cannot be copied (an open connection, a file) is an error at start that
-  names it. Open such things in the handler, or in a
-  [pool](pools.md)
-  ([What handlers share with the program](programs.md#what-handlers-share-with-the-program)).
+  names it. Open such things in the handler, or in a [pool](pools.md) ([What
+  handlers share with the
+  program](programs.md#what-handlers-share-with-the-program)).
 - **A reload starts the program anew** in the same process: its first lines
   have to run again. It answers the requests in flight first and refuses new
   connections until it listens again ([Reloading the code](reload.md)).

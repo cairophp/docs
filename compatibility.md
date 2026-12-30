@@ -25,10 +25,12 @@ named, with the Cairo of that date.
   requests, but nothing resets the app between them: the logged-in user,
   singletons and changed config of one request are there for the next. Serve
   it with [cairophp/laravel](https://github.com/cairophp/laravel)
-  (`php artisan cairo:serve`) or with the Octane driver ([guide](guides/laravel.md)).
-- **Symfony in fiber mode with sessions.** PHP has one session per thread,
-  and the requests in flight on a thread would share it. cairophp/symfony-runtime
-  gives each request a session of its own ([guide](guides/symfony.md#sessions)).
+  (`php artisan cairo:serve`) or with the Octane driver
+  ([guide](guides/laravel.md)).
+- **Symfony in fiber mode with sessions.** PHP has one session per thread, and
+  the requests in flight on a thread would share it. cairophp/symfony-runtime
+  gives each request a session of its own
+  ([guide](guides/symfony.md#sessions)).
 
 ## Not tested yet
 
@@ -48,11 +50,11 @@ an issue in cairophp/cairo.
   two requests race for one ([Isolated mode](isolated-mode.md), [Fiber-local
   state](request-local.md)).
 - A C extension that opens its own sockets blocks the thread in fiber mode
-  unless it is on Cairo's list. The common ones (memcached, mongodb, amqp,
-  the ODBC and SQL Server drivers and more) are listed once they are
-  loaded. For another, `Config::detectBlocking()` names it
-  ([Blocking detector](blocking.md)), and `Config::nonBlocking()` makes its
-  waits suspend only the fiber
-  ([Extensions and other waits without a hook](nonblocking.md)).
+  unless it is on Cairo's list. The common ones (memcached, mongodb, amqp, the
+  ODBC and SQL Server drivers and more) are listed once they are loaded. For
+  another, `Config::detectBlocking()` names it ([Blocking
+  detector](blocking.md)), and `Config::nonBlocking()` makes its waits suspend
+  only the fiber ([Extensions and other waits without a
+  hook](nonblocking.md)).
 - Run its console with the same binary: `cairo run bin/console` or
   `cairo run artisan` ([PHP command line](cli.md)).

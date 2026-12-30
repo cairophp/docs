@@ -12,7 +12,7 @@ browser.
 
 ```php
 <?php // server.php
-use Cairo\Http\{Request, Response, Topic, WebSocket, Server};
+use Cairo\Http\{Request, Response, Server, Topic, WebSocket};
 
 $http = new Server(':8080');
 

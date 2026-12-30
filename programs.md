@@ -39,10 +39,9 @@ their own, and what waits suspends only its fiber
 
 A script has what `php` gives it: `$argv`, `STDIN`, its exit status,
 `session_start()`, `set_time_limit()` ([PHP command line](cli.md)). `PHP_SAPI`
-is `cli`. Errors are
-written to standard error, so what the script prints stays clean. The options
-of `cairo run` stand before the file, and all that follows the file is the
-script's own:
+is `cli`. Errors are written to standard error, so what the script prints
+stays clean. The options of `cairo run` stand before the file, and all that
+follows the file is the script's own:
 
 ```sh
 cairo run -d memory_limit=512M import.php --from 2026-01-01
@@ -93,8 +92,8 @@ cairo run server.php
   `go()` before `serve()`. There is one of it, however many PHP threads
   answer requests.
 
-A gRPC server is the same, with the classes that
-[`cairo gen`](command-line.md#cairo-gen) wrote:
+A gRPC server is the same, with the classes that [`cairo
+gen`](command-line.md#cairo-gen) wrote:
 
 ```php
 $grpc = new Cairo\Grpc\Server(':9000');
@@ -309,8 +308,8 @@ by then. A later call, or one in a request, is a `LogicException`.
 **In cairo.yml.** [cairo.yml](configuration.md) sets most of them without
 code. A setting has one place: one that is in both is an error that names the
 two. An option of `cairo run` (`--threads`, `--offload-threads`,
-`--time-slice`, `--race`) wins over either
-([Command line](command-line.md#cairo-run)).
+`--time-slice`, `--race`) wins over either ([Command
+line](command-line.md#cairo-run)).
 
 A server in cairo.yml gives its settings to the server that the program makes
 on the same address. With no address, `new Http\Server()` is the first
@@ -338,10 +337,9 @@ cairo run -r 'echo 1;'         # PHP's -r, -l, -i, -m, -v and --ri
 echo '<?php echo 1;' | cairo run -
 ```
 
-- **A file is a program and a folder is a site**
-  ([Serving a folder](classic.md#serving-a-folder)). `cairo run
-  public/index.php` runs that page once and prints it. To serve the site,
-  name the folder.
+- **A file is a program and a folder is a site** ([Serving a
+  folder](classic.md#serving-a-folder)). `cairo run public/index.php` runs
+  that page once and prints it. To serve the site, name the folder.
 - **Symfony's front controller** with
   [cairophp/symfony-runtime](frameworks.md#symfony-through-its-front-controller)
   starts a server itself: `cairo run public/index.php`.

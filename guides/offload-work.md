@@ -106,8 +106,8 @@ query, leaving the request thread free:
 ```php
 <?php // server.php
 use Cairo\Config;
-use Cairo\OffloadException;
 use Cairo\Http\{Request, Response, Server};
+use Cairo\OffloadException;
 use function Cairo\offload;
 
 require __DIR__ . '/src/Thumbnail.php';

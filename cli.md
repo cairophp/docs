@@ -37,15 +37,15 @@ A script runs as it does under `php`:
 
 ## Concurrency in a script
 
-A script can use what a request uses:
-[`go()`, `async()`, `await()`, channels and `select()`](concurrency.md),
-[contexts with a deadline](context.md) and the waits that suspend only their
-fiber. Nothing has to be declared or started first:
+A script can use what a request uses: [`go()`, `async()`, `await()`, channels
+and `select()`](concurrency.md), [contexts with a deadline](context.md) and
+the waits that suspend only their fiber. Nothing has to be declared or started
+first:
 
 ```php
 <?php
 // report.php
-use function Cairo\{async, await, all};
+use function Cairo\{all, async, await};
 
 $count = static function (string $sql): int {
     $pdo = new PDO(getenv('DB_DSN'), getenv('DB_USER'), getenv('DB_PASSWORD'));
@@ -67,9 +67,9 @@ cairo run report.php
 <!-- illustration: mode-cli -->
 
 The script itself is a fiber, the first one, and each `go()` or `async()`
-starts another on the same thread. `sleep()`, sockets, curl, PDO and the `Cairo\`
-clients suspend the fiber that waits and the others go on: 50 tasks that each
-sleep one second end after one second, and 20 tasks that each run a
+starts another on the same thread. `sleep()`, sockets, curl, PDO and the
+`Cairo\` clients suspend the fiber that waits and the others go on: 50 tasks
+that each sleep one second end after one second, and 20 tasks that each run a
 one-second query end after about one second too, each on a connection of its
 own.
 
@@ -320,11 +320,10 @@ export CAIRO_PHP_CLI=/usr/bin/php     # a path, or a name on PATH
 cairo php artisan horizon             # runs /usr/bin/php artisan horizon
 ```
 
-It applies to `cairo php`, to the
-[name `php`](#the-name-php) and to the commands that PHP code starts through
-`PHP_BINARY`. The process becomes that PHP: the arguments, the signals and
-the exit status are its own. A script or a server of `cairo run` always runs
-on the PHP in the binary.
+It applies to `cairo php`, to the [name `php`](#the-name-php) and to the
+commands that PHP code starts through `PHP_BINARY`. The process becomes that
+PHP: the arguments, the signals and the exit status are its own. A script or a
+server of `cairo run` always runs on the PHP in the binary.
 
 What to know:
 
@@ -347,8 +346,8 @@ What to know:
 
 `cairo run script.php` starts opcache and its JIT with the script, which
 `cairo php` does not. On the machine these pages were measured on, an empty
-script took 53 ms from start to end with `cairo run` and 35 ms with `cairo
-php`; a script that computes took half the time with `cairo run`.
+script took 53 ms from start to end with `cairo run` and 35 ms with
+`cairo php`; a script that computes took half the time with `cairo run`.
 `-d opcache.enable=0` saves the start for a very short command that runs
 often.
 

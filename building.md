@@ -56,40 +56,39 @@ directory. Without one, errors are logged and not displayed. PHP's log lines
 unless `error_log` names a file. `max_execution_time` and `max_input_time`
 stay off whatever the ini says, because each PHP thread runs one long request;
 request deadlines come from `Middleware::timeout()` and gRPC deadlines. So
-does `opcache.huge_code_pages`, in `cairo run` and in `cairo php`: Cairo
-puts its own code on huge pages itself (`--huge-pages`). `dl()`
-is not available. A server starts with mysqlnd's statistics off, which a
-php.ini can turn on again:
-[mysqlnd's statistics are off](mysql.md#mysqlnds-statistics-are-off).
+does `opcache.huge_code_pages`, in `cairo run` and in `cairo php`: Cairo puts
+its own code on huge pages itself (`--huge-pages`). `dl()` is not available. A
+server starts with mysqlnd's statistics off, which a php.ini can turn on
+again: [mysqlnd's statistics are off](mysql.md#mysqlnds-statistics-are-off).
 
-An `open_basedir` can list the app's folders alone (from
-0.21): the server needs no entry for its own PHP files, for the uploads
-it keeps ([Request bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads))
+An `open_basedir` can list the app's folders alone (from 0.21): the server
+needs no entry for its own PHP files, for the uploads it keeps ([Request
+bodies, forms and uploads](http-server.md#request-bodies-forms-and-uploads))
 or for the php.ini it reads. A TLS client's certificate and key are held to
-it, as under PHP ([the context's `ssl` options](tls.md#the-contexts-ssl-options)),
-and so are the certificate and the key of `Cairo\Net\listen()` and of a
-`Cairo\Grpc\Client`, and the `.proto` files that such a client names
-([Cairo\Net](net.md), [gRPC](grpc.md)). The setting is a
-safety net, as it is under PHP, and no wall around code that you do not
-trust: PHP's own functions and the functions that these pages describe obey
-it. Cairo's internal functions (`Cairo\Internal\...`, `cairo_...()`), which an
-app has no reason to call, are not held to it, and neither are the folders
-and files that `server.php` declares for the server itself (`static()`,
-`scripts()`, `sendfile()`, the server's certificate).
+it, as under PHP ([the context's `ssl`
+options](tls.md#the-contexts-ssl-options)), and so are the certificate and the
+key of `Cairo\Net\listen()` and of a `Cairo\Grpc\Client`, and the `.proto`
+files that such a client names ([Cairo\Net](net.md), [gRPC](grpc.md)). The
+setting is a safety net, as it is under PHP, and no wall around code that you
+do not trust: PHP's own functions and the functions that these pages describe
+obey it. Cairo's internal functions (`Cairo\Internal\...`, `cairo_...()`),
+which an app has no reason to call, are not held to it, and neither are the
+folders and files that `server.php` declares for the server itself
+(`static()`, `scripts()`, `sendfile()`, the server's certificate).
 
-`disable_functions` can list what the guides for a hardened php.ini name
-(from 0.21): the functions that run commands, and `chdir`,
-`chmod`, `umask`, `ini_set`, `ini_restore`, `ini_alter`, `error_log` and
-`parse_ini_file`. The server's own PHP code calls none of them, in a
-server and in a script. `$file->moveTo()` is `move_uploaded_file()`:
-keep that one enabled where the app moves uploads.
+`disable_functions` can list what the guides for a hardened php.ini name (from
+0.21): the functions that run commands, and `chdir`, `chmod`, `umask`,
+`ini_set`, `ini_restore`, `ini_alter`, `error_log` and `parse_ini_file`. The
+server's own PHP code calls none of them, in a server and in a script.
+`$file->moveTo()` is `move_uploaded_file()`: keep that one enabled where the
+app moves uploads.
 
 For any other name on the list, read the server's log at its start (from
-0.21). PHP takes a disabled function away before any PHP
-code runs, the server's own included, and a request that reaches a line
-which calls it ends with "Call to undefined function". So a server writes a
-warning as it starts for each listed function that its own PHP code calls,
-with the classes that call it. For `move_uploaded_file`:
+0.21). PHP takes a disabled function away before any PHP code runs, the
+server's own included, and a request that reaches a line which calls it ends
+with "Call to undefined function". So a server writes a warning as it starts
+for each listed function that its own PHP code calls, with the classes that
+call it. For `move_uploaded_file`:
 
 ```
 level=WARN msg="disable_functions names a function that Cairo's own PHP code calls: a call of it ends with \"Call to undefined function\"" function=move_uploaded_file "called by"=Cairo\Http\UploadedFile

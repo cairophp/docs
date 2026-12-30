@@ -341,8 +341,8 @@ use Cairo\Http\{Request, Server};
 use Cairo\Http\Response;
 use Cairo\Pool;
 
-use function Native\Uptime\check;
 use function Cairo\handle;
+use function Native\Uptime\check;
 
 require __DIR__ . '/src/Sites.php';
 

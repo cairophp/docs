@@ -32,9 +32,9 @@ cairo run server.php
 ```
 
 The same `scripts()` works in fiber mode, where one thread runs many scripts
-at once (from 0.21):
-[Whole scripts in fiber mode](modes.md#whole-scripts-in-fiber-mode). This page
-is about classic mode, where a script has its thread for itself.
+at once (from 0.21): [Whole scripts in fiber
+mode](modes.md#whole-scripts-in-fiber-mode). This page is about classic mode,
+where a script has its thread for itself.
 
 `scripts($dir)` does what nginx's `try_files` and `fastcgi_split_path_info`
 do in front of PHP-FPM:
@@ -70,9 +70,9 @@ in a file that php.ini's `auto_prepend_file` names. What it sets on the
 server applies to every request: middleware, the deadline, cached routes,
 `sendfile()`.
 
-A program's `scripts()` and a folder are then served alike, as
-fast as PHP-FPM behind nginx: on a page that runs two MySQL queries, 4,997
-and 5,013 requests a second (16 threads, the same machine).
+A program's `scripts()` and a folder are then served alike, as fast as PHP-FPM
+behind nginx: on a page that runs two MySQL queries, 4,997 and 5,013 requests
+a second (16 threads, the same machine).
 
 Cairo's concurrency API (`Cairo\go()`, `async()`, `await()`, `select()`,
 `Cairo\sleep()`, `offload()`, `Cairo\Pool`) works in a script as in a
@@ -102,11 +102,11 @@ cairo run --listen :80 public/        # a front controller: Laravel, Slim, your 
 <!-- illustration: mode-plain -->
 
 Name the folder, not the file in it: `cairo run public/index.php` runs that
-page once and prints it, as `php public/index.php` does. (`cairo serve
-public/index.php`, the older command, serves the folder with that file as
-the front controller.) A Symfony app with `cairophp/symfony-runtime` is the
-exception: its front controller
-[starts a server itself](frameworks.md#symfony-through-its-front-controller).
+page once and prints it, as `php public/index.php` does.
+(`cairo serve public/index.php`, the older command, serves the folder with
+that file as the front controller.) A Symfony app with
+`cairophp/symfony-runtime` is the exception: its front controller [starts a
+server itself](frameworks.md#symfony-through-its-front-controller).
 
 The settings come from the command line, before the folder: `--listen`
 (default `:8080`), `--threads` (default: one per CPU core; size it as you
@@ -169,12 +169,13 @@ they would hold a PHP-FPM worker. The request's deadline
 that waits on a socket (PDO MySQL, streams) or in `sleep()`, which then throws
 `Cairo\Context\DeadlineExceeded`, so a stuck query does not keep its thread
 from the requests behind it. A wait inside curl or PDO PostgreSQL in the
-script itself is not cut short. All of this holds in a fiber that the
-script or one of its libraries makes itself (`new Fiber`), and after a
-`Context::run()` on the script's own stack. Cairo's concurrency API still works there:
-`Cairo\go()` and `async()` run a function in a fiber of the request, whose
-waits overlap, and `await()`, channels, `select()`, `offload()` and `Cairo\sleep()` let those fibers run
-while the script waits ([Concurrency API](concurrency.md)).
+script itself is not cut short. All of this holds in a fiber that the script
+or one of its libraries makes itself (`new Fiber`), and after a
+`Context::run()` on the script's own stack. Cairo's concurrency API still
+works there: `Cairo\go()` and `async()` run a function in a fiber of the
+request, whose waits overlap, and `await()`, channels, `select()`, `offload()`
+and `Cairo\sleep()` let those fibers run while the script waits ([Concurrency
+API](concurrency.md)).
 
 ## Database connections
 
@@ -208,11 +209,12 @@ times the request itself.
 
 ## WordPress
 
-WordPress 6.8 installs and runs in classic mode: the installer, the home
-page, posts, comments, search and feeds, logging in, the dashboard and its
-settings, pretty permalinks, the REST API, media uploads and wp-cron. Name its
-folder, or put `server.php` next to it, as above, and set `DB_HOST` in `wp-config.php` to your database. Set `WP_HOME` and
-`WP_SITEURL` if WordPress runs behind a proxy.
+WordPress 6.8 installs and runs in classic mode: the installer, the home page,
+posts, comments, search and feeds, logging in, the dashboard and its settings,
+pretty permalinks, the REST API, media uploads and wp-cron. Name its folder,
+or put `server.php` next to it, as above, and set `DB_HOST` in `wp-config.php`
+to your database. Set `WP_HOME` and `WP_SITEURL` if WordPress runs behind a
+proxy.
 
 Its home page and a post, on the same machine (2 cores for the server, 4 PHP
 workers each, the same `php.ini` with opcache, 16 connections, 5 alternating

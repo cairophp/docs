@@ -108,9 +108,9 @@ than the running server has), the old thread stays and serves on, and Cairo
 tries again after 1 s, 2 s, 4 s and so on, a minute at most. The log says
 `php thread not replaced` each time, with PHP's error above it.
 
-`Config::maxInFlight(requests: 100)` caps the requests each request thread holds at once.
-Requests over the cap wait in Go until one finishes, or until their own
-deadline. A waiting request costs a goroutine, not PHP memory.
+`Config::maxInFlight(requests: 100)` caps the requests each request thread
+holds at once. Requests over the cap wait in Go until one finishes, or until
+their own deadline. A waiting request costs a goroutine, not PHP memory.
 `examples/supervise` shows both. Which waiting request goes next when there
 are more of them than the server can run, and for how long one waits, is on
 the [overload](overload.md) page.
@@ -169,17 +169,16 @@ within `--drain`, while every server still serves.
 
 Then each PHP thread finishes what it still holds before it ends: a request
 whose client has left runs to its end, `finally` blocks included, and so does
-a task that
-[goes on after its request](context.md#a-task-that-goes-on-after-its-request).
-What PHP wrote to a `tls://` stream before it closed it is sent before the
-process ends (from 0.21). Once the grace time is over, the
-server exits with whatever is left.
+a task that [goes on after its
+request](context.md#a-task-that-goes-on-after-its-request). What PHP wrote to
+a `tls://` stream before it closed it is sent before the process ends (from
+0.21). Once the grace time is over, the server exits with whatever is left.
 
-A fatal error ends its whole thread: the requests that thread was running
-get 500, and Cairo starts a fresh thread. `exit()` in a handler ends its
-request alone, and what was echoed until then is the answer (from 0.21; before, it ended the thread too). `exit()` in a task ends the
-task, and in a callback of [`Context::defer()`](context.md) it still ends the
-thread.
+A fatal error ends its whole thread: the requests that thread was running get
+500, and Cairo starts a fresh thread. `exit()` in a handler ends its request
+alone, and what was echoed until then is the answer (from 0.21; before, it
+ended the thread too). `exit()` in a task ends the task, and in a callback of
+[`Context::defer()`](context.md) it still ends the thread.
 
 A running server keeps its own PHP files in a folder of the temporary
 directory (`cairo-runtime-*`, about half a megabyte) and removes it when it

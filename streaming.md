@@ -138,10 +138,9 @@ hint's alone: the answer names its own headers.
 
 ## Classic PHP: echo, flush() and friends
 
-What a handler echoes is its answer when it returns nothing (in
-[isolated mode](isolated-mode.md) and, from 0.21, in every
-mode), and the functions that PHP code already uses for streaming work as
-under any PHP server:
+What a handler echoes is its answer when it returns nothing (in [isolated
+mode](isolated-mode.md) and, from 0.21, in every mode), and the functions that
+PHP code already uses for streaming work as under any PHP server:
 
 ```php
 $http->get('/report', function (): void {
@@ -159,11 +158,11 @@ $http->get('/report', function (): void {
 | `headers_send(103)` | Sends the headers set with `header()` as Early Hints. Symfony's `Response::sendHeaders(103)` uses it |
 | `fastcgi_finish_request()` | Sends the answer written so far as the whole answer; the code after it runs on, with the database and everything else that waits |
 
-An answer that is never flushed is sent whole, with its length, up to 1 MiB.
-A longer one is streamed from there on.
-Once something was sent, a `Response` that the handler returns has no place
-left: it is dropped, and the log says so (from 0.21).
-Output grows no larger than 8 KiB before it is sent once a stream has begun.
+An answer that is never flushed is sent whole, with its length, up to 1 MiB. A
+longer one is streamed from there on. Once something was sent, a `Response`
+that the handler returns has no place left: it is dropped, and the log says so
+(from 0.21). Output grows no larger than 8 KiB before it is sent once a stream
+has begun.
 
 Work after the answer goes in `Context::defer()`, and it may wait as a
 handler may.

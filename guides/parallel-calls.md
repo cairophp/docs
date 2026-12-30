@@ -81,7 +81,7 @@ returns a `Task` at once. `await($task)` waits for its result, and
 <?php // server.php
 use Cairo\Context;
 use Cairo\Http\{Request, Response, Server};
-use function Cairo\{async, await, all};
+use function Cairo\{all, async, await};
 
 require __DIR__ . '/src/fetch.php';
 

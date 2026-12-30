@@ -14,8 +14,8 @@ browser, or `curl -N`, which prints a stream as it arrives.
 
 ```php
 <?php // server.php
+use Cairo\Http\{Events, Request, Response, Server, Stream, Topic};
 use Cairo\Middleware;
-use Cairo\Http\{Events, Request, Response, Stream, Topic, Server};
 
 $http = new Server(':8080');
 $http->use(Middleware::timeout(30));

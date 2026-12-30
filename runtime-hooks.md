@@ -44,16 +44,16 @@ queries hold no OS threads and no goroutines. With one PHP thread, 50 PDO querie
 
 An object in a cycle is freed by PHP's garbage collector, which runs its
 destructor wherever the collection happens, in the middle of any request's
-code. A wait in such a destructor (a `sleep()`, a read or a write of a
-stream, a connect, a query) holds the thread until it is over, and ends at
-the request's deadline: PHP gives the collector no way to let other fibers
-run meanwhile before PHP 8.4, and from then on it runs the destructor in a
-fiber of its own. A call there of an extension that
-[takes turns](nonblocking.md) is made without waiting for its turn. Cairo's
-own waits (`await()`, a channel, `Cairo\sleep()`) throw PHP's `FiberError`
-there before PHP 8.4, as `Fiber::suspend()` does. Release what waits (a
-connection, a statement) where the code is done with it, and leave nothing
-that waits to a destructor. From 0.21.
+code. A wait in such a destructor (a `sleep()`, a read or a write of a stream,
+a connect, a query) holds the thread until it is over, and ends at the
+request's deadline: PHP gives the collector no way to let other fibers run
+meanwhile before PHP 8.4, and from then on it runs the destructor in a fiber
+of its own. A call there of an extension that [takes turns](nonblocking.md) is
+made without waiting for its turn. Cairo's own waits (`await()`, a channel,
+`Cairo\sleep()`) throw PHP's `FiberError` there before PHP 8.4, as
+`Fiber::suspend()` does. Release what waits (a connection, a statement) where
+the code is done with it, and leave nothing that waits to a destructor. From
+0.21.
 
 ## A wait that the deadline ends closes its connection
 

@@ -46,12 +46,12 @@ command to it:
   in. `CAIRO_RUNTIME=docker` runs it so on Linux too.
 
 The runtime is a binary of its own: everything on these pages that says
-`cairo run` works with the CLI in front of it, and the
-runtime installed on its own (`install.sh` of cairophp/cairo, the image)
-still answers to `cairo` there. The CLI installs it as `cairo-runtime`, and
-the images have that name too, so the two never take each other's place on
-one machine. When another `cairo` comes first on the `PATH` (a runtime
-installed before), the CLI's install script says so.
+`cairo run` works with the CLI in front of it, and the runtime installed on
+its own (`install.sh` of cairophp/cairo, the image) still answers to `cairo`
+there. The CLI installs it as `cairo-runtime`, and the images have that name
+too, so the two never take each other's place on one machine. When another
+`cairo` comes first on the `PATH` (a runtime installed before), the CLI's
+install script says so.
 
 Outside an app (no `cairo.yml` here or above), `cairo run`, `serve`, `php`
 and `funcs` run on the newest runtime the CLI has installed, on Linux: so
@@ -107,12 +107,11 @@ runs Cairo 0.18.0 and later: an older release cannot read `cairo.yml`. A lock is
 a field that names another file, path or image is refused.
 
 Commit both files. A command writes the lock when it is missing, or when
-`cairo.yml` asks for another release or PHP than the lock has
-(`cairo: "0.22"` with a lock of 0.21.1). Every download is checked against
-the release's `SHA256SUMS` and its [attestation](#attestations), and the
-runtime of the lock against the lock before it runs. The runtimes are kept
-in `$CAIRO_HOME` (`~/.cairo` by default):
-`runtimes/v0.21.1/php8.4/cairo-runtime`.
+`cairo.yml` asks for another release or PHP than the lock has (`cairo: "0.22"`
+with a lock of 0.21.1). Every download is checked against the release's
+`SHA256SUMS` and its [attestation](#attestations), and the runtime of the lock
+against the lock before it runs. The runtimes are kept in `$CAIRO_HOME`
+(`~/.cairo` by default): `runtimes/v0.21.1/php8.4/cairo-runtime`.
 
 ### Attestations
 
@@ -231,14 +230,13 @@ cairo upgrade --cli       # the CLI itself, to its newest release
 ```
 
 `cairo upgrade` moves the app to another Cairo: `cairo.yml` (as precise as it
-was: `0.21` or `0.21.1`), `cairo.lock` and the runtime. The PHP version
-stays: the one `cairo.yml` names, or else the one the app ran on, and the
-release must have it. Then it publishes
-again the skills that the app published (the same folders, with the
-framework skills it had), requires the stubs of the new release where the
-app requires them, and says when the app's own runtime must be built again
-(`cairo build`). With no version it refuses to move the app to an older
-release or to the one it has.
+was: `0.21` or `0.21.1`), `cairo.lock` and the runtime. The PHP version stays:
+the one `cairo.yml` names, or else the one the app ran on, and the release
+must have it. Then it publishes again the skills that the app published (the
+same folders, with the framework skills it had), requires the stubs of the new
+release where the app requires them, and says when the app's own runtime must
+be built again (`cairo build`). With no version it refuses to move the app to
+an older release or to the one it has.
 
 Read the [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md)
 and [Upgrading](upgrading.md) before you move to another minor version.
@@ -343,12 +341,13 @@ the same way, and built with `docker-php-ext-install` with no network, in a
 stage that the image does not keep. It has no native functions.
 
 `cairo build` runs in Docker on every system, and needs Docker 23 or newer
-(BuildKit). From then on `cairo run`, `serve`, `php` and `funcs` run the
-app's runtime, and refuse to run when `build:`, the pins, the release or the PHP
+(BuildKit). From then on `cairo run`, `serve`, `php` and `funcs` run the app's
+runtime, and refuse to run when `build:`, the pins, the release or the PHP
 changed since it was built, or a file of a folder that `build:` names (the
 app's own extension, Go module or Rust package; hidden files and cargo's
-`target` do not count): `cairo build` again. The builder of Cairo 0.18 and older builds no
-extension, and the CLI says so: `cairo upgrade` first, or `--debian`.
+`target` do not count): `cairo build` again. The builder of Cairo 0.18 and
+older builds no extension, and the CLI says so: `cairo upgrade` first, or
+`--debian`.
 
 ## An image for the app
 

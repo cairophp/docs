@@ -141,8 +141,8 @@ before:
   waits for a query: they are looked at once that one sleeps too;
 - the script's own code in [classic mode](classic.md).
 
-It is always on and needs no setting. A script that is stuck
-this way ends with an error too.
+It is always on and needs no setting. A script that is stuck this way ends
+with an error too.
 
 ## async() and await()
 
@@ -151,7 +151,7 @@ holds the result, and `await()` returns it or throws what the task threw,
 which ends no request:
 
 ```php
-use function Cairo\{async, await, all};
+use function Cairo\{all, async, await};
 
 [$a, $b] = await(all([
     async(fn () => fetchUser($id)),
@@ -213,7 +213,7 @@ for a step that waits in the middle: read a value, wait for a query or an
 HTTP call, write the value back. `Cairo\Sync` has Go's:
 
 ```php
-use Cairo\Sync\{Mutex, Semaphore, Once, Cond};
+use Cairo\Sync\{Cond, Mutex, Once, Semaphore};
 
 $lock = new Mutex();
 $limit = new Semaphore(8);
@@ -285,7 +285,7 @@ A name makes a lock shared, as it does for a channel: `Mutex::named()`,
 the server.
 
 ```php
-use Cairo\Sync\{Mutex, Semaphore, Once};
+use Cairo\Sync\{Mutex, Once, Semaphore};
 
 // one task of the whole server rebuilds at a time
 $http->post('/rebuild', function (): Response {
@@ -586,11 +586,10 @@ thread's other fibers run and goes on after them. `Cairo\keepTurn()` keeps
 the calling fiber's turn until its next wait, for the few lines that read a
 value the thread's requests share, compute and write it back.
 
-All of this is the scheduler of a PHP thread, and a
-[script](cli.md) has it too: the script is the thread's one
-request. Where none runs, inside an `offload()` job and in a script's
-shutdown functions, `go()` and `async()` run their task to the end before
-they return (what it throws leaves `go()`),
+All of this is the scheduler of a PHP thread, and a [script](cli.md) has it
+too: the script is the thread's one request. Where none runs, inside an
+`offload()` job and in a script's shutdown functions, `go()` and `async()` run
+their task to the end before they return (what it throws leaves `go()`),
 `offload()` runs the job in place and `sleep()` blocks: the same code works,
 one step after the other. A `Channel` that would have to wait there throws a
 `LogicException`.

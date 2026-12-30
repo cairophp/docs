@@ -255,7 +255,7 @@ script of a folder, and as a script of its own:
 
 ```php
 use Cairo\{Channel, Context};
-use function Cairo\{async, await, all, sleep, select, offload};
+use function Cairo\{all, async, await, offload, select, sleep};
 
 $tasks = [async(fn () => sleep(0.2)), async(fn () => sleep(0.2)), async(fn () => sleep(0.2))];
 foreach ($tasks as $task) { await($task); }                        // 200 ms in all

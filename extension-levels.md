@@ -286,25 +286,23 @@ What stands behind each row:
   LDAP library locks the handle across its wait, and the second fiber waits
   for that lock on the thread itself. Taking turns, a shared handle works.
 - **sqlite3 and PDO SQLite.** The one wait in SQLite is for a database that
-  another connection has locked, up to the busy timeout (a minute with
-  PDO's default). From 0.21 it suspends only its fiber, with
-  no line of yours: 50 requests on one thread that waited for a lock held
-  for 1 s were done after 1.1 s, and a request's deadline ends the wait. Up
-  to 0.20.0 that wait held the thread, and a request of the same thread
-  that had the lock could not give it back: both stood still until the busy
-  timeout. Reading, writing and syncing the file is disk work and stays on
-  the thread. A line of yours changes that for the syncs, and each commit
-  then costs more: 1.0 to 1.3 ms, against 0.7 ms.
-  Taking turns orders the writers: five that queue at the gate were done in
-  443 ms, against 839 ms for five that ask SQLite again and again. But a
-  request that keeps a transaction open across another wait then waits at
-  the gate for the one that waits for its lock
-  ([a lock that outlives a call](nonblocking.md#a-lock-that-outlives-a-call)).
-  At the concurrent level a connection that fibers share fails with errors
-  such as `no such table`.
-  **Connections that share a cache** (`cache=shared` in the name, or an
-  `ATTACH` with it) are the exception: once the process has opened one,
-  SQLite's waits hold the thread, at every level. Such connections have a
+  another connection has locked, up to the busy timeout (a minute with PDO's
+  default). From 0.21 it suspends only its fiber, with no line of yours: 50
+  requests on one thread that waited for a lock held for 1 s were done after
+  1.1 s, and a request's deadline ends the wait. Up to 0.20.0 that wait held
+  the thread, and a request of the same thread that had the lock could not
+  give it back: both stood still until the busy timeout. Reading, writing and
+  syncing the file is disk work and stays on the thread. A line of yours
+  changes that for the syncs, and each commit then costs more: 1.0 to 1.3 ms,
+  against 0.7 ms. Taking turns orders the writers: five that queue at the gate
+  were done in 443 ms, against 839 ms for five that ask SQLite again and
+  again. But a request that keeps a transaction open across another wait then
+  waits at the gate for the one that waits for its lock ([a lock that outlives
+  a call](nonblocking.md#a-lock-that-outlives-a-call)). At the concurrent
+  level a connection that fibers share fails with errors such as
+  `no such table`. **Connections that share a cache** (`cache=shared` in the
+  name, or an `ATTACH` with it) are the exception: once the process has opened
+  one, SQLite's waits hold the thread, at every level. Such connections have a
   lock inside SQLite in common, which a second fiber would wait for on the
   thread, for good; up to 0.20.0 a line of yours for SQLite could freeze the
   thread that way.
@@ -436,9 +434,9 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
 - **couchbase, cassandra, ibm_db2, PDO Informix.** They need a cluster or
   a server that was not at hand.
 - **Sessions** (`session_start()`) need no entry of yours: each request has
-  its own [in every mode](modes.md#sessions-in-fiber-mode), and the wait for
-  a session's file is on the fiber (from 0.21; before, fiber
-  mode refused sessions).
+  its own [in every mode](modes.md#sessions-in-fiber-mode), and the wait for a
+  session's file is on the fiber (from 0.21; before, fiber mode refused
+  sessions).
 
 ## What no entry covers
 

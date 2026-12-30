@@ -123,10 +123,10 @@ that wait on the database at once, and not so many that MySQL runs out of
 connections.
 
 **Or many pages on each thread.** Leave out `->concurrency('classic')` and
-`->threads(16)`, and the same `scripts()` runs in
-[fiber mode](../modes.md#whole-scripts-in-fiber-mode) (from 0.21): a page that waits for MySQL or for another site's API holds no
-thread. It is new, and classic mode has run WordPress for longer: try your
-plugins on it first.
+`->threads(16)`, and the same `scripts()` runs in [fiber
+mode](../modes.md#whole-scripts-in-fiber-mode) (from 0.21): a page that waits
+for MySQL or for another site's API holds no thread. It is new, and classic
+mode has run WordPress for longer: try your plugins on it first.
 
 ## 3. Faster pages
 
@@ -146,7 +146,7 @@ there in every script, with nothing to install. A plugin or a page that
 calls three APIs can call them at once:
 
 ```php
-use function Cairo\{async, await, all};
+use function Cairo\{all, async, await};
 
 [$weather, $news] = await(all([
     async(fn () => wp_remote_get('https://api.example.com/weather')),

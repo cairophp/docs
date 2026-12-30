@@ -153,8 +153,8 @@ exercise the app (its test suite, or a load test) with it on.
 `examples/leaks` has a static that leaks, a growing list, a cache and a
 registered static.
 
-Where two requests really used one static at the same time,
-[`cairo run --race`](races.md) names the lines of code that did.
+Where two requests really used one static at the same time, [`cairo run
+--race`](races.md) names the lines of code that did.
 
 ## Worlds: several booted apps on one thread
 

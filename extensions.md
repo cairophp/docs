@@ -58,15 +58,15 @@ threads load the same.
 
 The same goes for `php8.3`, `php8.5` and `php8.6`. The image starts as the
 Alpine one does ([Docker](docker.md#an-image-for-your-app)): it starts
-`server.php` in `/app`, as the user `cairo`. `php` in it is the
-`php` image's own command line, not Cairo's: run the app's commands with
-`cairo run`, as in `docker run --rm my-app run artisan migrate`, where `run`
-is the argument that the image's `cairo` takes.
+`server.php` in `/app`, as the user `cairo`. `php` in it is the `php` image's
+own command line, not Cairo's: run the app's commands with `cairo run`, as in
+`docker run --rm my-app run artisan migrate`, where `run` is the argument that
+the image's `cairo` takes.
 
-The `php` image has fewer extensions than the release binary. It has
-opcache (Cairo loads it), curl, openssl, sodium and PDO with SQLite, but not
-mbstring, intl, gd, zip, bcmath, pcntl, mysqli or PDO MySQL until you add
-them; Cairo's native image adds `pdo_pgsql`. `cairo run -m` lists what yours has.
+The `php` image has fewer extensions than the release binary. It has opcache
+(Cairo loads it), curl, openssl, sodium and PDO with SQLite, but not mbstring,
+intl, gd, zip, bcmath, pcntl, mysqli or PDO MySQL until you add them; Cairo's
+native image adds `pdo_pgsql`. `cairo run -m` lists what yours has.
 
 ## The glibc binary
 
@@ -101,12 +101,11 @@ cairo run -d extension=redis -m | grep redis
 ```
 
 `make install` puts the `.so` in the kit's extension directory, where
-`extension=redis` finds it by name; an absolute path works from anywhere.
-To load it everywhere, in servers and in scripts, put `extension=redis`
-in `/opt/cairo/php8.5/lib/php.ini`, the php.ini the binary reads when none
-is named. Another one goes with `--php-ini` or `CAIRO_PHP_INI`
-([PHP settings](building.md)). The binary never reads the system PHP's
-php.ini.
+`extension=redis` finds it by name; an absolute path works from anywhere. To
+load it everywhere, in servers and in scripts, put `extension=redis` in
+`/opt/cairo/php8.5/lib/php.ini`, the php.ini the binary reads when none is
+named. Another one goes with `--php-ini` or `CAIRO_PHP_INI` ([PHP
+settings](building.md)). The binary never reads the system PHP's php.ini.
 
 A library that the extension links (imagick's ImageMagick, for example) is
 the system's, as for any extension. One that the binary has inside it too,

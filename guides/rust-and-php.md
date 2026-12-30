@@ -394,8 +394,8 @@ use Cairo\Http\{Request, Server};
 use Cairo\Http\Response;
 use Cairo\Pool;
 
-use function Native\Uptime\check;
 use function Cairo\handle;
+use function Native\Uptime\check;
 
 require __DIR__ . '/src/Sites.php';
 
@@ -562,8 +562,8 @@ machine). That is why `check_all` makes two calls a round, one for the list
 and one for all the results, and not one per site.
 
 The PHP thread is free while Rust waits: on a server with one PHP thread
-(`--threads 1`), 20 checks at once of a site that answers
-after a second took 1.07 seconds together.
+(`--threads 1`), 20 checks at once of a site that answers after a second took
+1.07 seconds together.
 
 [Native functions in Rust](../native-functions-rust.md) has the rest:
 `quick` functions, which never wait and are called straight from the PHP

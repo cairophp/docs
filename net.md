@@ -30,19 +30,18 @@ $dns->lookupMX('example.com');   // also lookupHost/IPv4/IPv6/Addr/CNAME/TXT/NS/
 `tls` dials take the options of PHP's `ssl` stream context that Go follows,
 with PHP's meaning ([the table](tls.md#the-contexts-ssl-options)):
 `verify_peer`, `verify_peer_name`, `allow_self_signed`, `verify_depth`,
-`peer_name`, `peer_fingerprint`, `cafile`, `capath`, `local_cert`,
-`local_pk`, `passphrase`, `SNI_enabled`, `SNI_server_name`,
-`min_proto_version`, `max_proto_version` and `alpn_protocols`. Any other
-option throws. Where neither `cafile` nor `capath` is given, php.ini's
-`openssl.cafile` and `openssl.capath` are taken, as for a stream (from
-0.21). A file name among them is read as a stream's is
-([the same section](tls.md#the-contexts-ssl-options)): a relative one from
-the working directory, and `local_cert` and `local_pk` from inside
-`open_basedir`. The `cert`
-and the `key` of `listen('tls', ...)` are read by the same two rules (from
-0.21). Failures
-throw `Cairo\Net\NetException` with a `kind` (`dial`, `tls`, `timeout`,
-`closed`, `eof`, `not_found`, ...); `TimeoutException` for timeouts.
+`peer_name`, `peer_fingerprint`, `cafile`, `capath`, `local_cert`, `local_pk`,
+`passphrase`, `SNI_enabled`, `SNI_server_name`, `min_proto_version`,
+`max_proto_version` and `alpn_protocols`. Any other option throws. Where
+neither `cafile` nor `capath` is given, php.ini's `openssl.cafile` and
+`openssl.capath` are taken, as for a stream (from 0.21). A file name among
+them is read as a stream's is ([the same
+section](tls.md#the-contexts-ssl-options)): a relative one from the working
+directory, and `local_cert` and `local_pk` from inside `open_basedir`. The
+`cert` and the `key` of `listen('tls', ...)` are read by the same two rules
+(from 0.21). Failures throw `Cairo\Net\NetException` with a `kind` (`dial`,
+`tls`, `timeout`, `closed`, `eof`, `not_found`, ...); `TimeoutException` for
+timeouts.
 
 A read takes 16 MiB at most (`read()`, `readExactly()`, `readLine()`,
 `readFrom()`), and a longer one throws. The bytes of a read are Go's memory

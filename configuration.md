@@ -60,16 +60,14 @@ a working app with one.
   `app.entry`. The runtime does not look in the directories above; the
   [CLI](cairo-cli.md) does, and names the file it found.
 - PHP's command line in that directory (`cairo run -r`, `cairo php`) starts
-  with the file's php.ini and its
-  `ini:` settings, before its own `-d` options, when the file belongs to
-  you or to root, and is a file (not a FIFO or a device) reached through a
-  link only that you or root made (name another user's with
-  `CAIRO_CONFIG`). `cairo admin` takes the socket from the same file under
-  the same rule. The PHP that
-  the script starts (`PHP_BINARY`) goes by the same file, and reads it
-  under the same rule again: a file that someone else put in its place
-  meanwhile is refused there too. A file that the script names in
-  `CAIRO_CONFIG` for it is read as any named file.
+  with the file's php.ini and its `ini:` settings, before its own `-d`
+  options, when the file belongs to you or to root, and is a file (not a FIFO
+  or a device) reached through a link only that you or root made (name another
+  user's with `CAIRO_CONFIG`). `cairo admin` takes the socket from the same
+  file under the same rule. The PHP that the script starts (`PHP_BINARY`) goes
+  by the same file, and reads it under the same rule again: a file that
+  someone else put in its place meanwhile is refused there too. A file that
+  the script names in `CAIRO_CONFIG` for it is read as any named file.
 - The binary run as PHP itself (installed as `php`, as in the images, or
   started with PHP's own arguments) reads only the file that
   `CAIRO_CONFIG` names, never one in the directory it runs in: `php -l`
@@ -203,11 +201,13 @@ served on the file's HTTP server, and what the file sets wins over their own
 options.
 
 - **Laravel** ([cairophp/laravel](https://github.com/cairophp/laravel) 0.5):
-  its published `server.php` takes the file's server, and the file's `threads`, limits, `app.mode` and `public_dir` win over
-  `config/cairo.php`. Octane's driver
+  its published `server.php` takes the file's server, and the file's
+  `threads`, limits, `app.mode` and `public_dir` win over `config/cairo.php`.
+  Octane's driver
   ([cairophp/laravel-octane](https://github.com/cairophp/octane)) does the
   same over Octane's options, in both modes.
-- **Symfony** ([cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime)):
-  `cairo run` in the app's directory serves `public/index.php` on the
-  file's server, and the file wins over the runtime's options. With
+- **Symfony**
+  ([cairophp/symfony-runtime](https://github.com/cairophp/symfony-runtime)):
+  `cairo run` in the app's directory serves `public/index.php` on the file's
+  server, and the file wins over the runtime's options. With
   `app.mode: fibers` the app's sessions must be its requests' own.

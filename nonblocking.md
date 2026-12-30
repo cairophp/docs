@@ -103,10 +103,11 @@ own for instance, blocks the thread as before until
   streams and never held the thread. Listed, a client that the tasks of a
   request share gives each task its own reply
   ([measured](extension-levels.md#phpredis-on-a-client-that-tasks-share)).
-- **SQLite is on it for its waits for a lock alone**, from 0.21. A request that waits until another connection has given its lock
-  back suspends only its fiber. Reading, writing and syncing the file is
-  disk work, and stays on the thread
-  ([how it behaves](extension-levels.md#extensions-with-waits-of-their-own)).
+- **SQLite is on it for its waits for a lock alone**, from 0.21. A request
+  that waits until another connection has given its lock back suspends only
+  its fiber. Reading, writing and syncing the file is disk work, and stays on
+  the thread ([how it
+  behaves](extension-levels.md#extensions-with-waits-of-their-own)).
 - **dba is not on it.** Its waits are for a file as well, and no level made
   it faster.
 - **[`blocking()`](#turning-it-off) takes an extension off**, and its waits
@@ -373,12 +374,12 @@ request's deadline ends B's call.
 
 <!-- illustration: levels-lock -->
 
-Measured with SQLite listed to take turns and a busy timeout of 2 s: B
-failed with `database is locked` after 2,005 ms, and A committed after that.
-With `concurrent: true` and a connection for each request, B wrote after
-335 ms. With no line of yours SQLite behaves like that too, from 0.21: B waits on its own connection and A can commit. Up to 0.20.0, SQLite
-with no entry had the same outcome as with taking turns, and the whole
-thread stood still as well.
+Measured with SQLite listed to take turns and a busy timeout of 2 s: B failed
+with `database is locked` after 2,005 ms, and A committed after that. With
+`concurrent: true` and a connection for each request, B wrote after 335 ms.
+With no line of yours SQLite behaves like that too, from 0.21: B waits on its
+own connection and A can commit. Up to 0.20.0, SQLite with no entry had the
+same outcome as with taking turns, and the whole thread stood still as well.
 
 It takes two requests on the same thread, and a wait of another kind inside
 a transaction. Three ways out:

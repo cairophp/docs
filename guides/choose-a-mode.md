@@ -6,10 +6,10 @@ line that turns it on and the guide that walks you through it.
 
 ## Four questions
 
-**1. Is it a command, a queue worker or a script you run by hand?**
-Then it is no server at all: `cairo run job.php` runs it once, from top to
-bottom. Its waits still overlap when it uses `Cairo\go()`.
-Go to [Commands and workers](workers.md).
+**1. Is it a command, a queue worker or a script you run by hand?** Then it is
+no server at all: `cairo run job.php` runs it once, from top to bottom. Its
+waits still overlap when it uses `Cairo\go()`. Go to [Commands and
+workers](workers.md).
 
 **2. Is it a set of PHP files that the web server runs one by one**
 (WordPress, Drupal 7, phpBB, a folder of scripts), or a front controller
@@ -59,11 +59,10 @@ Nothing to turn on. Start with [Your first app](first-app.md).
 | `go()`, `async()`, `offload()` | yes | yes | yes | yes |
 | Fit for | APIs, gRPC, streams, many waits | frameworks | WordPress, script apps | commands, workers |
 
-In **every** mode a request can do several things at once with
-`Cairo\go()`, and a hooked wait (PDO on MySQL and
-PostgreSQL, curl, PHP streams, `sleep()`) suspends only the fiber that
-waits. What changes is whether other *requests* run on the thread
-meanwhile: in fiber mode they do.
+In **every** mode a request can do several things at once with `Cairo\go()`,
+and a hooked wait (PDO on MySQL and PostgreSQL, curl, PHP streams, `sleep()`)
+suspends only the fiber that waits. What changes is whether other *requests*
+run on the thread meanwhile: in fiber mode they do.
 
 ## Is my code fiber-safe?
 
@@ -111,10 +110,9 @@ of one request.
 ## Can I mix them?
 
 The mode is the program's, and it holds for every server that the program
-starts, HTTP and gRPC. A route can still do its own
-work in parallel in any mode. To run a legacy part in isolated mode
-beside a new API in fiber mode, run them as two programs on two ports
-behind your proxy.
+starts, HTTP and gRPC. A route can still do its own work in parallel in any
+mode. To run a legacy part in isolated mode beside a new API in fiber mode,
+run them as two programs on two ports behind your proxy.
 
 ## Next
 

@@ -22,8 +22,9 @@ What happens then depends on what runs:
 A program runs once, from its first line, so new code of it needs a new
 start:
 
-1. It stops as on SIGTERM: the requests in flight get their answers, with
-   the code they began with ([Stopping the server](supervision.md#stopping-the-server)).
+1. It stops as on SIGTERM: the requests in flight get their answers, with the
+   code they began with ([Stopping the
+   server](supervision.md#stopping-the-server)).
 2. It starts again under the same process id, with the same options.
 
 Between the two nothing listens, so new connections are refused for as long
@@ -76,9 +77,9 @@ cairo run --watch-path src --watch-path config --watch-path .env server.php
 `--watch` looks at the directory of the file and everything under it, or at
 the directory above it when that one has the `composer.json` and the file's
 does not: a front controller such as Symfony's `public/index.php` is served
-from a directory below the app's code.
-`--watch-path` names the directories and files to look at instead, and can be
-repeated; the file itself is always watched.
+from a directory below the app's code. `--watch-path` names the directories
+and files to look at instead, and can be repeated; the file itself is always
+watched.
 
 Under a directory, Cairo watches the files a PHP app is made of: `*.php`,
 `*.twig`, `*.yaml`, `*.yml`, `.env`, `.env.*` and `composer.lock`. It leaves

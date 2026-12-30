@@ -60,9 +60,9 @@ uses one, `session.auto_start`, the settings of `php.ini`. A save handler
 (`session_set_save_handler()`) stays the thread's once it is set, in
 `server.php` or by the first request that needs it. PHP sends the session's
 cookie with `header()`, so it reaches the client from a handler that answers
-with what it echoed, and, from 0.21, beside an answer that the
-handler returns. A framework's own session (Laravel's, Symfony's) puts its
-cookie on the response itself.
+with what it echoed, and, from 0.21, beside an answer that the handler
+returns. A framework's own session (Laravel's, Symfony's) puts its cookie on
+the response itself.
 
 The session is stored by the time the client has the answer, so the
 visitor's next request finds it on whichever thread it lands, also in a

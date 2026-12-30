@@ -7,9 +7,10 @@ in its thread-safe (ZTS) build. This page says what such an extension needs
 from Cairo, and how to set up Datadog's tracer in each
 [mode](modes.md).
 
-Cairo has traces of its own too: [`Config::tracing()`](observability.md#tracing)
-sends a span for every request with OTLP, with no extension, and a Datadog
-Agent [takes OTLP](https://docs.datadoghq.com/opentelemetry/otlp_ingest_in_the_agent/).
+Cairo has traces of its own too:
+[`Config::tracing()`](observability.md#tracing) sends a span for every request
+with OTLP, with no extension, and a Datadog Agent [takes
+OTLP](https://docs.datadoghq.com/opentelemetry/otlp_ingest_in_the_agent/).
 That is the lighter way when a span for each request is all you need. The
 extension adds the spans inside PHP: each query, each HTTP call, the
 framework's steps.

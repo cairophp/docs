@@ -22,9 +22,10 @@ docker build -t my-app .
 docker run --rm -p 8080:8080 my-app
 ```
 
-The image is the release's static binary on Alpine. It runs
-your `server.php` in `/app`, as the user `cairo` (uid 1000), not root. `server.php` must listen on all interfaces (`':8080'`, not
-`'127.0.0.1:8080'`), or the published port reaches nothing.
+The image is the release's static binary on Alpine. It runs your `server.php`
+in `/app`, as the user `cairo` (uid 1000), not root. `server.php` must listen
+on all interfaces (`':8080'`, not `'127.0.0.1:8080'`), or the published port
+reaches nothing.
 
 With Composer dependencies, install them in a build stage, so the image
 gets `vendor/` and no Composer:
@@ -131,18 +132,17 @@ CPU limit that is the limit, not the host's CPUs
   requests (the p99 of the metrics) as you raise it.
 
 `Config::offloadThreads()` is for `offload()` jobs, as many as the request
-threads by default.
-By default an offload thread loads your app when its first job comes, so an
-app without `offload()` pays nothing for them, and the first job on each
-thread waits for the app's boot there. Name a number and they load the app
-as the server starts, as the request threads do.
-Each request has its own `memory_limit`, and in fiber mode a thread runs many
-at a time. Requests wait before they fill the machine: once the PHP threads
-have three quarters of the container's memory together
-([When memory is almost full](../overload.md#when-memory-is-almost-full)). So
-give the container a memory limit, and Cairo keeps to it. In isolated and
-classic mode a thread has one request at a time, and the machine needs about
-threads times `memory_limit` at the worst.
+threads by default. By default an offload thread loads your app when its first
+job comes, so an app without `offload()` pays nothing for them, and the first
+job on each thread waits for the app's boot there. Name a number and they load
+the app as the server starts, as the request threads do. Each request has its
+own `memory_limit`, and in fiber mode a thread runs many at a time. Requests
+wait before they fill the machine: once the PHP threads have three quarters of
+the container's memory together ([When memory is almost
+full](../overload.md#when-memory-is-almost-full)). So give the container a
+memory limit, and Cairo keeps to it. In isolated and classic mode a thread has
+one request at a time, and the machine needs about threads times
+`memory_limit` at the worst.
 
 Recycle threads if your app or an extension leaks memory:
 

@@ -1,10 +1,9 @@
 # Commands and queue workers
 
 `cairo run` runs more than servers: scripts, migrations, `artisan`,
-`bin/console` and Composer run with the PHP inside the binary.
-You will run a few commands, then write a queue worker on PostgreSQL that
-works on four jobs at once in one process and stops cleanly when it is
-told to.
+`bin/console` and Composer run with the PHP inside the binary. You will run a
+few commands, then write a queue worker on PostgreSQL that works on four jobs
+at once in one process and stops cleanly when it is told to.
 
 **You need:** Cairo ([Your first app](first-app.md) installs it) and the
 PostgreSQL database of [A REST API on PostgreSQL](rest-api.md), with the
@@ -146,9 +145,9 @@ four. What makes it work:
   holds for curl, sockets and PHP's streams, so a real `sendEmail()` with
   an SMTP or HTTP client behaves the same way.
 - **The signal arrives on a channel.** `Signal::notify()` sends it there, as
-  in Go, and the main script, which waits for it, does the stopping: the
-  loops finish the job in hand and end
-  ([Stop it yourself](../programs.md#stop-it-yourself)).
+  in Go, and the main script, which waits for it, does the stopping: the loops
+  finish the job in hand and end ([Stop it
+  yourself](../programs.md#stop-it-yourself)).
 - **`FOR UPDATE SKIP LOCKED`** lets the loops, and several worker
   processes, take jobs from one table without taking the same one twice.
 

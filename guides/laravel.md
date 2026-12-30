@@ -131,8 +131,8 @@ What differs from isolated mode:
 - Output a request `echo`es instead of returning a response goes to the
   server's output, not to its client. `dd()` shows its page in the browser
   (from 0.21).
-- `$_SERVER`, `$_GET` and the other superglobals are the request's own (from 0.21). With 0.20.0 and older, read the request through
-  `request()`.
+- `$_SERVER`, `$_GET` and the other superglobals are the request's own (from
+  0.21). With 0.20.0 and older, read the request through `request()`.
 - Laravel's `file` session driver cleans old sessions inside a request now
   and then (`lottery` in `config/session.php`, 2 requests in 100): it walks
   the whole sessions folder. With a very large folder that is one long

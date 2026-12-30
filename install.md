@@ -25,17 +25,17 @@ cairo version
 ```
 
 The script picks the binary for your machine and checks it against the
-release's `SHA256SUMS` before it installs anything, and against the
-release's attestation (below) where GitHub's CLI, `gh`, is installed and
-signed in. Where it cannot check that, it says so and installs;
-`CAIRO_REQUIRE_ATTESTATION=1` makes it refuse instead. A release after
-0.18.0 that shows no attestation is refused with or without `gh`, because
-each of them has one (`CAIRO_REQUIRE_ATTESTATION=0` installs it all the
-same). A release up to 0.18.0 has none: the script installs it only with
-the `SHA256SUMS` it was published with, whose SHA-256 it carries, whatever
-`CAIRO_REQUIRE_ATTESTATION` says. `CAIRO_PHP=8.4` picks
-the binary with PHP 8.4, `CAIRO_VERSION=v0.21.0` a release and
-`CAIRO_INSTALL_DIR` another directory:
+release's `SHA256SUMS` before it installs anything, and against the release's
+attestation (below) where GitHub's CLI, `gh`, is installed and signed in.
+Where it cannot check that, it says so and installs;
+`CAIRO_REQUIRE_ATTESTATION=1` makes it refuse instead. A release after 0.18.0
+that shows no attestation is refused with or without `gh`, because each of
+them has one (`CAIRO_REQUIRE_ATTESTATION=0` installs it all the same). A
+release up to 0.18.0 has none: the script installs it only with the
+`SHA256SUMS` it was published with, whose SHA-256 it carries, whatever
+`CAIRO_REQUIRE_ATTESTATION` says. `CAIRO_PHP=8.4` picks the binary with PHP
+8.4, `CAIRO_VERSION=v0.21.0` a release and `CAIRO_INSTALL_DIR` another
+directory:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/cairophp/cairo/main/install.sh | CAIRO_PHP=8.4 bash
@@ -109,17 +109,18 @@ the stubs package ([IDE and static analysis](ide.md)).
 
 - **Fiber safety.** Requests on a thread share globals and static properties.
   In the default fiber mode, keep request state on `Request` and `Context`.
-  The superglobals and PHP's session are each request's own (from 0.21; before, fiber mode did not fill the superglobals and refused
+  The superglobals and PHP's session are each request's own (from 0.21;
+  before, fiber mode did not fill the superglobals and refused
   `session_start()`). Run code that keeps the request in global variables or
   singletons with `->concurrency('isolated')`.
 - **Blocking extensions.** The runtime hooks cover sleep, PHP streams and
   sockets, DNS, curl, `pgsql:`, `stream_select()`, child processes and file
-  locks, and the C extensions that Cairo
-  [lists once they are loaded](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)
+  locks, and the C extensions that Cairo [lists once they are
+  loaded](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)
   (memcached, amqp, the MongoDB driver, ext-sockets and more). Another C
-  extension that opens its own sockets blocks the whole thread until the
-  app lists it with [`nonBlocking()`](nonblocking.md);
-  `Config::detectBlocking()` names the ones that do.
+  extension that opens its own sockets blocks the whole thread until the app
+  lists it with [`nonBlocking()`](nonblocking.md); `Config::detectBlocking()`
+  names the ones that do.
 - **Extensions.** The default release binary has a fixed set of extensions
   ([Building](building.md)) and cannot load others (`dl()` is off). For
   phpredis, imagick, mongodb and other PECL extensions, use the glibc binary

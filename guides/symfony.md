@@ -47,15 +47,14 @@ level=INFO msg="http server listening" addr=0.0.0.0:8080 routes=1 tls=false
 ```
 
 `http://localhost:8080/` shows Symfony's welcome page. What happened:
-`public/index.php` hands the app to Symfony's runtime, and Cairo's
-runtime started an HTTP server for the kernel, with
-`public/` as the document root: files there are sent by Go, every other
-path goes to the kernel. A PHP thread boots the kernel once and keeps it,
-and Symfony resets the services that
-hold a request's state (`kernel.reset`) before each request. The runtime
-serves in **fiber mode**: a thread runs several requests at once, each with
-a kernel of its own, and while one waits on the database or an HTTP call
-the others run (step 4).
+`public/index.php` hands the app to Symfony's runtime, and Cairo's runtime
+started an HTTP server for the kernel, with `public/` as the document root:
+files there are sent by Go, every other path goes to the kernel. A PHP thread
+boots the kernel once and keeps it, and Symfony resets the services that hold
+a request's state (`kernel.reset`) before each request. The runtime serves in
+**fiber mode**: a thread runs several requests at once, each with a kernel of
+its own, and while one waits on the database or an HTTP call the others run
+(step 4).
 
 Nothing else changes: `bin/console`, your tests and PHP-FPM use Symfony's own runtime with the same front controller.
 
@@ -153,13 +152,12 @@ static property or a global is the thread's, though:
 
 ### Sessions
 
-PHP has one session for a thread, which requests side by side cannot
-share. The package brings a bundle, `Cairo\Symfony\CairoSymfonyBundle`,
-that gives each request a session of its own: Symfony's session service as
-it is, with the cookie, the lifetime and the save handler of
-`framework.session`. Symfony Flex registered it in `config/bundles.php`
-when you installed the package, so the skeleton's sessions work as they
-are:
+The package brings a bundle, `Cairo\Symfony\CairoSymfonyBundle`, that gives
+each request a session of its own, also where requests run side by side:
+Symfony's session service as it is, with the cookie, the lifetime and the save
+handler of `framework.session`. Symfony Flex registered it in
+`config/bundles.php` when you installed the package, so the skeleton's
+sessions work as they are:
 
 ```php
 <?php // src/Controller/VisitsController.php
@@ -215,9 +213,9 @@ write a `server.php` that serves the kernel itself:
 
 ```php
 <?php // server.php
+use App\Kernel;
 use Cairo\Config;
 use Cairo\Http\Server;
-use App\Kernel;
 use Cairo\Middleware;
 use Symfony\Component\Dotenv\Dotenv;
 use function Cairo\go;

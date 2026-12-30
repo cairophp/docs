@@ -34,8 +34,8 @@ Options stand before the file. What follows the file is the program's own
 `$argv`.
 
 PHP's own options work as they do for `php`: `-d name=value` for a setting,
-`-r CODE`, `-l FILE`, `-v`, `-m`, `-i`, `--ini` and `--ri NAME`
-([PHP command line](cli.md#options)).
+`-r CODE`, `-l FILE`, `-v`, `-m`, `-i`, `--ini` and `--ri NAME` ([PHP command
+line](cli.md#options)).
 
 The others are for the servers:
 
@@ -97,11 +97,11 @@ cairo php -v
 cairo php artisan migrate
 ```
 
-`cairo run` runs the same scripts, with opcache and its JIT on. The binary
-is also PHP when it is started under the name `php` (a link named `php`, as
-the official image has) or with PHP's own arguments.
-[PHP command line](cli.md) has the details: signals, the `php.ini` it reads,
-and programs with an event loop of their own.
+`cairo run` runs the same scripts, with opcache and its JIT on. The binary is
+also PHP when it is started under the name `php` (a link named `php`, as the
+official image has) or with PHP's own arguments. [PHP command line](cli.md)
+has the details: signals, the `php.ini` it reads, and programs with an event
+loop of their own.
 
 ## `cairo gen`
 
@@ -110,10 +110,9 @@ cairo gen [--out gen] [-I DIR]... file.proto...
 ```
 
 Writes PHP classes for the messages, and for each service an interface, a
-client and the compiled `.proto` file, from `.proto` files
-([gRPC](grpc.md)). It writes nothing
-when two of the classes would be one to PHP, whose class names have no case
-(from 0.21).
+client and the compiled `.proto` file, from `.proto` files ([gRPC](grpc.md)).
+It writes nothing when two of the classes would be one to PHP, whose class
+names have no case (from 0.21).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -190,11 +189,11 @@ cairo admin logs [-f]
 ## `cairo version`
 
 Prints the version: `cairo v0.21.0`. From 0.14, a binary that the
-[builder](native-functions.md#building-a-binary-with-your-functions) made
-also lists the Go modules that were added to it, each with its version and
+[builder](native-functions.md#building-a-binary-with-your-functions) made also
+lists the Go modules that were added to it, each with its version and
 checksum. A binary whose PHP was compiled with a profile, as a release's is,
-names it on the line after the version, `PHP profile:`
-([one static binary](building.md#one-static-binary)).
+names it on the line after the version, `PHP profile:` ([one static
+binary](building.md#one-static-binary)).
 
 ## Environment variables
 

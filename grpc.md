@@ -33,9 +33,9 @@ $grpc->service(Greeter::class);
 A [program](programs.md) (`cairo run`) makes the server itself, with
 `new Cairo\Grpc\Server(':9000')`, which has the same methods.
 
-The class is all that `service()` needs (from 0.21): the
-interface it implements names the service, and the generated code has the
-compiled `.proto` file. The server needs no `.proto` file at run time.
+The class is all that `service()` needs (from 0.21): the interface it
+implements names the service, and the generated code has the compiled `.proto`
+file. The server needs no `.proto` file at run time.
 
 | You write | When |
 |---|---|
@@ -116,8 +116,8 @@ From 0.21:
 
 The request or the reply of a method may be a `google.protobuf` type itself.
 It is then what protojson has for that type, in a handler, in a stream and in
-the client (from 0.21; the generated methods said `array` for
-all of them before):
+the client (from 0.21; the generated methods said `array` for all of them
+before):
 
 | Type | In PHP |
 |---|---|
@@ -142,11 +142,11 @@ send such values in a message of your own.
 
 Services of several `.proto` files are registered one after another on one
 server. Without generated classes, `$grpc->proto()` can be called for each
-file, and `protos` of a client is a list. Each file is read from its own directory, so two of them may have one
-name (`eu/shop.proto` and `us/shop.proto`; from 0.21), and
-the same file may come twice, also as another one's import. A type that two
-files define in two ways stops the server at its start, and fails the
-client's calls, with the type's name.
+file, and `protos` of a client is a list. Each file is read from its own
+directory, so two of them may have one name (`eu/shop.proto` and
+`us/shop.proto`; from 0.21), and the same file may come twice, also as another
+one's import. A type that two files define in two ways stops the server at its
+start, and fails the client's calls, with the type's name.
 
 Streaming methods get a `Cairo\Grpc\ServerStream`. Server streaming handlers
 take `(request, stream, ctx)` and `send()` their replies; client-streaming
@@ -206,8 +206,8 @@ Two limits hold for every server:
   with the next one until one ends, which its gRPC library does by itself.
 
 To serve gRPC over TLS, give the server a certificate:
-`$grpc->tls($certFile, $keyFile)`. The two PEM files are read
-again when they change; see [HTTPS and HTTP/2](https.md).
+`$grpc->tls($certFile, $keyFile)`. The two PEM files are read again when they
+change; see [HTTPS and HTTP/2](https.md).
 
 Calling gRPC services: the generated client carries its `.proto` descriptors,
 and `Cairo\Grpc\Client` takes arrays with `.proto` files. Calls run through
@@ -233,12 +233,11 @@ certificate or a key.
 
 A client's connection is kept for the life of the server, and it connects
 again whenever the other side ended the connection. The files of `cafile`,
-`cert` and `key` are read for each of those handshakes (from
-0.21), so a certificate that was renewed needs no restart. A server keeps
-at most 1,024 such connections, one for each target and its TLS options: at
-that number a new target takes the place of the connections that have had
-no call for half an hour, and its calls throw with UNAVAILABLE when there
-is none.
+`cert` and `key` are read for each of those handshakes (from 0.21), so a
+certificate that was renewed needs no restart. A server keeps at most 1,024
+such connections, one for each target and its TLS options: at that number a
+new target takes the place of the connections that have had no call for half
+an hour, and its calls throw with UNAVAILABLE when there is none.
 
 A status other than OK throws `Cairo\Grpc\ClientException` with the status
 code, and so does a call that could not be made. It is a

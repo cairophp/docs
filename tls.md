@@ -59,15 +59,14 @@ OpenSSL's higher levels), an option that is not on PHP's list, and the two
 `capture_` options on a PHP without ext/openssl. An option whose value is
 `null` counts as not set.
 
-A file name among the options (`cafile`, `capath`, `local_cert`,
-`local_pk`) is read as PHP code reads a file (from 0.21): a
-relative name from the working directory of the code, which is a classic
-script's own folder and wherever `chdir()` went, and `local_cert` and
-`local_pk` from inside `open_basedir` alone. A certificate or a key outside
-it fails the connection: a stream warns as under PHP, and
-`Cairo\Net\dial()` throws. `cafile` and `capath` are not held to
-`open_basedir`, as under PHP: a system's authorities are outside the app.
-The same holds for `stream_socket_enable_crypto()`.
+A file name among the options (`cafile`, `capath`, `local_cert`, `local_pk`)
+is read as PHP code reads a file (from 0.21): a relative name from the working
+directory of the code, which is a classic script's own folder and wherever
+`chdir()` went, and `local_cert` and `local_pk` from inside `open_basedir`
+alone. A certificate or a key outside it fails the connection: a stream warns
+as under PHP, and `Cairo\Net\dial()` throws. `cafile` and `capath` are not
+held to `open_basedir`, as under PHP: a system's authorities are outside the
+app. The same holds for `stream_socket_enable_crypto()`.
 
 A certificate is matched against its subject alternative names. Go does not
 fall back to the common name, which ext/openssl still does for a certificate
