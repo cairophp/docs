@@ -55,8 +55,10 @@ PHP's process at once, which under PHP-FPM is the process of one request.
 Under Cairo it is a fatal error: it ends the thread that made the
 allocation, with every request on it, and the server serves on. One call
 that asks for more than `memory_limit` at once can do that (a file of 300 MB
-read into a string). PHP prints its own line to
-the server's output first, with the sizes:
+read into a string). So can, now and then, a small loop that PHP's JIT
+compiled, when it calls your own functions and none of PHP's: PHP looks at
+neither limit nor deadline in there, and the loop goes on to the hard limit.
+PHP prints its own line to the server's output first, with the sizes:
 
 ```
 Hard memory limit of 268435456 bytes exhausted (tried to allocate 1073741824 bytes) in /app/src/Report.php on line 41

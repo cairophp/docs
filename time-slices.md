@@ -174,6 +174,11 @@ PHP keeps the last error of a call for the whole thread: `error_get_last()`,
 code that reads it after some work of its own, or after a branch, reads
 what its own call left.
 
+The same is true, from 0.21, of what a function keeps for its next call: the
+text of `strtok()`, `http_get_last_response_headers()`, the fields of
+`output_add_rewrite_var()` and the seed of `mt_srand()`. They are each
+request's own across a wait too.
+
 Settings stay the thread's, as they are across a wait: `ini_set()`,
 `libxml_use_internal_errors()`, `mb_internal_encoding()`, `bcscale()`,
 `date_default_timezone_set()`, `setlocale()`, `mt_srand()`. Libraries set

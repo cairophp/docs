@@ -54,6 +54,24 @@ What PHP keeps once for a thread follows from that:
 - `ini_set()`, `date_default_timezone_set()` and `setlocale()` change the
   thread, for every request on it. Set them in the program, before
   `serve()`.
+- What a function of PHP's keeps for its next call is the request's own, also
+  after a wait (from 0.21): the text that `strtok()` cuts,
+  `http_get_last_response_headers()`, the fields that
+  `output_add_rewrite_var()` adds to forms, and the seed of `mt_srand()`.
+  Before, a request that waited between two such calls could go on with
+  another request's. `mb_ereg_search_regs()` and its kin throw a
+  `RuntimeException` where another request took their text over: use
+  `preg_match_all()`.
+- An error handler between `set_error_handler()` and
+  `restore_error_handler()` has its own request's errors alone, also where
+  the code between them waits (from 0.21). One that a request leaves set
+  stays for the thread.
+- Your code can wait where PHP calls it: in a `__wakeup()`, in the comparison
+  of a `usort()`, in a `__toString()`. Two calls take one request at a time,
+  because PHP has one memory for them on a thread: `array_multisort()`, and
+  `preg_replace_callback()` with a pattern of 32 groups or more. PHP's own
+  waits hold the thread in there, and `Cairo\sleep()` or a channel throws a
+  `FiberError`.
 - A global variable of your own and a static property are the thread's. The
   superglobals and the session are not: see the next two sections.
 

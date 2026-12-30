@@ -149,7 +149,11 @@ them. What follows from the rule:
 - What the program changes after `serve()` has begun, the handlers do not
   see.
 - Constants, static properties, `ini_set()`, the time zone and the
-  environment that the program set before `serve()` are copied as well.
+  environment that the program set before `serve()` are copied as well. So
+  are the settings that it made with functions of PHP's extensions
+  (`mb_internal_encoding()`, `libxml_use_internal_errors()`,
+  `libxml_set_external_entity_loader()`, `stream_context_set_default()`,
+  `mysqli_report()`), its stream wrappers and its stream filters.
   Composer's `autoload.php` runs on each thread.
 - A `static` variable inside a closure starts at its declared value on each
   thread.
