@@ -139,7 +139,11 @@ written and closed before the answer goes, as under PHP-FPM.
 `scripts()` serves a folder of PHP files, and in fiber mode one thread runs
 many of those scripts at once (in releases after 0.20.0; before, `scripts()`
 asked for classic mode). WordPress, Laravel and Symfony run this way from
-their own `index.php`, with no change to them:
+their own `index.php`, with no change to them.
+
+[Classic mode](classic.md) stays the usual way to serve such an app, and a
+folder (`cairo serve public/`) always runs in it. Choose fiber mode when many
+of the app's pages wait for something slow, such as another server's API:
 
 ```php
 <?php // server.php
@@ -188,10 +192,12 @@ What is different from [classic mode](classic.md):
   took about 42 ms on one thread, and 38 in classic mode. Fiber mode wins where
   pages wait.
 
-Some things are still the thread's or the process's, so a script that changes
-them changes them for its neighbors: `setlocale()`, `umask()`, `mb_*`
-encodings, `bcscale()`, libxml's switches, and what a C extension keeps for
-itself. An extension whose waits [hold the thread](nonblocking.md) holds every
+What PHP's extensions keep for a thread is each script's own as well: `mb_*`
+encodings, libxml's errors and switches, `mysqli_report()`, `bcscale()`, and
+the sequence of `mt_srand()`. Some things are still the thread's or the
+process's, so a script that changes them changes them for its neighbors:
+`setlocale()`, `umask()`, and what another C extension keeps for itself. An
+extension whose waits [hold the thread](nonblocking.md) holds every
 script on it. For an app that needs one of these, choose classic mode. `cairo
 run public/` and `cairo serve public/`, with no `server.php`, serve a folder
 in classic mode.
