@@ -225,14 +225,13 @@ which handles it in one of two ways:
   other fibers are not cut short: a fiber in `sleep(30)` sleeps on.
 
 A handler is for a note, not for work. PHP lets no fiber switch while a
-handler runs, so with several fibers a handler that waits (a query,
-`sleep()`, `Cairo\sleep()`, `await()`, a `send()` to a full channel) gets a
-`FiberError`, "Cannot switch fibers in current execution context". It sets
-a flag, or hands the signal to a fiber over a channel with `trySend()`,
-which never waits, and the fiber does the work. A script that runs one
-fiber at a time is the exception: there a handler waits with the thread
-through PHP's own functions, as under PHP, and a Laravel worker's timeout
-handler does its queries.
+handler runs. PHP's own waits (a query, `sleep()`) hold the whole thread
+there, as under PHP, and the script's other fibers with it (up to 0.20 they
+threw a `FiberError` in a script with several fibers). Cairo's own
+(`Cairo\sleep()`, `await()`, a `send()` to a full channel) throw a
+`FiberError`, "Cannot switch fibers in current execution context". So a
+handler best sets a flag, or hands the signal to a fiber over a channel with
+`trySend()`, which never waits, and the fiber does the work.
 
 ```php
 pcntl_async_signals(true);
