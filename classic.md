@@ -21,6 +21,11 @@ return $app;
 cairo serve server.php
 ```
 
+The same `scripts()` works in fiber mode, where one thread runs many scripts
+at once (in releases after 0.20.0):
+[Whole scripts in fiber mode](modes.md#whole-scripts-in-fiber-mode). This page
+is about classic mode, where a script has its thread for itself.
+
 `scripts($dir)` does what nginx's `try_files` and `fastcgi_split_path_info`
 do in front of PHP-FPM:
 
@@ -224,4 +229,5 @@ measured apart.
   its requests one after another. For apps with a front controller that keep
   state in globals (Laravel through Octane, Symfony).
 - **Fibers** (the default): a thread runs many requests at once. For apps
-  whose code keeps no request state in statics and globals.
+  whose code keeps no request state in statics and globals, and for
+  [whole scripts](modes.md#whole-scripts-in-fiber-mode) that mostly wait.

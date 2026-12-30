@@ -21,7 +21,9 @@ every request is a new PHP request, exactly as under PHP-FPM. With no
 cairo serve public/
 ```
 
-Go to [WordPress and other PHP scripts](wordpress.md).
+Go to [WordPress and other PHP scripts](wordpress.md). When its pages mostly
+wait for a database or an API, one thread can also run many of them at once:
+[Whole scripts in fiber mode](../modes.md#whole-scripts-in-fiber-mode).
 
 **3. Does it keep the current request in globals, static properties or
 singletons?** Laravel, Symfony and most frameworks do (a `Request` service,

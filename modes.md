@@ -10,7 +10,7 @@ mode to the next is how requests share a PHP thread.
 |---|---|---|---|---|
 | [Fibers](modes.md#fiber-mode) (the default) | `cairo serve server.php` | many, a fiber each | `async()` tasks run in fibers | apps that keep no request state in globals or statics |
 | [Isolated](modes.md#isolated-mode) | `->concurrency('isolated')` | one | the same | Laravel through Octane, apps with globals |
-| [Classic](modes.md#classic-mode) | `->concurrency('classic')` and `scripts()` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps |
+| [Classic](modes.md#classic-mode) | `->concurrency('classic')` and `scripts()` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps. [Fiber mode runs them too](modes.md#whole-scripts-in-fiber-mode) |
 | [No declaration](modes.md#no-declaration) | `cairo serve public/` | one, PHP's own SAPI request | the same as classic | a folder or a front controller, as under PHP-FPM |
 | [`cairo php`](modes.md#cairo-php) | `cairo php script.php` | the script is the thread's one request | the script is the first fiber | commands, workers, scripts |
 
@@ -93,8 +93,9 @@ A task of `go()` or `async()` reads the superglobals of its request, for as
 long as the request runs. What a task echoes is not in the answer: it goes to
 the server's output. `exit()` in a task ends the task.
 
-Code that keeps the request in global variables of its own still needs
-[isolated](isolated-mode.md) or [classic mode](classic.md).
+A handler that keeps the request in global variables of its own still needs
+[isolated mode](isolated-mode.md). A whole script with globals runs in fiber
+mode as it is: [below](#whole-scripts-in-fiber-mode).
 [`examples/plain-php`](https://github.com/cairophp/cairo/tree/main/examples/plain-php)
 is an app that uses each of them, and a session.
 
@@ -132,6 +133,68 @@ written and closed before the answer goes, as under PHP-FPM.
   after its request) `session_start()` throws an `Error`.
 - The wait for a session's file, and those of the `redis` save handler,
   suspend only the fiber. The `memcached` save handler's waits hold the thread.
+
+### Whole scripts in fiber mode
+
+`scripts()` serves a folder of PHP files, and in fiber mode one thread runs
+many of those scripts at once (in releases after 0.20.0; before, `scripts()`
+asked for classic mode). WordPress, Laravel and Symfony run this way from
+their own `index.php`, with no change to them:
+
+```php
+<?php // server.php
+use Cairo\Http\Server;
+use Cairo\Middleware;
+
+$http = new Server(':8080');
+$http->use(Middleware::timeout(30));
+$http->scripts(__DIR__ . '/wordpress');
+$http->serve();
+```
+
+```sh
+cairo run server.php
+```
+
+Each request gets from PHP what a new PHP request has, and keeps it across its
+waits: its own global variables, functions, classes and their static
+properties, constants, included files, class loaders, error and exception
+handlers, shutdown functions, `ini_set()`, time zone, session and working
+directory. Two requests can load the same file and declare the same function
+at the same time. When the script ends, all of it goes. Which file answers
+which path is the [table of classic mode](classic.md).
+
+What is different from [classic mode](classic.md):
+
+- **A wait suspends only the script.** While one page waits for its database,
+  the thread runs the others: 50 scripts that sleep for a second answer in
+  about a second on one PHP thread. So `threads()` is one for each CPU, not
+  one for each request that waits.
+- **Database connections:** each script opens its own, so there can be as many
+  as requests under way. `maxInFlight()` [bounds them](overload.md).
+- **Memory:** each script that waits keeps its own functions and classes, and
+  has a `memory_limit` of its own. When the server is
+  [almost full](overload.md#when-memory-is-almost-full), new requests wait.
+- **A fatal error** ends its own script with a 500. The others on the thread
+  go on, and Cairo then replaces the thread once they are done. With
+  [one thread](programs.md#one-thread) nothing can be replaced: what such an
+  error leaves in memory stays until the program ends.
+- **Each script starts from what `server.php` set up:** its functions,
+  classes, constants, class loaders, error handler and `ini_set()`, not its
+  variables. A function or class that both declare is PHP's fatal error
+  (`Cannot redeclare`), so keep `server.php` small, and load no library in it
+  that the scripts load themselves.
+- **The speed of one page** is close to classic mode's: a WordPress front page
+  took about 42 ms on one thread, and 38 in classic mode. Fiber mode wins where
+  pages wait.
+
+Some things are still the thread's or the process's, so a script that changes
+them changes them for its neighbors: `setlocale()`, `umask()`, `mb_*`
+encodings, `bcscale()`, libxml's switches, and what a C extension keeps for
+itself. An extension whose waits [hold the thread](nonblocking.md) holds every
+script on it. For an app that needs one of these, choose classic mode. `cairo
+run public/` and `cairo serve public/`, with no `server.php`, serve a folder
+in classic mode.
 
 ## Isolated mode
 
