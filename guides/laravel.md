@@ -88,7 +88,13 @@ On RoadRunner `concurrently()` runs the closures one after
 another; on Swoole each is serialized and sent to a task worker. On Cairo
 they run inside the request, as fibers of it, with the request's own app
 and container, so a closure may use anything the request can.
-`Cairo\async()` and `await()` work inside a request as well.
+`Cairo\go()`, `Cairo\async()` and `await()` work inside a request as well.
+
+Each task has a database connection of its own, and its transactions to
+itself: it is not inside a transaction that the request has open.
+(cairophp/laravel up to 0.5.1 counted the transactions of `go()` and
+`async()` tasks together, and rows written by several tasks at once could be
+lost: update the package if your tasks write in transactions.)
 
 ## 4. Fiber mode
 

@@ -49,6 +49,8 @@ Functions:
   Replace a request thread with a fresh one after it has served $n requests (0, the default, never). The old thread finishes the requests it holds first, so none fail. Use it to bound slow leaks.
 - `maxMemory(int|string $limit): static`  
   Replace a request thread with a fresh one once, after a request, its PHP memory use (memory_get_usage()) is at least $limit: bytes, or a string such as '256M' (0, the default, never).
+- `maxTotalMemory(int|string $limit): static`  
+  Fiber mode: how much memory the PHP threads may have together before requests wait: bytes, or a string such as '1G' (0: they never wait). The default is three quarters of the container's memory, or of the machine's. Past it a thread that has requests under way begins the next one once one of them has ended.
 - `timeSlice(float $seconds): static`  
   Time slices, in fiber mode: a request whose code has computed for $seconds without waiting (0.005 by default, 0.001 at least; a thread that waits for its CPU or sits in one call does not count as computing) gives way to the other requests of that thread, and goes on once they have had their turn, after $seconds at the latest. From then on, until it waits, its slices are a quarter of $seconds (0.001 at least): it has shown that it computes. Without them a request that computes for a second keeps every request that shares its thread waiting for that second. The code is not told: it goes on where it was, as after a wait. It gives way only where nothing but its own PHP code is under way, so not inside the comparison of a usort(), an autoloader, __get() or a file that include_once is running, not inside one long call of a C function, and not while an error handler that it set since its last wait is on; a slice that is over inside __get() or another call that PHP made by itself ends once that has returned (from PHP 8.4). Code that reads and then writes what the thread's requests share, and counts on no other request running in between, keeps its turn with Cairo\keepTurn(). 0 turns them off: a request then has its thread until it waits or ends. `cairo serve --time-slice` overrides it.
 - `sharedLimits(?int $names = null, int|string|null $value = null, int|string|null $memory = null): static`  
@@ -121,6 +123,8 @@ Functions:
   Replace a request thread with a fresh one after $n requests (0, the default: never). It finishes the requests it holds first. The program's own thread is never replaced, so with threads(1) this does nothing.
 - `static maxMemory(int|string $limit): void`  
   Replace a request thread with a fresh one once its PHP memory is at least $limit after a request: bytes, or a string such as '256M' (0, the default: never). As maxRequests(), it does nothing with threads(1).
+- `static maxTotalMemory(int|string $limit): void`  
+  How much memory the PHP threads may have together before requests wait: bytes, or a string such as '1G' (0: they never wait). The default is three quarters of the container's memory, or of the machine's. Past it a thread that has requests under way begins the next one once one of them has ended. In fiber mode only: in the others a thread has one request at a time.
 - `static timeSlice(float $seconds): void`  
   Fiber mode: a request or a task that has computed for $seconds without waiting (0.005 by default, 0.001 at least) gives way to the others of its thread and goes on after them. Code that must not be interrupted between two steps keeps its turn with Cairo\keepTurn(). 0 turns time slices off. `cairo run --time-slice` overrides it.
 - `static sharedLimits(?int $names = null, int|string|null $value = null, int|string|null $memory = null): void`  
@@ -148,7 +152,7 @@ Functions:
 - `static configured(string $setter): bool`  
   Whether cairo.yml sets what $setter sets ('threads'), or, for 'http' and 'grpc', whether it declares such a server (which a server made with no address is): for code that has a default of its own and leaves to the file what the file sets. Ask it before the first serve(), as you would set the setting.
 - `static mode(): string`  
-  How the servers will run their requests, as concurrency(), cairo.yml or the default has it by now: 'fibers', 'isolated' or 'classic'. For code that makes the handlers and does it another way in another mode. Ask it before the first serve().
+  How the servers will run their requests, as concurrency(), cairo.yml or the default has it by now: 'fibers', 'isolated' or 'classic'. For code that makes the handlers and does it another way in another mode, or for a handler that asks how it runs.
 
 ### Cairo\Context
 
@@ -497,7 +501,7 @@ Functions:
 - `publicDir(string $dir): static`  
   Serve the files under $dir at their own paths, as a web server's document root does (Laravel's public/), and hand every other request to the routes. Go serves the files; no PHP runs. PHP sources and hidden files (.env, .git) are never served, but for a top-level .well-known (security.txt, ACME challenges), and paths cannot leave $dir, symlinks included.
 - `scripts(string $dir, string $front = 'index.php'): static`  
-  Serve the PHP scripts under $dir as a web server in front of PHP-FPM does, for apps that are a set of scripts (WordPress): /a/b.php runs b.php, /x.php/more runs x.php with PATH_INFO /more, a directory runs its index.php, and a path that names nothing runs $front, the front controller ($dir/index.php by default). The other files under $dir are served by Go, as publicDir() serves them; the source of a script never is, nor hidden files. Needs App::concurrency('classic'): each request has a PHP request of its own. The script sees the superglobals, php://input, echo and header() as under PHP-FPM.
+  Serve the PHP scripts under $dir as a web server in front of PHP-FPM does, for apps that are a set of scripts (WordPress): /a/b.php runs b.php, /x.php/more runs x.php with PATH_INFO /more, a directory runs its index.php, and a path that names nothing runs $front, the front controller ($dir/index.php by default). The other files under $dir are served by Go, as publicDir() serves them; the source of a script never is, nor hidden files. Needs classic mode (Config::concurrency('classic'), or cairo run --mode classic): each request has a PHP request of its own. The script sees the superglobals, php://input, echo and header() as under PHP-FPM.
 - `sendfile(string $dir, string $prefix = ''): static`  
   Let an answer name a file under $dir, which Go then sends in its place: Response::file(), or the header X-Sendfile with the file's path, as code written for Apache sets it. Symfony's and Laravel's file responses do after BinaryFileResponse::trustXSendfileTypeHeader(). With $prefix, the header X-Accel-Redirect and a URL path under it name the file too, as code written for nginx has it. Go sends the file with ranges and If-Modified-Since while the PHP thread goes on; a path cannot leave $dir, symlinks included.
 - `compress(array $encodings = [], int $minBytes = 1024, array $types = [], array $levels = [], bool $skipPrivate = false): static`  
