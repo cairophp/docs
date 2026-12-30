@@ -129,10 +129,11 @@ What differs from isolated mode:
   without that memory: guard such a file with `require_once` or
   `function_exists()`.
 - Output a request `echo`es instead of returning a response goes to the
-  server's output, not to its client.
-- `$_SERVER`, `$_GET` and the other superglobals are not a request's own:
-  read the request through `request()` ([the modes side by
-  side](choose-a-mode.md#the-modes-side-by-side)).
+  server's output, not to its client. `dd()` shows its page in the browser
+  (in releases after 0.20.0).
+- `$_SERVER`, `$_GET` and the other superglobals are the request's own (in
+  releases after 0.20.0). With 0.20.0 and older, read the request through
+  `request()`.
 - Laravel's `file` session driver cleans old sessions inside a request now
   and then (`lottery` in `config/session.php`, 2 requests in 100): it walks
   the whole sessions folder. With a very large folder that is one long

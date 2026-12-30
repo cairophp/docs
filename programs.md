@@ -97,7 +97,7 @@ cairo run server.php
   answer requests.
 
 A gRPC server is the same, with the classes that
-[`cairo gen`](grpc.md#generate-typed-classes) wrote:
+[`cairo gen`](grpc.md) wrote:
 
 ```php
 $grpc = new Cairo\Grpc\Server(':9000');
@@ -182,7 +182,8 @@ it, one at a time. The result is a copy and a failure is an
 With `--threads 1` (or `threads: 1`) the requests run on the program's own
 thread, each in its fiber. Then nothing is copied: the program and all
 handlers use the same variables, as in Node, and `use (&$count)` works. PHP
-then uses one CPU.
+then uses one CPU. `exit()` in a handler ends its request, not the program,
+and a fatal error in a handler ends both.
 
 ## How a program ends
 

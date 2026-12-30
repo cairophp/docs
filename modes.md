@@ -37,8 +37,9 @@ What PHP keeps once for a thread follows from that:
 
 - An output buffer (`ob_start()`) belongs to the request that opened it,
   and inside a request to the `async()` task that did. A request that waits
-  with a buffer open keeps its own output, and a buffer it leaves open is
-  dropped when it ends. A fiber the app makes itself (`new Fiber`) writes
+  with a buffer open keeps its own output. A buffer that a handler leaves
+  open is part of its answer when it returns nothing, and is dropped
+  otherwise. A fiber the app makes itself (`new Fiber`) writes
   into the buffers of the code that resumed it, as under PHP.
 - `session_start()` throws an `Error`: PHP has one session for a thread,
   which its requests would share. Keep an app with PHP's sessions in
@@ -48,10 +49,58 @@ What PHP keeps once for a thread follows from that:
   [`Middleware::timeout()`](middleware.md).
 - `ini_set()`, `date_default_timezone_set()` and `setlocale()` change the
   thread, for every request on it. Set them in `server.php`.
-- The superglobals are not filled, and `filter_input()` finds no input:
-  read a request from its `Request`.
+- A global variable of your own and a static property are the thread's. The
+  superglobals are not: see the next section.
 
 <!-- illustration: mode-fibers -->
+
+### `$_GET`, `echo` and `exit()` in fiber mode
+
+PHP's own way to read a request and to answer it works in every mode (in
+releases after 0.20.0; before, fiber mode filled no superglobals and sent no
+`echo`):
+
+```php
+$http->get('/hello', function (): void {
+    if (!isset($_GET['name'])) {
+        http_response_code(400);
+        exit('Who are you?');
+    }
+    setcookie('seen', '1');
+    header('X-Page: hello');
+    echo 'Hello, ', htmlspecialchars($_GET['name']);
+});
+```
+
+Many requests run on one PHP thread, and each has its own of all of these,
+also after a wait:
+
+- **To read:** `$_GET`, `$_POST`, `$_FILES`, `$_COOKIE`, `$_REQUEST`,
+  `$_SERVER`, `php://input`, `filter_input()` and its kin. What a request
+  writes into a superglobal is gone when it ends. `$_SERVER` also has what
+  the process's environment and your file put there as the thread started,
+  under the request's own keys.
+- **To answer:** `echo`, `header()`, `setcookie()`, `http_response_code()`,
+  `flush()`, `headers_send()`, `fastcgi_finish_request()`. A handler that
+  returns nothing answers with what it echoed. One that returns an answer
+  sends that, with the headers and cookies that it set beside it, and what
+  it echoed goes to the server's output. A header that the returned
+  `Response` names itself counts, and so does its status.
+- **`exit()`** ends the request, not the thread. The answer is what was
+  echoed until then.
+
+An answer goes whole, with its length, until it is flushed or holds 1 MiB:
+from then on it is [streamed](streaming.md#classic-php-echo-flush-and-friends).
+
+A task of `go()` or `async()` reads the superglobals of its request, for as
+long as the request runs. What a task echoes is not in the answer: it goes to
+the server's output. `exit()` in a task ends the task.
+
+PHP's session is not a request's own yet: `session_start()` still needs
+[isolated](isolated-mode.md) or [classic mode](classic.md). The same goes for
+code that keeps the request in global variables.
+[`examples/plain-php`](https://github.com/cairophp/cairo/tree/main/examples/plain-php)
+is an app that uses each of them.
 
 ## Isolated mode
 

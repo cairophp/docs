@@ -67,6 +67,24 @@ the versions for 0.20 too.
   [pool](pools.md)), or have it as it was with
   `blocking(['pdo:sqlite', 'sqlite3'])`
   ([Non-blocking extensions](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)).
+- **`$_GET`, `echo`, `header()` and `exit()` work in fiber mode**, each
+  request with its own ([Concurrency modes](modes.md#_get-echo-and-exit-in-fiber-mode)).
+  Look at these where your code counted on the old behaviour:
+  - In fiber mode a handler that returns nothing answers with what it
+    echoed. Before, the answer was `null` and the text went to the server's
+    output. Write notes for yourself with `error_log()`, not `echo`.
+  - `exit()` in a handler ends its request, in every mode, and what was
+    echoed is the answer. Before, the client got a 500 and the thread
+    started anew.
+  - `header()`, `setcookie()` and `http_response_code()` beside an answer
+    that the handler returns are sent with it, in every mode. A `Response`
+    keeps its own status and its own headers. Take out a call that had no
+    effect until now.
+  - In fiber mode `$_SERVER` has the request's keys over the thread's, and
+    what a request writes there is gone when it ends. Set what every request
+    needs in your file, before `serve()`.
+  - `php://input` of an isolated request has the body of a form too, as
+    under PHP-FPM.
 
 ## From 0.19
 
