@@ -188,10 +188,12 @@ What is different from [classic mode](classic.md):
   took about 42 ms on one thread, and 38 in classic mode. Fiber mode wins where
   pages wait.
 
-Some things are still the thread's or the process's, so a script that changes
-them changes them for its neighbors: `setlocale()`, `umask()`, `mb_*`
-encodings, `bcscale()`, libxml's switches, and what a C extension keeps for
-itself. An extension whose waits [hold the thread](nonblocking.md) holds every
+What PHP's extensions keep for a thread is each script's own as well: `mb_*`
+encodings, libxml's errors and switches, `mysqli_report()`, `bcscale()`, and
+the sequence of `mt_srand()`. Some things are still the thread's or the
+process's, so a script that changes them changes them for its neighbors:
+`setlocale()`, `umask()`, and what another C extension keeps for itself. An
+extension whose waits [hold the thread](nonblocking.md) holds every
 script on it. For an app that needs one of these, choose classic mode. `cairo
 run public/` and `cairo serve public/`, with no `server.php`, serve a folder
 in classic mode.
