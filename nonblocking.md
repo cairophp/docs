@@ -33,6 +33,7 @@ These functions of PHP's own are on Cairo's list from the start:
 | `proc_close()` | the child's exit |
 | `stream_socket_accept()` | the next connection |
 | `flock()` | a lock that someone else holds |
+| `session_start()` (from 0.21) | the session's file, while another request of the same visitor has it |
 | `fsync()`, `fdatasync()` | the sync |
 | `dns_get_record()`, `checkdnsrr()`, `getmxrr()`, `gethostbyaddr()` | the resolver's answer |
 | `mail()`, `mb_send_mail()`, `pclose()` | the sendmail program, or the command of a `popen()`, until it has ended |
@@ -85,6 +86,7 @@ share:
 |---|---|
 | [A gate for each connection](#a-gate-for-each-connection) | sockets, ftp, ldap, gearman, pecl_http, memcached, mongodb, redis (phpredis), ssh2, sqlsrv, odbc, amqp, and PDO's dblib, odbc, sqlsrv and firebird drivers |
 | [Taking turns](#taking-turns) | imap, oci8, PDO's oci driver, snmp, grpc, smbclient, gnupg |
+| Its waits for a lock only | SQLite, through PDO or sqlite3 (from 0.21) |
 
 So a request that waits inside memcached, or in a query through
 `pdo_sqlsrv`, does not hold up the other requests of its thread, with
@@ -101,10 +103,12 @@ own for instance, blocks the thread as before until
   streams and never held the thread. Listed, a client that the tasks of a
   request share gives each task its own reply
   ([measured](extension-levels.md#phpredis-on-a-client-that-tasks-share)).
-- **SQLite and dba are not on it.** Their waits are for a file: the disk,
-  and a lock that another connection holds. No level made them faster. List
-  them [yourself](extension-levels.md#extensions-with-waits-of-their-own)
-  where a lock is held for long.
+- **SQLite is on it for its waits for a lock alone**, from 0.21. A request that waits until another connection has given its lock
+  back suspends only its fiber. Reading, writing and syncing the file is
+  disk work, and stays on the thread
+  ([how it behaves](extension-levels.md#extensions-with-waits-of-their-own)).
+- **dba is not on it.** Its waits are for a file as well, and no level made
+  it faster.
 - **[`blocking()`](#turning-it-off) takes an extension off**, and its waits
   hold the thread again.
 
@@ -167,7 +171,7 @@ name with its level:
 non_blocking:
   - my_ext                                        # takes turns
   - {name: my_client, per_connection: true}
-  - {name: "pdo:sqlite", concurrent: true, max: 16}
+  - {name: my_db, concurrent: true, max: 16}
 
 blocking: [mongodb]                               # their waits hold the thread
 ```
@@ -369,11 +373,12 @@ request's deadline ends B's call.
 
 <!-- illustration: levels-lock -->
 
-Measured with SQLite and a busy timeout of 2 s: B failed with `database is
-locked` after 2,005 ms, and A committed after that. With `concurrent: true`
-and a connection for each request, B wrote after 335 ms. With no entry at
-all the outcome is the same as with taking turns, and the whole thread
-stands still as well.
+Measured with SQLite listed to take turns and a busy timeout of 2 s: B
+failed with `database is locked` after 2,005 ms, and A committed after that.
+With `concurrent: true` and a connection for each request, B wrote after
+335 ms. With no line of yours SQLite behaves like that too, from 0.21: B waits on its own connection and A can commit. Up to 0.20.0, SQLite
+with no entry had the same outcome as with taking turns, and the whole
+thread stood still as well.
 
 It takes two requests on the same thread, and a wait of another kind inside
 a transaction. Three ways out:

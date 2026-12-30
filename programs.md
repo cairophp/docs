@@ -145,11 +145,12 @@ them. What follows from the rule:
   Composer's `autoload.php` runs on each thread.
 - A `static` variable inside a closure starts at its declared value on each
   thread.
-- PHP's session is the program's own. A handler that calls
-  `session_start()` needs `mode: isolated` or `classic` under `app:` in
-  cairo.yml ([Concurrency modes](modes.md)), and then has the save handler
-  that the program set. With `session.auto_start` the handlers' requests
-  begin their sessions there, and the program itself begins none.
+- PHP's session is the program's own, and each request has another. A
+  handler that calls `session_start()` has the save handler and the session
+  settings that the program set before `serve()`
+  ([Sessions in fiber mode](modes.md#sessions-in-fiber-mode)). With
+  `session.auto_start` the handlers' requests begin their sessions by
+  themselves, and the program itself begins none.
 
 Some things cannot be copied. A handler that uses one stops the program at
 `serve()`, with an error that names the handler, the variable and the way
@@ -179,8 +180,8 @@ it, one at a time. The result is a copy and a failure is an
 With `--threads 1` (or `threads: 1`) the requests run on the program's own
 thread, each in its fiber. Then nothing is copied: the program and all
 handlers use the same variables, as in Node, and `use (&$count)` works. PHP
-then uses one CPU, and what ends the thread ends the program: a fatal error or
-`exit()` in a handler.
+then uses one CPU. `exit()` in a handler ends its request, not the program,
+and a fatal error in a handler ends both.
 
 ## How a program ends
 
@@ -288,6 +289,7 @@ by then. A later call, or one in a request, is a `LogicException`.
 | `concurrency()` | `'fibers'` (the default), `'isolated'` or `'classic'`: [how a thread runs requests](modes.md) |
 | `maxInFlight()`, `maxRunning()`, `maxQueueWait()`, `newestFirstAfter()` | More requests than the server can run: [Overload](overload.md) |
 | `maxRequests()`, `maxMemory()` | When a thread is [replaced by a new one](supervision.md) |
+| `maxTotalMemory()` | From how much memory on [requests wait](overload.md#when-memory-is-almost-full) |
 | `timeSlice()` | How long one task may compute before the others go on: [Time slices](time-slices.md) |
 | `sharedLimits()` | The memory of [what threads share by a name](concurrency.md#shared-by-every-thread) |
 | `slowRequests()`, `heavyRoutes()`, `tracing()` | What is [logged and traced](observability.md) |

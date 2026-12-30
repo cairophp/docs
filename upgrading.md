@@ -26,6 +26,16 @@ binary again. `cairo run` in the cairo CLI needs its newest release
 
 What can be different once you run it:
 
+- **`memory_limit` is each request's own in fiber mode.** A request that
+  passes it gets a 500 alone, where it ended its thread with every request on
+  it. A `memory_limit` that was raised to have room for many requests at a
+  time can go back to what one page needs, and `ini_set('memory_limit')` in a
+  request is over with that request ([Memory](supervision.md#memory)).
+- **Requests wait when the server's memory is almost full**, in fiber mode:
+  once the PHP threads have three quarters of the container's memory. Look
+  for `requests wait for memory` in the log; `max_total_memory: 0` in
+  `cairo.yml` turns it off
+  ([When memory is almost full](overload.md#when-memory-is-almost-full)).
 - **A cached route names the headers that its answer varies on.** An answer
   whose `Vary` has a request header that `cache(vary: [...])` does not list
   is no longer kept: a log line names the route and the header to add. Look
@@ -63,6 +73,31 @@ What can be different once you run it:
   `Cairo\Context\Deadlock` after a second or two, where it hung until its
   deadline
   ([When tasks wait for one another](concurrency.md#when-tasks-wait-for-one-another)).
+- **A request that waits for an SQLite lock no longer holds its thread**,
+  with no line of yours. Other requests of the thread run meanwhile, so on a
+  connection that requests share, such as one in a static, their calls can
+  now alternate. Give each request a connection of its own (a
+  [pool](pools.md)), or have it as it was with
+  `blocking(['pdo:sqlite', 'sqlite3'])`
+  ([Non-blocking extensions](nonblocking.md#extensions-that-are-listed-once-they-are-loaded)).
+- **`$_GET`, `echo`, `header()` and `exit()` work in fiber mode**, each
+  request with its own ([Concurrency modes](modes.md#_get-echo-and-exit-in-fiber-mode)).
+  Look at these where your code counted on the old behaviour:
+  - In fiber mode a handler that returns nothing answers with what it
+    echoed. Before, the answer was `null` and the text went to the server's
+    output. Write notes for yourself with `error_log()`, not `echo`.
+  - `exit()` in a handler ends its request, in every mode, and what was
+    echoed is the answer. Before, the client got a 500 and the thread
+    started anew.
+  - `header()`, `setcookie()` and `http_response_code()` beside an answer
+    that the handler returns are sent with it, in every mode. A `Response`
+    keeps its own status and its own headers. Take out a call that had no
+    effect until now.
+  - In fiber mode `$_SERVER` has the request's keys over the thread's, and
+    what a request writes there is gone when it ends. Set what every request
+    needs in your file, before `serve()`.
+  - `php://input` of an isolated request has the body of a form too, as
+    under PHP-FPM.
 
 ## From `Cairo\App` to servers of your own
 
@@ -553,7 +588,7 @@ there, by what your app does:
 | What changed | What to do |
 |---|---|
 | In isolated mode a session ends with its request, as under PHP-FPM | Call `session_start()` in each request that uses one, or set `session.auto_start` |
-| `session_start()` throws in fiber mode | Serve an app with sessions in isolated mode ([Which mode does my app need?](guides/choose-a-mode.md)) |
+| `session_start()` throws in fiber mode (it works there again, for each request, from 0.21) | Serve an app with sessions in isolated mode ([Which mode does my app need?](guides/choose-a-mode.md)) |
 | `set_time_limit()` and `max_execution_time` no longer change anything in fiber and isolated mode | Use `Middleware::timeout()` |
 | A thread past `maxRequests()` or `maxMemory()` serves on while as many threads as the pool has are still finishing their requests | Nothing: it is replaced once one of them has ended |
 

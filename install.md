@@ -108,9 +108,10 @@ the stubs package ([IDE and static analysis](ide.md)).
 ## Known limitations
 
 - **Fiber safety.** Requests on a thread share globals and static properties.
-  In the default fiber mode, keep request state on `Request` and `Context`;
-  Cairo does not fill `$_GET`, `$_POST` or `$_SERVER`. Run code that relies on
-  them, or on per-request singletons, with `->concurrency('isolated')`.
+  In the default fiber mode, keep request state on `Request` and `Context`.
+  The superglobals and PHP's session are each request's own (from 0.21; before, fiber mode did not fill the superglobals and refused
+  `session_start()`). Run code that keeps the request in global variables or
+  singletons with `->concurrency('isolated')`.
 - **Blocking extensions.** The runtime hooks cover sleep, PHP streams and
   sockets, DNS, curl, `pgsql:`, `stream_select()`, child processes and file
   locks, and the C extensions that Cairo

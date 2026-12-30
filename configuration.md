@@ -161,6 +161,7 @@ others are [`Cairo\Config`](programs.md#settings)'s.
 | `limits.newest_first_after` | `100ms`; 0 keeps the order of arrival | When a queue serves its newest first (`newestFirstAfter()`) |
 | `limits.max_requests` | 0: never | A thread is replaced after this many requests (`maxRequests()`) |
 | `limits.max_memory` | none | A thread is replaced past this much memory (`maxMemory()`) |
+| `limits.max_total_memory` | three quarters of the container's memory; 0: none | Fiber mode: once the PHP threads have this much together, [requests wait](overload.md#when-memory-is-almost-full) (`maxTotalMemory()`) (from Cairo 0.21) |
 | `limits.time_slice` | `5ms` | [Time slices](time-slices.md); `0` for none (`timeSlice()`) |
 | `limits.grace` | `30s` | How long a stop waits for the requests in flight (`--grace`) |
 | `limits.drain` | `0` | After a stop signal, how long `/readyz` answers 503 before the stop (`--drain`) |

@@ -126,8 +126,9 @@ until its `timeout`: a wait that ended with the client would cut the
 database connection it waited on. A streamed response stops with its
 client.
 
-**Sessions.** Symfony's sessions are PHP's own (`session_start()`), one for
-a thread, which requests side by side cannot share. The package's bundle,
+**Sessions.** Symfony's sessions are PHP's own (`session_start()`), which up
+to Cairo 0.20 is one for a thread, and requests side by side cannot share it.
+The package has its own way, which works with every Cairo. Its bundle,
 `Cairo\Symfony\CairoSymfonyBundle` (Symfony Flex registers it; without
 Flex, add it to `config/bundles.php`), gives a fiber-mode app sessions that
 are their requests' own: Symfony's session service on a storage that does

@@ -21,11 +21,13 @@ every request is a new PHP request, exactly as under PHP-FPM. Give
 cairo run public/
 ```
 
-Go to [WordPress and other PHP scripts](wordpress.md).
+Go to [WordPress and other PHP scripts](wordpress.md). When its pages mostly
+wait for a database or an API, one thread can also run many of them at once:
+[Whole scripts in fiber mode](../modes.md#whole-scripts-in-fiber-mode).
 
 **3. Does it keep the current request in globals, static properties or
-singletons?** Laravel, Symfony and most frameworks do (`$_SESSION`, a
-`Request` service, a facade, a "current user" static). Then it wants
+singletons?** Laravel, Symfony and most frameworks do (a `Request` service,
+a facade, a "current user" static). Then it wants
 **isolated mode**: each PHP thread boots the app once and runs one request
 at a time, with the superglobals filled and cleaned after each request.
 
@@ -52,8 +54,8 @@ Nothing to turn on. Start with [Your first app](first-app.md).
 | Requests on a thread at once | many | one | one | the script |
 | The app boots | once per thread | once per thread | for every request | once |
 | Globals and statics | shared by the requests of a thread | cleaned after each request | fresh for each request | the script's |
-| `$_GET`, `$_POST`, `$_SERVER`, `echo` | no: use `Request` and return a `Response` | yes | yes | as in the CLI |
-| `session_start()` | throws | yes, ended with each request | yes | yes |
+| `$_GET`, `$_POST`, `$_SERVER`, `echo`, `exit()` | yes, each request its own | yes | yes | as in the CLI |
+| `session_start()` | yes, each request its own | yes, ended with each request | yes | yes |
 | `go()`, `async()`, `offload()` | yes | yes | yes | yes |
 | Fit for | APIs, gRPC, streams, many waits | frameworks | WordPress, script apps | commands, workers |
 

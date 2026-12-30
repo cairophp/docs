@@ -122,6 +122,12 @@ does, so size it as you would `pm.max_children`: enough for the requests
 that wait on the database at once, and not so many that MySQL runs out of
 connections.
 
+**Or many pages on each thread.** Leave out `->concurrency('classic')` and
+`->threads(16)`, and the same `scripts()` runs in
+[fiber mode](../modes.md#whole-scripts-in-fiber-mode) (from 0.21): a page that waits for MySQL or for another site's API holds no
+thread. It is new, and classic mode has run WordPress for longer: try your
+plugins on it first.
+
 ## 3. Faster pages
 
 **Persistent database connections**, for scripts of your own. Each request

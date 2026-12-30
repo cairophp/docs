@@ -11,12 +11,48 @@ page are for. They need Cairo 0.16 or newer.
 |---|---|---|
 | [Isolated](isolated-mode.md) and [classic](classic.md) | a free PHP thread | one queue for all threads |
 | Fiber mode with `maxInFlight()` | a place among the requests in flight ([supervision](supervision.md)) | in Go |
-| Fiber mode with no cap | nothing: its thread takes it as it comes | the thread's inbox, behind the PHP that runs |
+| Fiber mode with no cap | nothing: its thread takes it as it comes, until [memory is almost full](#when-memory-is-almost-full) | the thread's inbox, behind the PHP that runs |
 
 A request that waits costs no PHP memory. In fiber mode with no cap a thread
 holds every request it was given, so cap an app whose requests compute or
 hold memory with `maxInFlight()`: the settings below apply to the first two
 rows.
+
+## When memory is almost full
+
+In fiber mode each request can have `memory_limit`
+([Memory](supervision.md#memory)), and a thread runs many of them. A hundred
+heavy pages at once can so want more memory than there is, and then the
+system ends the whole server. From Cairo 0.21 on the requests wait before it
+comes to that: once the PHP threads together have three quarters of the
+container's memory (the machine's, where there is no container), a thread
+that has requests under way takes the next one when one of them has ended.
+
+```yaml
+# cairo.yml
+limits:
+  max_total_memory: 1G   # 0: requests never wait for memory
+```
+
+A program sets it with `Config::maxTotalMemory('1G')`.
+
+- A thread with no request always takes one, so the server never stands
+  still.
+- Nobody waits when the memory is something else's, such as a booted app or
+  a cache in static properties: the requests have to have a quarter of the
+  limit themselves.
+- A request that waits is as any other: its
+  [timeout](middleware.md) runs, and one whose client left is never run.
+- The log says `requests wait for memory` at most once a minute. When you see
+  it often, the server needs more memory, fewer PHP threads, or pages that
+  use less.
+- The limit counts the memory of the PHP threads. Go, opcache and PHP's code
+  come on top, which is what the last quarter is for.
+
+Measured with 200 requests at once that each hold 14 MB, 4 PHP threads on 4
+CPUs: with no limit the process had 1,197 MB at its highest, with
+`max_total_memory: 500M` 671 MB, and with `200M` 368 MB. All 200 were
+answered each time, after 1.4, 1.8 and 2.7 s.
 
 ## The newest first, once the oldest is old
 

@@ -162,8 +162,10 @@ Three things the limit does not tell Cairo:
 - A CPU *request* in Kubernetes with no limit, and CPU shares
   (`--cpu-shares`): the container may use every CPU, so that is what is
   counted. Name the number (`Config::threads(4)`, `--threads 4`).
-- Memory. Each thread boots the app and has its own `memory_limit`: where
-  memory is what is short, name fewer threads than CPUs.
+- Memory. Each thread boots the app: where memory is what is short, name
+  fewer threads than CPUs. In fiber mode [requests
+  wait](overload.md#when-memory-is-almost-full) once the PHP threads have
+  three quarters of the memory that the container may have (`--memory`).
 - [Isolated and classic mode](modes.md), where a thread runs one request at
   a time and an app that waits on its database wants more threads than
   CPUs: name the number there in any case.
