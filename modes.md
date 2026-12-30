@@ -41,16 +41,13 @@ What PHP keeps once for a thread follows from that:
   open is part of its answer when it returns nothing, and is dropped
   otherwise. A fiber the app makes itself (`new Fiber`) writes
   into the buffers of the code that resumed it, as under PHP.
-- `session_start()` throws an `Error`: PHP has one session for a thread,
-  which its requests would share. Keep an app with PHP's sessions in
-  [isolated mode](isolated-mode.md).
 - `set_time_limit()` returns false and changes nothing: PHP's timer would
   stop whichever request runs when it goes off. Use
   [`Middleware::timeout()`](middleware.md).
 - `ini_set()`, `date_default_timezone_set()` and `setlocale()` change the
   thread, for every request on it. Set them in `server.php`.
 - A global variable of your own and a static property are the thread's. The
-  superglobals are not: see the next section.
+  superglobals and the session are not: see the next two sections.
 
 <!-- illustration: mode-fibers -->
 
@@ -96,11 +93,45 @@ A task of `go()` or `async()` reads the superglobals of its request, for as
 long as the request runs. What a task echoes is not in the answer: it goes to
 the server's output. `exit()` in a task ends the task.
 
-PHP's session is not a request's own yet: `session_start()` still needs
-[isolated](isolated-mode.md) or [classic mode](classic.md). The same goes for
-code that keeps the request in global variables.
+Code that keeps the request in global variables of its own still needs
+[isolated](isolated-mode.md) or [classic mode](classic.md).
 [`examples/plain-php`](https://github.com/cairophp/cairo/tree/main/examples/plain-php)
-is an app that uses each of them.
+is an app that uses each of them, and a session.
+
+### Sessions in fiber mode
+
+PHP's own sessions work in fiber mode too (in releases after 0.20.0; before,
+`session_start()` threw an `Error` there):
+
+```php
+$http->get('/visits', function (): void {
+    session_start();
+    $_SESSION['visits'] = ($_SESSION['visits'] ?? 0) + 1;
+    echo 'Visit ', $_SESSION['visits'];
+});
+```
+
+Each request has a session of its own, also after a wait: `$_SESSION`, the
+session's id and cookie, `session_name()` and the `session.*` settings. It is
+written and closed before the answer goes, as under PHP-FPM.
+
+- **Two requests of one visitor run one after the other**, as under PHP-FPM:
+  the second waits in `session_start()` until the first has written the
+  session. It holds no thread meanwhile, so other visitors do not wait. Call
+  `session_write_close()` as soon as you are done with the session, and the
+  visitor's next request goes on earlier.
+- **A save handler and session settings that are set in `server.php` before
+  the server starts** are for every request: `session_set_save_handler()`,
+  `session_name()`, `ini_set('session.save_path', …)`. What a handler sets is
+  for its own request.
+- **One task of a request uses the session at a time.** While a task waits in
+  a session function, a second task of the request that calls one gets a
+  `RuntimeException`. Read the session before you start tasks, and write it
+  after you have waited for them.
+- **Outside an HTTP request** (in a gRPC method, or in a task that runs on
+  after its request) `session_start()` throws an `Error`.
+- The wait for a session's file, and those of the `redis` save handler,
+  suspend only the fiber. The `memcached` save handler's waits hold the thread.
 
 ## Isolated mode
 

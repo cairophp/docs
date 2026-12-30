@@ -435,9 +435,10 @@ password) holds the thread: give it to [`offload()`](concurrency.md).
   do not compile with PHP 8.5.
 - **couchbase, cassandra, ibm_db2, PDO Informix.** They need a cluster or
   a server that was not at hand.
-- **Sessions** (`session_start()`) are a matter of the
-  [mode](frameworks.md), not of an entry: PHP has one session for a whole
-  thread.
+- **Sessions** (`session_start()`) need no entry of yours: each request has
+  its own [in every mode](modes.md#sessions-in-fiber-mode), and the wait for
+  a session's file is on the fiber (in releases after 0.20.0; before, fiber
+  mode refused sessions).
 
 ## What no entry covers
 

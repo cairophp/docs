@@ -148,11 +148,12 @@ them. What follows from the rule:
   Composer's `autoload.php` runs on each thread.
 - A `static` variable inside a closure starts at its declared value on each
   thread.
-- PHP's session is the program's own. A handler that calls
-  `session_start()` needs `mode: isolated` or `classic` under `app:` in
-  cairo.yml ([Concurrency modes](modes.md)), and then has the save handler
-  that the program set. With `session.auto_start` the handlers' requests
-  begin their sessions there, and the program itself begins none.
+- PHP's session is the program's own, and each request has another. A
+  handler that calls `session_start()` has the save handler and the session
+  settings that the program set before `serve()`
+  ([Sessions in fiber mode](modes.md#sessions-in-fiber-mode)). With
+  `session.auto_start` the handlers' requests begin their sessions by
+  themselves, and the program itself begins none.
 
 Some things cannot be copied. A handler that uses one stops the program at
 `serve()`, with an error that names the handler, the variable and the way

@@ -24,8 +24,8 @@ cairo serve public/
 Go to [WordPress and other PHP scripts](wordpress.md).
 
 **3. Does it keep the current request in globals, static properties or
-singletons?** Laravel, Symfony and most frameworks do (`$_SESSION`, a
-`Request` service, a facade, a "current user" static). Then it wants
+singletons?** Laravel, Symfony and most frameworks do (a `Request` service,
+a facade, a "current user" static). Then it wants
 **isolated mode**: each PHP thread boots the app once and runs one request
 at a time, with the superglobals filled and cleaned after each request.
 
@@ -53,7 +53,7 @@ Nothing to turn on. Start with [Your first app](first-app.md).
 | The app boots | once per thread | once per thread | for every request | once |
 | Globals and statics | shared by the requests of a thread | cleaned after each request | fresh for each request | the script's |
 | `$_GET`, `$_POST`, `$_SERVER`, `echo`, `exit()` | yes, each request its own (in releases after 0.20.0) | yes | yes | as in the CLI |
-| `session_start()` | throws | yes, ended with each request | yes | yes |
+| `session_start()` | yes, each request its own (in releases after 0.20.0; before, it throws) | yes, ended with each request | yes | yes |
 | `async()`, `await()`, `offload()` | yes | yes | yes | yes |
 | Fit for | APIs, gRPC, streams, many waits | frameworks | WordPress, script apps | commands, workers |
 
