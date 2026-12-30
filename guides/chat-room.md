@@ -12,11 +12,9 @@ browser.
 
 ```php
 <?php // server.php
-use Cairo\App;
-use Cairo\Http\{Request, Response, Topic, WebSocket};
+use Cairo\Http\{Request, Response, Server, Topic, WebSocket};
 
-$app = new App();
-$http = $app->http(':8080');
+$http = new Server(':8080');
 
 $http->get('/', fn (): Response => Response::html(file_get_contents(__DIR__ . '/chat.html')));
 
@@ -44,7 +42,7 @@ $http->get('/rooms/{room}', function (Request $req): Response {
     }, maxMessage: 4096);
 })->noTimeout();
 
-return $app;
+$http->serve();
 ```
 
 What each part does:
@@ -107,7 +105,7 @@ Note `textContent`: a message is shown as text, never as HTML, so nobody
 can put a script into the others' pages.
 
 ```sh
-cairo serve server.php
+cairo run server.php
 ```
 
 Open `http://localhost:8080/` in two windows, join the same room with two

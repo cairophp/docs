@@ -4,9 +4,9 @@ from ill import Lane, Mark, Scene, Step, Tok
 COMPARE = Scene(
     id="levels-compare",
     title="The same three requests, taking turns and concurrent",
-    code=[("server.php, taking turns", "php", """$app->nonBlocking(['memcached']);
+    code=[("server.php, taking turns", "php", """Config::nonBlocking(['memcached']);
 """),
-          ("server.php, concurrent", "php", """$app->nonBlocking(['memcached'], concurrent: true);
+          ("server.php, concurrent", "php", """Config::nonBlocking(['memcached'], concurrent: true);
 """),
           ("the handler, the same for both", "php", """$http->get('/report', function () {
     $cache = new Memcached();   // its own connection
@@ -43,7 +43,7 @@ COMPARE = Scene(
 WHEN = Scene(
     id="levels-when",
     title="When taking turns costs nothing, and when it costs a lot",
-    code=[("server.php", "php", """$app->nonBlocking(['memcached']);   // takes turns
+    code=[("server.php", "php", """Config::nonBlocking(['memcached']);   // takes turns
 
 $http->get('/user', function () use ($cache) {
     return Response::json($cache->get('user')); // 1 ms
@@ -76,8 +76,8 @@ $http->get('/report', function () use ($cache) {
 MIXED = Scene(
     id="levels-mixed",
     title="One function at a level of its own",
-    code=[("server.php", "php", """$app->nonBlocking(['sockets']);       // takes turns
-$app->nonBlocking(['sockets:socket_read'],
+    code=[("server.php", "php", """Config::nonBlocking(['sockets']);    // takes turns
+Config::nonBlocking(['sockets:socket_read'],
     concurrent: true);                // this one does not
 
 socket_write($socket, $question);
@@ -107,7 +107,7 @@ $answer = socket_read($socket, 4096);   // the long wait
 LOCK = Scene(
     id="levels-lock",
     title="Taking turns, and a lock that outlives a call",
-    code=[("server.php", "php", """$app->nonBlocking(['pdo:sqlite']);   // takes turns
+    code=[("server.php", "php", """Config::nonBlocking(['pdo:sqlite']);   // takes turns
 """),
           ("request A", "php", """$db->beginTransaction();   // takes the write lock
 $rate = $rates->fetch();   // an HTTP call, 300 ms

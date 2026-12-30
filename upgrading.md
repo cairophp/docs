@@ -1,30 +1,31 @@
-# Upgrading to 0.20
+# Upgrading to 0.21
 
-0.20 is about what a request costs: the static musl binary allocates with
-mimalloc and its PHP is compiled with a profile of what requests run,
-`cairo serve` runs its threads under Linux's batch policy, and channels and
-`Cairo\Net` cost less. PostgreSQL can keep a connection's statements
-prepared ([PostgreSQL](postgresql.md#statements-the-server-keeps-prepared)),
-and `$app->maxRunning()` lets an app in isolated mode have many threads
-with a few of them running at a time
-([Isolated mode](isolated-mode.md#many-threads-a-few-of-them-running)). The
-binaries have the same PHP versions as 0.19: 8.3.38, 8.4.29, 8.5.14 and
-8.6.1. Nothing changes in most apps' code; what can be different once you
-run it is below. This page lists, release by release, what to change when
-you upgrade; the
+0.21 has one command for everything, `cairo run`, and servers that a PHP file
+makes and serves itself, as in Go: no `Cairo\App`, no `return $app`. Tasks are
+started with [`go()`](concurrency.md), with locks, groups and
+[`defer()`](concurrency.md#defer) as Go has them, and a name makes a channel,
+a map or a lock [the same for every
+thread](concurrency.md#shared-by-every-thread).
+
+**Nothing has to change on the day you upgrade.** `cairo serve`, `cairo php`
+and every `server.php` that returns a `Cairo\App` work as before. `Cairo\App`
+goes in 1.0, and these pages no longer describe it, so move when it suits
+you: [below](#from-cairoapp-to-servers-of-your-own) is how. This page lists,
+release by release, what to change when you upgrade; the
 [CHANGELOG](https://github.com/cairophp/cairo/blob/main/CHANGELOG.md) has
 every change.
 
-First, the versions: the image tag `ghcr.io/cairophp/cairo:0.20`, the stubs
-`cairophp/stubs:^0.20` ([Stability](stability.md) says why to pin the
-minor version), and for an app with native functions or extensions of its
-own the builder image `ghcr.io/cairophp/cairo-builder:0.20`, with which it
-builds its binary again. The cairo CLI is 0.2 (0.2.1 reads `cairo.yml` as
-0.20 does: `cairo upgrade --cli`). `cairophp/laravel` 0.5.1,
-`cairophp/laravel-octane` 0.6.1 and `cairophp/symfony-runtime` 0.3.1 are
-the versions for 0.20 too.
+First, the versions: the image tag `ghcr.io/cairophp/cairo:0.21`, the stubs
+`cairophp/stubs:^0.21` ([Stability](stability.md) says why to pin the minor
+version), and for an app with native functions or extensions of its own the
+builder image `ghcr.io/cairophp/cairo-builder:0.21`, with which it builds its
+binary again. `cairo run` in the cairo CLI needs its newest release
+(`cairo upgrade --cli`), and a Symfony app served with `cairo run` the newest
+`cairophp/symfony-runtime`.
 
-## In releases after 0.20.0
+## From 0.20
+
+What can be different once you run it:
 
 - **`memory_limit` is each request's own in fiber mode.** A request that
   passes it gets a 500 alone, where it ended its thread with every request on
@@ -60,16 +61,19 @@ the versions for 0.20 too.
   ([gRPC](grpc.md#methods-with-googleprotobuf-messages)).
 - **A gRPC service needs only its class**: `$grpc->service(Orders::class)`,
   with no `proto()` and no service name
-  ([gRPC](grpc.md#register-a-service)). Nothing has to change: the form with
-  both works as before, also with the generated code you have. For the new
-  one, and for one class that serves two services with streaming methods,
-  run `cairo gen` again. Generate and serve with the same version: a server
-  of 0.20.0 gives the streaming methods of newly generated code arrays
-  instead of messages.
-- **`cairo run` is new.** It runs a PHP file once, as a program that can
-  start several HTTP and gRPC servers itself, with no `Cairo\App` and no
-  `return` ([Programs](programs.md)). `cairo serve`, `cairo php` and every
-  `server.php` work as before.
+  ([gRPC](grpc.md#register-a-service)). The form with both works as before,
+  also with the generated code you have. For the new one, and for one class
+  that serves two services with streaming methods, run `cairo gen` again.
+  Generate and serve with the same version: a server of 0.20.0 gives the
+  streaming methods of newly generated code arrays instead of messages.
+- **A task's failure ends its request.** That is for `go()` alone: an
+  exception that leaves such a task is logged and the request's next wait
+  throws ([When a task fails](concurrency.md#when-a-task-fails)). `async()`,
+  `await()` and `all()` are as they were.
+- **A request whose tasks all wait for one another fails** with
+  `Cairo\Context\Deadlock` after a second or two, where it hung until its
+  deadline ([When tasks wait for one
+  another](concurrency.md#when-tasks-wait-for-one-another)).
 - **A request that waits for an SQLite lock no longer holds its thread**,
   with no line of yours. Other requests of the thread run meanwhile, so on a
   connection that requests share, such as one in a static, their calls can
@@ -96,9 +100,80 @@ the versions for 0.20 too.
   - `php://input` of an isolated request has the body of a form too, as
     under PHP-FPM.
 
+## From `Cairo\App` to servers of your own
+
+```php
+<?php // server.php, before
+use Cairo\App;
+use Cairo\Http\Response;
+
+$app = new App();
+$app->threads(8);
+$app->http(':8080')
+    ->get('/', fn () => Response::text('hello'))
+    ->compress();
+$app->grpc(':9000')
+    ->proto(__DIR__ . '/orders.proto')
+    ->service('shop.Orders', Orders::class);
+
+return $app;
+```
+
+```php
+<?php // server.php, after
+use Cairo\Config;
+use Cairo\Grpc;
+use Cairo\Http;
+use Cairo\Http\Response;
+use function Cairo\go;
+
+Config::threads(8);
+
+$http = new Http\Server(':8080');
+$http->get('/', fn () => Response::text('hello'))
+     ->compress();
+
+$grpc = new Grpc\Server(':9000');
+$grpc->service(Orders::class);
+
+go(fn () => $grpc->serve());
+$http->serve();
+```
+
+```sh
+cairo run server.php        # was: cairo serve server.php
+```
+
+| Before | After |
+|---|---|
+| `new App()`, `return $app` | Nothing: the file is a program |
+| `$app->http(':8080')` | `new Cairo\Http\Server(':8080')`, and `serve()` at the end |
+| `$app->grpc(':9000')` | `new Cairo\Grpc\Server(':9000')`, and `serve()` |
+| `$app->threads(8)`, and every other setting of the app | `Config::threads(8)`: the same names on `Cairo\Config`, or [cairo.yml](configuration.md) |
+| `$app->handle('name', $fn)` | `Cairo\handle('name', $fn)` |
+| `cairo serve server.php` | `cairo run server.php` |
+| `cairo serve public/` | `cairo run public/` |
+| `cairo php job.php`, `cairo php artisan migrate` | `cairo run job.php`, `cairo run artisan migrate` |
+| `cairo serve server.php --threads 8` | `cairo run --threads 8 server.php`: options stand before the file |
+
+Three things to know as you move:
+
+- **The file runs once.** `server.php` used to run on every PHP thread. Now
+  each thread gets a copy of your handlers and of the variables they use, so
+  what cannot be copied (an open connection, a file) is an error at start that
+  names it. Open such things in the handler, or in a [pool](pools.md) ([What
+  handlers share with the
+  program](programs.md#what-handlers-share-with-the-program)).
+- **A reload starts the program anew** in the same process: its first lines
+  have to run again. It answers the requests in flight first and refuses new
+  connections until it listens again ([Reloading the code](reload.md)).
+- **`cairo run` serves a file that still returns an `App`** as `cairo serve`
+  does, so the command can change before the file does.
+
 ## From 0.19
 
-Nothing to change for most apps. What is different once you run it:
+0.20 is about what a request costs, and nothing changes in most apps' code.
+What is different once you run it:
 
 - **The JIT's default on PHP 8.4 and newer is `opcache.jit = 1054`**, where
   it was `tracing`: the tracing JIT without the local variables it kept in
@@ -514,7 +589,7 @@ there, by what your app does:
 | What changed | What to do |
 |---|---|
 | In isolated mode a session ends with its request, as under PHP-FPM | Call `session_start()` in each request that uses one, or set `session.auto_start` |
-| `session_start()` throws in fiber mode (it works there again, for each request, in releases after 0.20.0) | Serve an app with sessions in isolated mode ([Which mode does my app need?](guides/choose-a-mode.md)) |
+| `session_start()` throws in fiber mode (it works there again, for each request, from 0.21) | Serve an app with sessions in isolated mode ([Which mode does my app need?](guides/choose-a-mode.md)) |
 | `set_time_limit()` and `max_execution_time` no longer change anything in fiber and isolated mode | Use `Middleware::timeout()` |
 | A thread past `maxRequests()` or `maxMemory()` serves on while as many threads as the pool has are still finishing their requests | Nothing: it is replaced once one of them has ended |
 

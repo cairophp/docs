@@ -1,11 +1,12 @@
 # Runtime hooks
 
 Cairo swaps the handlers of some blocking PHP functions so that, inside a
-request fiber, they suspend only the fiber, and existing code needs no
-changes. Sleeps and socket waits stay on the PHP thread, which keeps their
-timers and watches the sockets itself, PostgreSQL's included; DNS, connects
-and TLS run in Go. Outside request fibers (the declare phase, offload
-threads, fibers your own code creates) the original functions run.
+fiber of Cairo's (a request, a task, or the program itself), they suspend
+only the fiber, and existing code needs no changes. Sleeps and socket waits
+stay on the PHP thread, which keeps their timers and watches the sockets
+itself, PostgreSQL's included; DNS, connects and TLS run in Go. Elsewhere
+(offload threads, fibers your own code creates with `new Fiber`) the thread
+waits, as under any PHP.
 
 | Hook | Functions | Notes |
 |---|---|---|
@@ -22,7 +23,7 @@ threads, fibers your own code creates) the original functions run.
 <!-- illustration: hooks -->
 
 ```php
-$app->hooks(Hook::ALL);    // the default; Hook::NONE turns them off
+Config::hooks(Hook::ALL);    // the default; Hook::NONE turns them off
 ```
 
 In [cairo.yml](configuration.md), from Cairo 0.21, a hook is off when the file
@@ -43,16 +44,16 @@ queries hold no OS threads and no goroutines. With one PHP thread, 50 PDO querie
 
 An object in a cycle is freed by PHP's garbage collector, which runs its
 destructor wherever the collection happens, in the middle of any request's
-code. A wait in such a destructor (a `sleep()`, a read or a write of a
-stream, a connect, a query) holds the thread until it is over, and ends at
-the request's deadline: PHP gives the collector no way to let other fibers
-run meanwhile before PHP 8.4, and from then on it runs the destructor in a
-fiber of its own. A call there of an extension that
-[takes turns](nonblocking.md) is made without waiting for its turn. Cairo's
-own waits (`await()`, a channel, `Cairo\sleep()`) throw PHP's `FiberError`
-there before PHP 8.4, as `Fiber::suspend()` does. Release what waits (a
-connection, a statement) where the code is done with it, and leave nothing
-that waits to a destructor. In releases after 0.20.0.
+code. A wait in such a destructor (a `sleep()`, a read or a write of a stream,
+a connect, a query) holds the thread until it is over, and ends at the
+request's deadline: PHP gives the collector no way to let other fibers run
+meanwhile before PHP 8.4, and from then on it runs the destructor in a fiber
+of its own. A call there of an extension that [takes turns](nonblocking.md) is
+made without waiting for its turn. Cairo's own waits (`await()`, a channel,
+`Cairo\sleep()`) throw PHP's `FiberError` there before PHP 8.4, as
+`Fiber::suspend()` does. Release what waits (a connection, a statement) where
+the code is done with it, and leave nothing that waits to a destructor. From
+0.21.
 
 ## A wait that the deadline ends closes its connection
 

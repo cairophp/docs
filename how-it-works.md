@@ -5,29 +5,24 @@ follows a request through the whole process step by step, with the file
 behind each step: the start-up, the crossings between Go and PHP, the three
 modes and the non-blocking layers. This page is the short version.
 
-It describes a `server.php` that returns a `Cairo\App`. A
-[program](programs.md) (`cairo run`) differs in its first two steps: its
-file runs once, on a thread of its own, and at its first `serve()` each
-request thread gets a copy of its handlers instead of running the file.
-From step 3 on both are the same.
-
 <!-- illustration: journey -->
 
-1. **Declare.** `cairo serve server.php` runs the file once. `App`, `http()`,
-   `get()`, `grpc()` and `service()` only record a description of the servers,
-   which goes to Go.
-2. **Serve.** Go opens the listeners, builds the router and compiles the
-   `.proto` files (no `protoc` needed). It starts the PHP request threads and
-   the offload threads; each runs `server.php` again to build its own handlers.
-   An offload thread does so when its first job comes, unless the app names
-   how many it wants: an app that never calls `offload()` boots on its
-   request threads alone. All of them work in the directory `cairo serve`
-   was started in, so `getcwd()` and a relative name mean the same in
-   `server.php`, in a request and in an offload job (in releases after
-   0.20.0; up to 0.20.0 the request and offload threads worked in a
-   temporary directory of Cairo's). A [script of classic mode](classic.md)
-   works in its own directory. Name the app's files from `__DIR__`, and
-   where the server is started makes no difference.
+1. **The program.** `cairo run server.php` runs the file once, from top to
+   bottom, on a PHP thread of its own. `new Server()`, `get()` and
+   `service()` only record a description of each server
+   ([Programs](programs.md)).
+2. **Serve.** At the first `serve()` the description goes to Go, which opens
+   the listeners, builds the router and compiles the `.proto` files (no
+   `protoc` needed). It starts the PHP request threads. Each loads the
+   program's code without running it and gets a copy of the handlers and of
+   the variables they use. The offload threads get theirs when their first
+   job comes, unless the program names how many it wants. The program's own
+   thread waits at `serve()` and runs the program's background tasks.
+   Every thread works in the directory that `cairo run` was started in, so
+   `getcwd()` and a relative name mean the same in the program, in a request
+   and in an offload job. A [script of classic mode](classic.md) works in its
+   own directory. Name the app's files from `__DIR__`, and where the server
+   is started makes no difference.
 3. **One request, one fiber.** Go accepts a request and sends it to a request
    thread: one that is running PHP and will take it within microseconds when
    there is one, else the least busy (the fewest requests in flight, passing
@@ -71,3 +66,7 @@ From step 3 on both are the same.
    whose offload thread stopped while it ran.
 
 <!-- illustration: offload -->
+
+A `server.php` that returns a `Cairo\App`, the way before 0.21, differs in
+the first two steps: it has no thread of its own, and each request thread
+runs the file again to build its handlers. From step 3 on both are the same.

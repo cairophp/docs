@@ -4,16 +4,15 @@ from ill import Lane, Mark, Scene, Step, Tok
 FIBERS = Scene(
     id="mode-fibers",
     title="Fiber mode: many requests on one thread",
-    code=[("server.php", "php", """$app = new Cairo\\App();
-$app->threads(1);                // one PHP thread
+    code=[("server.php", "php", """Config::threads(1);              // one PHP thread
 
-$http = $app->http(':8080');
+$http = new Server(':8080');
 $http->get('/order/{id}', function (Request $r) {
     $q = db()->prepare(ORDER_SQL);
     $q->execute([$r->param('id')]);  // 50 ms
     return Response::json($q->fetch());
 });
-return $app;
+$http->serve();
 """)],
     lanes=[Lane("go", "Go · net/http", "go", "accepts every connection"),
            Lane("t1", "PHP thread 1", "php", "a fiber per request"),
@@ -43,10 +42,10 @@ return $app;
 ISOLATED = Scene(
     id="mode-isolated",
     title="Isolated mode: one request per thread, parallel tasks inside it",
-    code=[("server.php", "php", """$app = new Cairo\\App();
-$app->concurrency('isolated')->threads(2);
+    code=[("server.php", "php", """Config::concurrency('isolated');
+Config::threads(2);
 
-$http = $app->http(':8080');
+$http = new Server(':8080');
 $http->get('/home', function () {
     $id = (int) $_GET['user'];
     [$user, $feed] = await(all([
@@ -55,7 +54,7 @@ $http->get('/home', function () {
     ]));
     echo json_encode([$user, $feed]);
 });
-return $app;
+$http->serve();
 """)],
     lanes=[Lane("go", "Go · one FIFO queue", "go", "requests wait here, not on a thread"),
            Lane("t1", "PHP thread 1", "php", "one request at a time"),
@@ -85,11 +84,12 @@ return $app;
 CLASSIC = Scene(
     id="mode-classic",
     title="Classic mode: a fresh PHP request for every request",
-    code=[("server.php", "php", """$app = (new Cairo\\App())
-    ->concurrency('classic')
-    ->threads(2);
-$app->http(':8080')->scripts(__DIR__ . '/public');
-return $app;
+    code=[("server.php", "php", """Config::concurrency('classic');
+Config::threads(2);
+
+$http = new Server(':8080');
+$http->scripts(__DIR__ . '/public');
+$http->serve();
 """), ("public/report.php", "php", """<?php
 use function Cairo\\{async, await, all};
 
@@ -122,8 +122,8 @@ echo json_encode(await(all([$orders, $refunds])));
 
 PLAIN = Scene(
     id="mode-plain",
-    title="No declaration: a folder served as PHP-FPM serves it",
-    code=[("terminal", "sh", "cairo serve public/ --threads 2\n"),
+    title="A folder, served as PHP-FPM serves it",
+    code=[("terminal", "sh", "cairo run --threads 2 public/\n"),
           ("public/index.php", "php", """<?php
 use function Cairo\\{async, await, all};
 
@@ -137,13 +137,13 @@ render('home', ['prices' => $p, 'stock' => $s]);
            Lane("t2", "PHP thread 2", "php", "PHP's own SAPI request")],
     tokens=[Tok("A", "GET /", 0), Tok("B", "POST /", 1),
             Tok("a1", "prices", 0, True), Tok("a2", "stock", 0, True)],
-    marks=[Mark("none", "no Cairo\\App: serve the folder", "go", 2.7, "muted"),
+    marks=[Mark("none", "a folder: serve its scripts", "go", 2.7, "muted"),
            Mark("sapi", "PHP parses cookies and forms", "t2", 2.3, "nile"),
            Mark("ready", "async() is there already", "t1", 3.3, "nile"),
            Mark("end", "request ends", "t1", 2.4, "nile")],
     steps=[
-        Step("`cairo serve` finds no `Cairo\\App` in `public/`, so it serves the folder the way nginx and PHP-FPM do. There is nothing to declare.",
-             lines=["cairo serve"], clock="0 ms", at={"A": ("go", 0), "B": ("go", 1)}, show=("none",)),
+        Step("`cairo run` got a folder, so it serves its scripts the way nginx and PHP-FPM do. There is nothing to declare.",
+             lines=["cairo run"], clock="0 ms", at={"A": ("go", 0), "B": ("go", 1)}, show=("none",)),
         Step("Each request is PHP's own SAPI request. PHP itself fills `$_GET`, `$_POST`, `$_COOKIE` and `$_FILES`, and runs `index.php` with no Cairo PHP code around it.",
              lines=["<?php"], at={"A": ("t1", 0), "B": ("t2", 0)}, show=("sapi",), lit=("t1", "t2")),
         Step("Cairo's concurrency functions are there before the script runs. `async()` starts a fiber for each call.",
@@ -159,8 +159,8 @@ render('home', ['prices' => $p, 'stock' => $s]);
 
 CLI = Scene(
     id="mode-cli",
-    title="cairo php: a script under the scheduler",
-    code=[("terminal", "sh", "cairo php report.php\n"),
+    title="cairo run: a script under the scheduler",
+    code=[("terminal", "sh", "cairo run report.php\n"),
           ("report.php", "php", """<?php
 use function Cairo\\{async, await, all};
 
@@ -178,8 +178,8 @@ print_r(await(all($tasks)));   // ≈ 1 s, not 3
     marks=[Mark("alone", "alone: waits use the thread", "t0", 2.6, "muted"),
            Mark("exit", "exit status 0", "out", 1.6, "nile")],
     steps=[
-        Step("`cairo php` starts one PHP thread and no server. The script runs as the first fiber of Cairo's scheduler.",
-             lines=["cairo php"], clock="0 s", at={"S": ("t0", 0)}, show=("alone",)),
+        Step("`cairo run` starts one PHP thread. This file starts no server, so there is none. The script runs as the first fiber of Cairo's scheduler.",
+             lines=["cairo run"], clock="0 s", at={"S": ("t0", 0)}, show=("alone",)),
         Step("While the script is the only fiber, a wait blocks the thread as under `php`: a script that starts no task pays nothing.",
              lines=["<?php"], at={"S": ("t0", 0)}, show=("alone",), lit=("t0",)),
         Step("Each `async()` starts another fiber on the same thread.",

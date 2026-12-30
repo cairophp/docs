@@ -8,8 +8,8 @@ Symfony apps, most legacy code) can run with one request per PHP thread at a
 time:
 
 ```php
-$app->concurrency('isolated')
-    ->resetAfterRequest($container->get(CurrentUser::class), fn () => Cache::flushLocal());
+Config::concurrency('isolated');
+Config::resetAfterRequest($container->get(CurrentUser::class), fn () => Cache::flushLocal());
 
 $http->get('/legacy', function (): void {     // classic PHP works
     header('Content-Type: application/json');
@@ -18,7 +18,7 @@ $http->get('/legacy', function (): void {     // classic PHP works
 ```
 
 A program that `cairo run` starts can also get the mode from the command
-line (in releases after 0.20.0): `cairo run --mode isolated server.php`, as
+line (from 0.21): `cairo run --mode isolated server.php`, as
 [Choosing the mode](programs.md#choosing-the-mode) has it.
 
 In isolated mode Cairo fills `$_GET`, `$_POST` (url-encoded and multipart
@@ -59,16 +59,16 @@ with each request, Cairo ends itself:
 | What PHP remembers of the last file that `is_file()` and its kin looked at | forgotten (from 0.21) |
 | `putenv()` | gone ([the environment](request-local.md#the-environment)) |
 | An output buffer left open | flushed into the answer |
-| `exit()` | ends the request alone (in releases after 0.20.0; before, the thread started anew) |
+| `exit()` | ends the request alone (from 0.21; before, the thread started anew) |
 
 PHP's own sessions work as elsewhere: `session_start()` in each request that
 uses one, `session.auto_start`, the settings of `php.ini`. A save handler
 (`session_set_save_handler()`) stays the thread's once it is set, in
 `server.php` or by the first request that needs it. PHP sends the session's
 cookie with `header()`, so it reaches the client from a handler that answers
-with what it echoed, and, in releases after 0.20.0, beside an answer that the
-handler returns. A framework's own session (Laravel's, Symfony's) puts its
-cookie on the response itself.
+with what it echoed, and, from 0.21, beside an answer that the handler
+returns. A framework's own session (Laravel's, Symfony's) puts its cookie on
+the response itself.
 
 The session is stored by the time the client has the answer, so the
 visitor's next request finds it on whichever thread it lands, also in a
@@ -129,9 +129,9 @@ time, and few threads at work, because the others compute. `maxRunning()`
 (from 0.20) is for that app:
 
 ```php
-$app->concurrency('isolated')
-    ->threads(100)
-    ->maxRunning(threads: 4);   // about the number of CPUs
+Config::concurrency('isolated');
+Config::threads(100);
+Config::maxRunning(threads: 4);   // about the number of CPUs
 ```
 
 In `cairo.yml` it is `limits.max_running`. A request begins only while

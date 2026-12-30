@@ -3,22 +3,32 @@
 Apps that are a set of PHP scripts (WordPress, Drupal, phpMyAdmin, a folder of
 `.php` files) expect what PHP-FPM gives them: a fresh PHP request for every
 HTTP request, in which they load their files, define their functions and
-constants and keep their state in globals. Classic mode gives them that:
+constants and keep their state in globals. Classic mode gives them that. Name
+the folder, and there is nothing to write:
+
+```sh
+cairo run wordpress/
+```
+
+A [program](programs.md) serves the same scripts when the server needs
+settings of its own:
 
 ```php
 <?php // server.php
 
-$app = (new Cairo\App())
-    ->concurrency('classic')
-    ->threads(8);
+use Cairo\Config;
+use Cairo\Http\Server;
 
-$app->http(':8080')->scripts(__DIR__ . '/wordpress');
+Config::concurrency('classic');
+Config::threads(8);
 
-return $app;
+$http = new Server(':8080');
+$http->scripts(__DIR__ . '/wordpress');
+$http->serve();
 ```
 
 ```sh
-cairo serve server.php
+cairo run server.php
 ```
 
 `scripts($dir)` does what nginx's `try_files` and `fastcgi_split_path_info`
@@ -44,22 +54,22 @@ decoded, as under PHP-FPM; a path with a control character in it (`%00`,
 
 ## Every request is PHP's own
 
-When every route of the app is `scripts()`, as above, each request runs
+When every route of the server is `scripts()`, as above, each request runs
 only its script, as under PHP-FPM, and every request behaves the same. Cairo
 sets PHP's request information and PHP itself reads the cookies, parses the
 forms and the uploads, and runs the script, with no Cairo PHP code around it.
-server.php runs once on each thread, when the thread starts, to make the
-declaration, and never before a request: what it sets in PHP (`ini_set()`, a
-constant, a function, a file it requires) does not reach the scripts. A
-setting that every script needs goes in php.ini, or in a file that php.ini's
-`auto_prepend_file` names. What it declares for Go still applies to every
-request: middleware, the deadline, cached routes, `sendfile()`.
+server.php runs once, on a thread of its own, and never before a request: what
+it sets in PHP (`ini_set()`, a constant, a function, a file it requires) does
+not reach the scripts. A setting that every script needs goes in php.ini, or
+in a file that php.ini's `auto_prepend_file` names. What it sets on the
+server applies to every request: middleware, the deadline, cached routes,
+`sendfile()`.
 
-A declared app and a folder with no declaration are then served alike, as
-fast as PHP-FPM behind nginx: on a page that runs two MySQL queries, 4,997
-and 5,013 requests a second (16 threads, the same machine).
+A program's `scripts()` and a folder are then served alike, as fast as PHP-FPM
+behind nginx: on a page that runs two MySQL queries, 4,997 and 5,013 requests
+a second (16 threads, the same machine).
 
-Cairo's concurrency API (`Cairo\async()`, `await()`, `select()`,
+Cairo's concurrency API (`Cairo\go()`, `async()`, `await()`, `select()`,
 `Cairo\sleep()`, `offload()`, `Cairo\Pool`) works in a script as in a
 handler, and the rest of Cairo's runtime loads only when a script uses it.
 
@@ -70,49 +80,46 @@ cookies into `_` (`a.b` is `$_COOKIE['a_b']`), and an output of more than
 1 MiB, or one that `flush()` sent, goes to the client while the script waits
 on its thread, as a PHP-FPM worker does.
 
-An app that declares other routes beside `scripts()` runs server.php again
-before each request, and its scripts see what server.php set.
+A server that has other routes beside `scripts()` prepares each request with
+what the program had at `serve()`: its handlers, constants, functions and
+settings. The scripts see those too, and each request costs more.
 
-## Serving with no declaration
+## Serving a folder
 
-A folder, or a PHP file that declares no `Cairo\App`, needs no server.php:
-`cairo serve` serves it as nginx and PHP-FPM do, in classic mode.
+A folder needs no server.php: Cairo serves it as nginx and PHP-FPM do, in
+classic mode.
 
 ```sh
-cairo serve wordpress/                       # a folder: the table above
-cairo serve public/index.php --listen :80    # a front controller: Laravel, Slim, your own
+cairo run wordpress/                  # the table above, with the folder as the document root
+cairo run --listen :80 public/        # a front controller: Laravel, Slim, your own
 ```
 
-With [`cairo run`](programs.md#choosing-the-mode) (in releases after 0.20.0)
+With [`cairo run`](programs.md#choosing-the-mode) (from 0.21)
 that is `cairo run wordpress/` and `cairo run --mode classic --listen :80
 public/index.php`.
 
 <!-- illustration: mode-plain -->
 
-| You give | What answers |
-|---|---|
-| a folder | the table above, with the folder as the document root |
-| a plain PHP file | the same, with the file's folder as the root and the file as the front controller |
-| a file that names `Cairo\App` (`new App()`, `use Cairo\App;`) | what the file declares, in the mode it declares |
-| a Symfony front controller with `cairophp/symfony-runtime` chosen | what the runtime declares |
+Name the folder, not the file in it: `cairo run public/index.php` runs that
+page once and prints it, as `php public/index.php` does.
+(`cairo serve public/index.php`, the older command, serves the folder with
+that file as the front controller.) A Symfony app with
+`cairophp/symfony-runtime` is the exception: its front controller [starts a
+server itself](frameworks.md#symfony-through-its-front-controller).
 
-Cairo reads the file with PHP's tokenizer to tell which it is, and never runs
-it to find out. The settings come from the command line: `--listen` (default
-`:8080`), `--threads` (default: one per CPU core; size it as you would
-`pm.max_children`), `--timeout` (a request's deadline, as
+The settings come from the command line, before the folder: `--listen`
+(default `:8080`), `--threads` (default: one per CPU core; size it as you
+would `pm.max_children`), `--timeout` (a request's deadline, as
 `Middleware::timeout()` below), `--compress` (the answers leave compressed
-for the clients that accept it, as [`$http->compress()`](compression.md)
-has it for a declaration), `--php-ini`, `--watch`. Without
-`--timeout`, php.ini's `max_execution_time` is the deadline, as under
-PHP-FPM, but in wall time (PHP-FPM counts CPU time on Linux), and
-`set_time_limit()` does not change it. It is the value that PHP itself
-reads for the server, also under an `open_basedir`; one that php.ini gives
-inside a `[PATH=]` or `[HOST=]` section does not count (in releases after
-0.20.0). With neither, a request has no deadline.
+for the clients that accept it, as [`$http->compress()`](compression.md) has
+it for a program), `--php-ini`, `--watch`. Without `--timeout`, php.ini's
+`max_execution_time` is the deadline, as under PHP-FPM, but in wall time
+(PHP-FPM counts CPU time on Linux), and `set_time_limit()` does not change
+it. It is the value that PHP itself reads for the server, also under an
+`open_basedir`; one that php.ini gives inside a `[PATH=]` or `[HOST=]`
+section does not count. With neither, a request has no deadline.
 
-Apart from the deadline, there is no Go middleware without a declaration.
-A folder or a plain file is served as a declared app of `scripts()` alone is
-(below).
+Apart from the deadline a folder has no Go middleware: that takes a program.
 
 ## What a script gets
 
@@ -161,12 +168,13 @@ they would hold a PHP-FPM worker. The request's deadline
 that waits on a socket (PDO MySQL, streams) or in `sleep()`, which then throws
 `Cairo\Context\DeadlineExceeded`, so a stuck query does not keep its thread
 from the requests behind it. A wait inside curl or PDO PostgreSQL in the
-script itself is not cut short. All of this holds in a fiber that the
-script or one of its libraries makes itself (`new Fiber`), and after a
-`Context::run()` on the script's own stack. Cairo's concurrency API still works there: `Cairo\async()` runs a
-function in a fiber of the request, whose waits overlap, and `await()`,
-channels, `select()`, `offload()` and `Cairo\sleep()` let those fibers run
-while the script waits ([Concurrency API](concurrency.md)).
+script itself is not cut short. All of this holds in a fiber that the script
+or one of its libraries makes itself (`new Fiber`), and after a
+`Context::run()` on the script's own stack. Cairo's concurrency API still
+works there: `Cairo\go()` and `async()` run a function in a fiber of the
+request, whose waits overlap, and `await()`, channels, `select()`, `offload()`
+and `Cairo\sleep()` let those fibers run while the script waits ([Concurrency
+API](concurrency.md)).
 
 ## Database connections
 
@@ -200,12 +208,12 @@ times the request itself.
 
 ## WordPress
 
-WordPress 6.8 installs and runs in classic mode: the installer, the home
-page, posts, comments, search and feeds, logging in, the dashboard and its
-settings, pretty permalinks, the REST API, media uploads and wp-cron. Put
-`server.php` next to the `wordpress` directory, as above, and set
-`DB_HOST` in `wp-config.php` to your database. Set `WP_HOME` and
-`WP_SITEURL` if WordPress runs behind a proxy.
+WordPress 6.8 installs and runs in classic mode: the installer, the home page,
+posts, comments, search and feeds, logging in, the dashboard and its settings,
+pretty permalinks, the REST API, media uploads and wp-cron. Name its folder,
+or put `server.php` next to it, as above, and set `DB_HOST` in `wp-config.php`
+to your database. Set `WP_HOME` and `WP_SITEURL` if WordPress runs behind a
+proxy.
 
 Its home page and a post, on the same machine (2 cores for the server, 4 PHP
 workers each, the same `php.ini` with opcache, 16 connections, 5 alternating

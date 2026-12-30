@@ -63,7 +63,7 @@ thread's place. The extensions that Cairo has measured are
 once they are loaded. For another, one line names it:
 
 ```php
-$app->nonBlocking(['myextension']);
+Config::nonBlocking(['myextension']);
 ```
 
 <!-- illustration: nonblocking-how -->

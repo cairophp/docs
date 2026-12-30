@@ -5,38 +5,37 @@ JOURNEY = Scene(
     id="journey",
     title="From server.php to an answer",
     code=[("server.php", "php", """<?php
-use Cairo\\App;
-use Cairo\\Http\\{Request, Response};
+use Cairo\\Config;
+use Cairo\\Http\\{Request, Response, Server};
 
-$app = new App();
-$app->threads(2);
+Config::threads(2);
 
-$http = $app->http(':8080');
+$http = new Server(':8080');
 $http->get('/hello/{name}', fn (Request $r) =>
     Response::text("Hello {$r->param('name')}"));
 
-return $app;
+$http->serve();
 """)],
-    lanes=[Lane("decl", "Declare phase", "queue", "server.php runs once"),
+    lanes=[Lane("decl", "Your program", "queue", "server.php runs once"),
            Lane("go", "Go · net/http", "go", "listeners, router"),
-           Lane("t1", "PHP thread 1", "php", "handlers built"),
-           Lane("t2", "PHP thread 2", "php", "handlers built")],
-    tokens=[Tok("D", "spec", 6), Tok("R", "/hello", 0)],
-    marks=[Mark("rec", "records servers and routes", "decl", 2.4, "muted"),
+           Lane("t1", "PHP thread 1", "php", "answers requests"),
+           Lane("t2", "PHP thread 2", "php", "answers requests")],
+    tokens=[Tok("D", "routes", 6), Tok("R", "/hello", 0)],
+    marks=[Mark("rec", "records the server's routes", "decl", 2.4, "muted"),
            Mark("listen", "listening on :8080", "go", 2.6, "nile"),
-           Mark("boot1", "runs server.php again", "t1", 2.4, "nile"),
-           Mark("boot2", "runs server.php again", "t2", 2.4, "nile"),
+           Mark("boot1", "its copy of the handlers", "t1", 2.5, "nile"),
+           Mark("boot2", "its copy of the handlers", "t2", 2.5, "nile"),
            Mark("pick", "the thread that takes it first", "go", 2.6, "muted"),
            Mark("next", "on to its next fiber", "t1", 2.6, "muted")],
     steps=[
-        Step("`cairo serve server.php` runs the file once. `App`, `http()` and `get()` only record a description of the servers.",
-             lines=["$app = new App()", "$http = $app->http", "$http->get("], at={"D": ("decl", 0)}, show=("rec",), lit=("decl",)),
-        Step("The description goes to Go, which opens the listeners and builds the router.",
-             lines=["return $app"], at={"D": ("go", 0, "done")}, show=("listen",), lit=("go",)),
-        Step("Go starts the PHP threads. Each runs `server.php` again to build its own handlers, then waits for work.",
-             lines=["threads(2)"], at={"D": ("-",)}, show=("boot1", "boot2"), lit=("t1", "t2")),
+        Step("`cairo run server.php` runs the file once, from the top. `new Server()` and `get()` only record what the server is.",
+             lines=["$http = new Server", "$http->get("], at={"D": ("decl", 0)}, show=("rec",), lit=("decl",)),
+        Step("`serve()` starts the server and waits there. Each PHP thread gets its own copy of the handlers and of the variables they use. No thread runs the file again.",
+             lines=["$http->serve()", "threads(2)"], at={"D": ("decl", 0)}, show=("boot1", "boot2"), lit=("t1", "t2")),
+        Step("The routes go to Go, which builds the router and opens the listener.",
+             lines=["$http->serve()"], at={"D": ("go", 0, "done")}, show=("listen",), lit=("go",)),
         Step("A request arrives. Go sends it to a thread that is running PHP and will take it within microseconds, or else to the least busy.",
-             clock="0 µs", at={"R": ("go", 0)}, show=("pick",)),
+             clock="0 µs", at={"D": ("-",), "R": ("go", 0)}, show=("pick",)),
         Step("It lands in thread 1's inbox and starts in a new fiber, which runs the handler.",
              lines=["$http->get(", "Response::text"], at={"R": ("t1", 0)}, lit=("t1",)),
         Step("The answer is queued for Go without a call into Go. Go writes it to the client, and the thread goes on with its next fiber.",
@@ -128,9 +127,10 @@ CONTEXT = Scene(
 OFFLOAD = Scene(
     id="offload",
     title="CPU work on the offload threads",
-    code=[("server.php", "php", """$app->threads(1)->offloadThreads(2);
+    code=[("server.php", "php", """Config::threads(1);
+Config::offloadThreads(2);
 
-$http = $app->http(':8080');
+$http = new Server(':8080');
 $http->post('/signup', function (Request $r) {
     $form = $r->form();
     $hash = offload('password_hash',
@@ -165,12 +165,12 @@ RELOAD = Scene(
     id="reload",
     title="New code without dropping a request",
     code=[("terminal", "sh", """# development: whenever a file changes
-cairo serve server.php --watch
+cairo run --watch public/
 
 # a deploy: once, when you say so
 kill -USR1 "$(pidof cairo)"
 """)],
-    lanes=[Lane("boot", "Starting", "queue", "runs server.php from disk"),
+    lanes=[Lane("boot", "Starting", "queue", "reads the code from disk"),
            Lane("pool", "Request threads", "php", "take new requests"),
            Lane("old", "Finishing", "wait", "old code, requests in flight")],
     tokens=[Tok("o1", "old 1", 6), Tok("o2", "old 2", 6), Tok("n1", "new 1", 0), Tok("n2", "new 2", 0),
@@ -181,7 +181,7 @@ kill -USR1 "$(pidof cairo)"
     steps=[
         Step("Two request threads serve with the code they loaded when they started.",
              lines=["--watch"], at={"o1": ("pool", 0), "o2": ("pool", 1)}),
-        Step("A file changes, or the process gets `SIGUSR1`. Cairo starts one new thread as a trial, which runs `server.php` with the code on disk now.",
+        Step("A file changes, or the process gets `SIGUSR1`. Cairo starts one new thread as a trial, with the code on disk now.",
              lines=["--watch", "kill -USR1"], at={"n1": ("boot", 0)}, show=("change",), lit=("boot",)),
         Step("A parse error or an exception at boot would end here: nothing is replaced, and the server runs on with the code it has.",
              at={"n1": ("boot", 0)}, show=("fail",), lit=("boot",)),

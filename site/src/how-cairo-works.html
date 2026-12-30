@@ -201,7 +201,7 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
 
 <section class="band" id="boot"><div class="wrap">
   <h2>Start-up: PHP declares, Go serves</h2>
-  <p class="lead">Your <code>server.php</code> runs before anything listens. It returns an <code>App</code> that says which servers, routes and settings exist; Go builds the servers from that, then starts the PHP threads that will run your handlers.</p>
+  <p class="lead">Your <code>server.php</code> is a program that runs once. It makes its servers and their routes; at <code>serve()</code> Go builds the servers from that and starts the PHP threads that run your handlers.</p>
   <div id="bootP"></div>
 </div></section>
 
@@ -251,7 +251,7 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
   <div class="cards">
     <div class="card"><h3>Fiber mode (default)</h3><p>Dispatch sends each request to the thread with the fewest calls in flight, skipping one that has run one fiber for more than 5 ms. The thread's loop resumes ready fibers, then takes events, and sleeps on a futex (or in its epoll when fibers wait on sockets) when there is nothing to run.</p><p class="files">dispatch.go (leastBusy) · loop.c · php/scheduler.php</p></div>
     <div class="card"><h3>Isolated mode</h3><p>One request at a time per thread, for code that keeps request state in globals or singletons. Requests wait in one queue in C, and the thread that answers takes the next request in the same call, so no trip through Go. Superglobals are filled for each request and cleared after it.</p><p class="files">isolated.c · isolated.go · scheduler.php (endAlone)</p></div>
-    <div class="card"><h3>Classic mode</h3><p>Isolated, plus a fresh PHP request for every HTTP request, as under PHP-FPM, on the same system thread and on the thread's own stack, not a fiber. What a request defines is gone for the next one. A folder or a plain file with no <code>server.php</code> is served as PHP's own SAPI request, in C, with no Cairo PHP around the script.</p><p class="files">classic.c · cserve.c · plain_request.c · php/scripts.php</p></div>
+    <div class="card"><h3>Classic mode</h3><p>Isolated, plus a fresh PHP request for every HTTP request, as under PHP-FPM, on the same system thread and on the thread's own stack, not a fiber. What a request defines is gone for the next one. A folder (<code>cairo run public/</code>) is served as PHP's own SAPI request, in C, with no Cairo PHP around the script.</p><p class="files">classic.c · cserve.c · plain_request.c · php/scripts.php</p></div>
   </div>
   <h3 style="margin-top:36px">What each request keeps for itself on a shared thread</h3>
   <div class="cards">
@@ -301,12 +301,12 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:14px;border-top:1px soli
     <div>
       <h3>Configuring it</h3>
 <pre><span class="c">// a loaded extension from LOADED needs no line at all</span>
-$app->nonBlocking(['rdkafka']);                     <span class="c">// takes turns</span>
-$app->nonBlocking(['ldap'], perConnection: true);
-$app->nonBlocking(['pdo:oci'], concurrent: true, max: 16);
-$app->blocking(['snmp']);                           <span class="c">// leave it blocking</span>
-$app->hooks(Hook::ALL & ~Hook::LOADED);             <span class="c">// no LOADED list</span>
-$app->detectBlocking(0.1);  <span class="c">// name any call that holds a thread 100 ms</span></pre>
+Config::nonBlocking(['rdkafka']);                     <span class="c">// takes turns</span>
+Config::nonBlocking(['ldap'], perConnection: true);
+Config::nonBlocking(['pdo:oci'], concurrent: true, max: 16);
+Config::blocking(['snmp']);                           <span class="c">// leave it blocking</span>
+Config::hooks(Hook::ALL & ~Hook::LOADED);             <span class="c">// no LOADED list</span>
+Config::detectBlocking(0.1);  <span class="c">// name any call that holds a thread 100 ms</span></pre>
       <p style="margin-top:12px">How a call finds its entry costs one load: a listed PHP function carries a mark in one of its reserved pointers, and the binary's <code>recv()</code> or <code>poll()</code> reads the function that is running now. Every call from anywhere else goes straight to the kernel.</p>
       <p class="files">internal/sapi/nonblock.c (nb_listed) · nonblock_sockets.c · nonblock_each.c · nonblock_roots.c</p>
     </div>
@@ -358,7 +358,7 @@ lp:{x:652,y:78,w:140,h:52,l:'Loop',s:'runs, takes, sleeps',c:'php'},
 ep:{x:808,y:78,w:152,h:52,l:'epoll · timers',s:'parked fibers',c:'php'},
 t2:{x:636,y:304,w:340,h:48,l:'Request threads 2…N',s:'each: loop, inbox, epoll, fibers',c:'php'},
 off:{x:636,y:366,w:340,h:50,l:'Offload threads',s:'offload() jobs, CPU work',c:'php'},
-boot:{x:636,y:452,w:340,h:58,l:'Boot thread',s:'runs server.php once to declare',c:'php'}},
+boot:{x:636,y:452,w:340,h:58,l:'Program’s thread',s:'runs server.php once',c:'php'}},
 fibers:[{id:'fA',x:690,l:'A',s:'req A'},{id:'fB',x:755,l:'B',s:'req B'},{id:'fC',x:820,l:'C',s:'req C'},{id:'fD',x:885,l:'t',s:'A’s task'}],
 paths:{
 in:'M114 210 L132 210 L132 81 L150 81',
@@ -381,8 +381,8 @@ decl:'M806 510 L806 532 L144 532 L144 96 L150 96',
 ready:'M652 120 L628 120 L628 296 L616 296 L616 481 L588 481'}};
 
 const INFO={
-cli:['Clients','Anything that speaks HTTP/1.1, HTTP/2 or gRPC to the ports server.php declared. TLS ends in Go, from certificate files or ACME.','internal/servertls/'],
-srv:['Go servers','Go’s own net/http and grpc-go, built from what server.php declared. Each connection gets a goroutine from Go; Cairo adds none. Static files, the response cache, compression, metrics and the WebSocket protocol are all here, in Go.','internal/httpserver/ · internal/grpcserver/'],
+cli:['Clients','Anything that speaks HTTP/1.1, HTTP/2 or gRPC to the ports your program serves. TLS ends in Go, from certificate files or ACME.','internal/servertls/'],
+srv:['Go servers','Go’s own net/http and grpc-go, built from what your program declared. Each connection gets a goroutine from Go; Cairo adds none. Static files, the response cache, compression, metrics and the WebSocket protocol are all here, in Go.','internal/httpserver/ · internal/grpcserver/'],
 rt:['Router and middleware','The route is matched in Go and the middleware you declared runs in Go. What reaches PHP is an event: method, path, headers, route parameters and the body, encoded straight into Cairo’s binary wire format.','internal/httpserver/server.go (AppendWire) · internal/middleware/'],
 dsp:['Dispatch','Picks the request thread with the fewest calls in flight, passing over one that has run one fiber for more than 5 ms, and preferring one that is awake and back within 50 µs (waking a thread costs about 10 µs). Then the goroutine only waits for the answer on a channel.','internal/core/dispatch.go'],
 ops:['Operation goroutines','When a fiber asks Go for I/O (a gRPC client call, a dial, a DNS lookup, a stream write) the operation runs on a goroutine under the request’s context.Context. A goroutine that finished waits for the thread’s next operation instead of ending, up to 256 per thread, and before it sleeps it watches a slot of the thread for 20 µs: a fiber’s next call finds it awake, where two sleeping sides paid two thread wake-ups (a lone call went from about 50 µs to 2).','internal/core/operation.go · opworker.go · opwatch.go · goops.go'],
@@ -396,7 +396,7 @@ ep:['epoll and timers','Each PHP thread has its own epoll. A fiber that waits on
 fib:['Fibers','Every request starts in a fiber; async() tasks are fibers too. Fibers of one thread take turns: one runs until it waits, then the loop runs the next. A request’s Context, its RequestLocal statics, its output buffers and its world travel with its fibers.','fibers.c · fiber_local.c · fiber_output.c · worlds.c'],
 t2:['More request threads','threads(’auto’) starts one per CPU. Each is a C pthread with its own PHP globals (ZTS), its own loop, inbox and epoll. Go raises GOMAXPROCS by the number of PHP threads so a thread that calls into Go finds a free processor.','internal/core/engine.go (Start)'],
 off:['Offload threads','PHP threads for CPU work, one per CPU by default. A job runs from start to end on one of them, so the request threads keep switching fibers meanwhile.','internal/core/offload.c · php/offload.php'],
-boot:['The boot thread','Starts PHP, runs server.php once to collect the declaration (the declare phase) and, at the very end, shuts PHP down. PHP needs both on the same system thread.','internal/core/engine.go (bootThread) · internal/spec/']};
+boot:['The program’s thread','Starts PHP and runs server.php once, from top to bottom, in a fiber: the program waits at serve(), its background tasks run beside it, and the code after serve() runs when the server stops. At the very end this thread shuts PHP down, which PHP wants on the system thread that started it.','internal/core/mainthread.go · internal/core/php/main.php']};
 
 const nodeSvg=(id,n)=>{const two=!!n.s;return `<g class="n ${n.c}" data-id="${id}" tabindex="0" role="button" aria-label="${n.l}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/><text x="${n.x+12}" y="${two?n.y+23:n.y+n.h/2+5}">${n.l}</text>${two?`<text class="s" x="${n.x+12}" y="${n.y+41}">${n.s}</text>`:''}</g>`};
 function mapSvg(){
@@ -515,12 +515,12 @@ function player(host,svgFn,tracks,tabsHost){
 
 /* ---------- start-up ---------- */
 player(document.getElementById('bootP'),mapSvg,[{name:'Start-up',steps:[
-{n:'cairo serve server.php',on:['boot'],t:'<p>Go starts and writes the PHP files embedded in the binary (the core’s and every extension’s) into one directory. Then it starts PHP on a <b>boot thread</b>, through Cairo’s own SAPI, compiled into the binary.</p>',f:'cmd/cairo · internal/core/engine.go (Start, writeRuntime) · cairo.c'},
-{n:'The declare phase',on:['boot'],tok:[{p:'decl',l:'declaration',c:'php'}],t:'<p>The boot thread runs <code>server.php</code> once. The <code>App</code> it returns describes servers, routes, threads, the concurrency mode and every extension setting, and goes to Go as the declaration. No request is served by this run.</p>',f:'internal/core/php/app.php · internal/spec/ · goCairoSpec'},
+{n:'cairo run server.php',on:['boot'],t:'<p>Go starts and writes the PHP files embedded in the binary (the core’s and every extension’s) into one directory. Then it starts PHP on the <b>program’s thread</b>, through Cairo’s own SAPI, compiled into the binary.</p>',f:'cmd/cairo · internal/core/engine.go (Start, writeRuntime) · cairo.c'},
+{n:'Your program runs',on:['boot'],tok:[{p:'decl',l:'declaration',c:'php'}],t:'<p>That thread runs <code>server.php</code> once, from top to bottom. <code>new Server()</code>, <code>get()</code> and <code>Config</code> only record servers, routes and settings. At the first <code>serve()</code> they go to Go as the declaration, and the program waits there while its background tasks run on.</p>',f:'internal/core/php/main.php · internal/spec/ · goCairoSpec'},
 {n:'Go builds the servers',on:['srv','rt'],t:'<p>Go reads its part of the declaration: listen addresses, routes, middleware, TLS, the gRPC services from your .proto. It raises GOMAXPROCS by the number of PHP threads and sets GOGC to 400, because request data lives in PHP and Go’s own heap stays small.</p>',f:'internal/httpserver/declaration.go · internal/grpcserver/ · engine.go'},
-{n:'PHP threads start',on:['lp','t2','off','fA','fB','fC','fD','ep'],t:'<p>Cairo starts the request threads and the offload threads as C pthreads, one per CPU each unless you set a number. Every thread runs <code>runtime.php</code> and then <code>server.php</code> itself, so it holds its own copy of your app and its classes, then comes to its loop.</p>',f:'engine.go (startThread) · internal/core/php/runtime.php · cairo.c'},
+{n:'PHP threads start',on:['lp','t2','off','fA','fB','fC','fD','ep'],t:'<p>Cairo starts the request threads and the offload threads as C pthreads, one per CPU each unless you set a number. PHP threads share no memory, so each loads your code without running it and gets its own copy of the handlers and of the variables they use, then comes to its loop.</p>',f:'engine.go (startThread) · internal/core/php/main_code.php · internal/core/maincode.c'},
 {n:'"I am ready", through the outbox',on:['lp','obx','col'],tok:[{p:'ready',l:'ready'},{p:'col',l:'ready'}],t:'<p>The first time a thread reaches its loop it leaves a <code>READY</code> message in the outbox. Once every thread has, the servers start listening, so the first request never waits for a boot.</p>',f:'loop.c (at_loop) · outbox.c (cairo_outbox_ready) · outbox.go'},
-{n:'Kept alive by a supervisor',on:['t2','dsp'],t:'<p>A thread that dies of a fatal error is replaced under the same id and inbox. A thread that reaches <code>maxRequests()</code> or <code>maxMemory()</code> gets a replacement that boots first and takes its slot. A reload (<code>--watch</code> or SIGUSR1) replaces threads a quarter at a time after one trial thread proves the new code starts.</p>',f:'supervise.go · drain.go · reload.go'}]}]);
+{n:'Kept alive by a supervisor',on:['t2','dsp'],t:'<p>A thread that dies of a fatal error is replaced under the same id and inbox. A thread that reaches <code>maxRequests()</code> or <code>maxMemory()</code> gets a replacement that boots first and takes its slot. New code (<code>--watch</code> or SIGUSR1) starts the program anew, because the file runs once; for a folder of scripts, Cairo replaces the threads a quarter at a time after one trial thread proves the new code starts.</p>',f:'supervise.go · drain.go · reload.go'}]}]);
 
 /* ---------- a request's life ---------- */
 player(document.getElementById('lifeP'),mapSvg,[
@@ -552,7 +552,7 @@ player(document.getElementById('msgP'),mapSvg,[{name:'Crossings',steps:[
 {n:'3 · PHP asks Go: the one call',on:['fA','ops'],tok:[{p:'op',l:'goFiberCall',c:'go'}],t:'<p>The only call from a PHP thread into Go on a request’s path. <code>submit</code> finds the request’s context and hands the operation over: into the slot of the goroutine that is watching for it (the one that finished the thread’s last operation less than 20 µs ago), which wakes nobody, or else to an idle goroutine of the thread. Then it returns. The fiber then suspends until the <code>io</code> event comes back through the inbox.</p>',f:'waitops.c (cairo_fiber_call) · waitops.go · operation.go · opworker.go · opwatch.go'},
 {n:'4 · Waits that stay in PHP',on:['fA','ep','lp'],tok:[{p:'park',l:'park',c:'php'},{p:'wake',l:'wake',c:'php'}],t:'<p><code>sleep()</code>, channels, <code>select()</code>, sockets, locks and turns in an extension never reach Go. The wait is a struct on the fiber’s own stack, found by its id or its request, with its timer; the loop wakes it. A channel’s <code>recv()</code> and <code>send()</code> park on the channel itself; <code>select()</code> is for several cases at once.</p>',f:'parked.c · sockets.c · php/waits.php · php/channel.php'},
 {n:'5 · PHP → PHP: offload()',on:['fD','ibo','off','ib1'],tok:[{p:'off1',l:'job',c:'php'},{p:'off2',l:'job',c:'php'},{p:'off3',l:'result',c:'php'}],t:'<p>A request thread serializes the job and queues it straight into the offload thread with the least to do; the result is queued straight back into the request thread’s inbox. Job ids are the process’s, so a late result for a fiber that gave up finds nobody.</p>',f:'offload.c (cairo_offload_send, cairo_offload_done) · php/offload.php'},
-{n:'6 · Go nudges a running thread',on:['dsp','lp','fA'],t:'<p>For a thread that is running PHP and will not look at its inbox, Go writes the VM’s interrupt flag in that thread’s globals. The deadline’s hard stop, the blocking detector and signals for <code>cairo php</code> scripts all use it. The thread frees those globals when it ends, so both sides hold the slot’s <code>busy</code> while they touch it.</p>',f:'dispatch.go (InterruptThread) · cairo.c · internal/sapi/blocking.go · signals.c'}]}]);
+{n:'6 · Go nudges a running thread',on:['dsp','lp','fA'],t:'<p>For a thread that is running PHP and will not look at its inbox, Go writes the VM’s interrupt flag in that thread’s globals. The deadline’s hard stop, the blocking detector and a script’s signal handlers all use it. The thread frees those globals when it ends, so both sides hold the slot’s <code>busy</code> while they touch it.</p>',f:'dispatch.go (InterruptThread) · cairo.c · internal/sapi/blocking.go · signals.c'}]}]);
 
 /* ---------- non-blocking ---------- */
 player(document.getElementById('nbP'),nbSvg,[{name:'Calls',steps:[

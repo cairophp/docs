@@ -2,20 +2,24 @@
 
 Cairo runs PHP in five ways. In every one of them a request (or a script)
 can run work at the same time with the [concurrency API](concurrency.md):
-`Cairo\async()`, `await()` and `all()`, channels and `select()`,
+`Cairo\go()`, `async()` and `await()`, channels and `select()`,
 [contexts with deadlines](context.md) and `offload()`. What changes from one
 mode to the next is how requests share a PHP thread.
 
 | Mode | How it starts | Requests on a thread at once | Inside one request | Made for |
 |---|---|---|---|---|
-| [Fibers](modes.md#fiber-mode) (the default) | `cairo serve server.php`, `cairo run server.php` | many, a fiber each | `async()` tasks run in fibers | apps that keep no request state in globals or statics |
-| [Isolated](modes.md#isolated-mode) | `->concurrency('isolated')`, `cairo run --mode isolated` | one | the same | Laravel through Octane, apps with globals |
-| [Classic](modes.md#classic-mode) | `->concurrency('classic')` and `scripts()`, `cairo run --mode classic` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps |
-| [No declaration](modes.md#no-declaration) | `cairo serve public/` | one, PHP's own SAPI request | the same as classic | a folder or a front controller, as under PHP-FPM |
-| [`cairo php`](modes.md#cairo-php) | `cairo php script.php` | the script is the thread's one request | the script is the first fiber | commands, workers, scripts |
+| [Fibers](modes.md#fiber-mode) (the default) | `cairo run server.php` | many, a fiber each | `go()` and `async()` tasks run in fibers | apps that keep no request state in globals or statics |
+| [Isolated](modes.md#isolated-mode) | `Config::concurrency('isolated')`, `cairo run --mode isolated` | one | the same | Laravel through Octane, apps with globals |
+| [Classic](modes.md#classic-mode) | `Config::concurrency('classic')` and `scripts()`, `cairo run --mode classic` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps |
+| [A folder](modes.md#a-folder) | `cairo run public/` | one, PHP's own SAPI request | the same as classic | a folder of scripts or a front controller, as under PHP-FPM |
+| [A script](modes.md#a-script) | `cairo run import.php` | none: no server starts | the script is the first fiber | commands, workers, scripts |
 
-`cairo run` and its `--mode` are in releases after 0.20.0:
-[Choosing the mode](programs.md#choosing-the-mode).
+`concurrency()` is a setting of the process, also `app.mode` in
+[cairo.yml](configuration.md). The mode is how requests are answered: the
+program itself always runs in a fiber.
+
+`--mode` chooses it for one run: [Choosing the
+mode](programs.md#choosing-the-mode).
 
 In every mode, a wait that Cairo hooks (`sleep()`, PDO MySQL and
 PostgreSQL, curl, streams, the `Cairo\` clients) suspends only the fiber
@@ -48,7 +52,8 @@ What PHP keeps once for a thread follows from that:
   stop whichever request runs when it goes off. Use
   [`Middleware::timeout()`](middleware.md).
 - `ini_set()`, `date_default_timezone_set()` and `setlocale()` change the
-  thread, for every request on it. Set them in `server.php`.
+  thread, for every request on it. Set them in the program, before
+  `serve()`.
 - What a function of PHP's keeps for its next call is the request's own, also
   after a wait (from 0.21): the text that `strtok()` cuts,
   `http_get_last_response_headers()`, the fields that
@@ -74,9 +79,8 @@ What PHP keeps once for a thread follows from that:
 
 ### `$_GET`, `echo` and `exit()` in fiber mode
 
-PHP's own way to read a request and to answer it works in every mode (in
-releases after 0.20.0; before, fiber mode filled no superglobals and sent no
-`echo`):
+PHP's own way to read a request and to answer it works in every mode (from
+0.21; before, fiber mode filled no superglobals and sent no `echo`):
 
 ```php
 $http->get('/hello', function (): void {
@@ -121,7 +125,7 @@ is an app that uses each of them, and a session.
 
 ### Sessions in fiber mode
 
-PHP's own sessions work in fiber mode too (in releases after 0.20.0; before,
+PHP's own sessions work in fiber mode too (from 0.21; before,
 `session_start()` threw an `Error` there):
 
 ```php
@@ -177,34 +181,33 @@ in fibers of the request, and `await()` lets their waits overlap. See
 
 <!-- illustration: mode-classic -->
 
-## No declaration
+## A folder
 
-A folder, or a PHP file that declares no `Cairo\App`, is served as nginx and
-PHP-FPM serve it: `cairo serve public/`. Each request is PHP's own SAPI
-request, with no Cairo PHP code around the script, and Cairo's concurrency
-functions are there from its first line. See
-[Serving with no declaration](classic.md#serving-with-no-declaration).
+`cairo run public/` serves a folder as nginx and PHP-FPM serve it. Each
+request is PHP's own SAPI request, with no Cairo PHP code around the script,
+and Cairo's concurrency functions are there from its first line. See
+[Serving a folder](classic.md#serving-a-folder).
 
 <!-- illustration: mode-plain -->
 
-## `cairo php`
+## A script
 
-The binary is also PHP's command line. A script is the one request of one
-PHP thread, and it runs as the first fiber of the scheduler, so its
-`async()` tasks overlap their waits. While the script is the only fiber, a
-wait uses the thread as under `php`, so a command that starts no task pays
-nothing. See [PHP command line](cli.md).
+A file that starts no server is a script. It runs once, as the first fiber of
+the scheduler on its thread, so its tasks overlap their waits. While the
+script is the only fiber, a wait uses the thread as under `php`, so a command
+that starts no task pays nothing. See [Programs](programs.md#a-script) and
+[PHP command line](cli.md).
 
 <!-- illustration: mode-cli -->
 
 ## The same checks in every mode
 
 This function runs as a route in fiber, isolated and classic mode, as a
-script of a folder served with no declaration, and with `cairo php`:
+script of a folder, and as a script of its own:
 
 ```php
 use Cairo\{Channel, Context};
-use function Cairo\{async, await, all, sleep, select, offload};
+use function Cairo\{all, async, await, offload, select, sleep};
 
 $tasks = [async(fn () => sleep(0.2)), async(fn () => sleep(0.2)), async(fn () => sleep(0.2))];
 foreach ($tasks as $task) { await($task); }                        // 200 ms in all
@@ -232,4 +235,4 @@ In each of the five, on Cairo 0.8.1 with PHP 8.6:
 | a `Channel` between a task and its reader | 1, 2, 3 |
 | `select()` on a channel nobody sends to, with a 0.05 s timeout | `null` after 50 ms |
 | `withTimeout(0.05)` around `sleep(1)` | `Context\DeadlineExceeded` |
-| `offload('hash', ...)` | the hash; in place for `cairo php`, whose one thread has no offload pool |
+| `offload('hash', ...)` | the hash; in place in a script, which has no offload threads |

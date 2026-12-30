@@ -44,9 +44,9 @@
       <div class="hero-demo" aria-label="Example: one command serves the app, runs its commands and builds its binary">
         <div class="win term">
           <div class="win-bar"><span>terminal</span></div>
-<pre><code><span class="p">$</span> cairo serve --watch                     <span class="dim"># HTTP, gRPC, WebSockets</span>
+<pre><code><span class="p">$</span> cairo run --watch                       <span class="dim"># HTTP, gRPC, WebSockets</span>
 <span class="dim">level=INFO msg="http server listening" addr=127.0.0.1:8000</span>
-<span class="p">$</span> cairo php artisan queue:work             <span class="dim"># commands and workers</span>
+<span class="p">$</span> cairo run artisan queue:work            <span class="dim"># commands and workers</span>
 <span class="p">$</span> cairo ext add --pie phpredis/phpredis   <span class="dim"># pinned in cairo.lock</span>
 <span class="p">$</span> cairo build                             <span class="dim"># your own static binary</span></code></pre>
         </div>
@@ -66,7 +66,7 @@
       <div class="cards">{{INSIDE}}</div>
       <h3 class="how-head">Go holds the network. PHP holds the logic.</h3>
       <ol class="steps">
-        <li><b>Declare.</b> <code>cairo serve server.php</code> runs your file once. <code>http()</code>, <code>get()</code>, <code>grpc()</code> and <code>service()</code> describe the servers for Go.</li>
+        <li><b>Declare.</b> <code>cairo run server.php</code> runs your file once, from top to bottom. It makes its servers and their routes, and <code>serve()</code> hands them to Go.</li>
         <li><b>Serve.</b> Go opens the ports, routes, ends TLS, and hands each request to a PHP thread.</li>
         <li><b>One request, one fiber.</b> A handler that waits on a query, an HTTP call or a sleep pauses only its fiber. The thread runs the others.</li>
         <li><b>Offload.</b> <code>Cairo\offload()</code> sends CPU work to threads of its own, so a long loop never holds a request thread.</li>
@@ -82,14 +82,14 @@
       <h2>What are you bringing?</h2>
       <p class="sub">Each path is a guide that starts from an empty folder, and every command in it was run on a released Cairo: 0.11, or the newer release the guide names.</p>
       <div class="path-grid">
-        <a class="path" href="docs.html#first-app"><span class="tag">New API</span><b>A JSON API in ten minutes</b><span>Routes, validation, a deadline, and fifty requests on one thread.</span><code>cairo serve server.php</code></a>
-        <a class="path" href="docs.html#laravel"><span class="tag">Laravel</span><b>Your app, with or without Octane</b><span>Fiber mode, booted once per thread, a fresh world for every request.</span><code>cairo php artisan cairo:serve</code></a>
-        <a class="path" href="docs.html#symfony"><span class="tag">Symfony</span><b>Your front controller, unchanged</b><span>Fiber mode by default, each request with a session of its own.</span><code>cairo serve public/index.php</code></a>
-        <a class="path" href="docs.html#wordpress"><span class="tag">WordPress</span><b>Scripts, as PHP-FPM runs them</b><span>A folder of scripts with no configuration, sessions and uploads as always.</span><code>cairo serve wordpress/</code></a>
+        <a class="path" href="docs.html#first-app"><span class="tag">New API</span><b>A JSON API in ten minutes</b><span>Routes, validation, a deadline, and fifty requests on one thread.</span><code>cairo run server.php</code></a>
+        <a class="path" href="docs.html#laravel"><span class="tag">Laravel</span><b>Your app, with or without Octane</b><span>Fiber mode, booted once per thread, a fresh world for every request.</span><code>cairo run artisan cairo:serve</code></a>
+        <a class="path" href="docs.html#symfony"><span class="tag">Symfony</span><b>Your front controller, unchanged</b><span>Fiber mode by default, each request with a session of its own.</span><code>cairo run public/index.php</code></a>
+        <a class="path" href="docs.html#wordpress"><span class="tag">WordPress</span><b>Scripts, as PHP-FPM runs them</b><span>A folder of scripts with no configuration, sessions and uploads as always.</span><code>cairo run wordpress/</code></a>
         <a class="path" href="docs.html#grpc-service"><span class="tag">gRPC</span><b>A service and its client</b><span>A <code>.proto</code> file, generated classes, streams, no protoc.</span><code>cairo gen --out gen inventory.proto</code></a>
         <a class="path" href="docs.html#go-and-php"><span class="tag">Go</span><b>Your Go code as PHP functions</b><span>Compiled into the binary and called by name. Go calls your PHP handlers back.</span><code>use function Native\Uptime\check;</code></a>
         <a class="path" href="docs.html#rust-and-php"><span class="tag">Rust</span><b>Your Rust code, the same way</b><span>A crate of yours in the binary. Rust calls PHP back, and loops run beside the requests.</span><code>cairo funcs</code></a>
-        <a class="path" href="docs.html#workers"><span class="tag">Commands</span><b>Scripts and queue workers</b><span>The binary is PHP's command line too, and a worker runs jobs side by side.</span><code>cairo php artisan migrate</code></a>
+        <a class="path" href="docs.html#workers"><span class="tag">Commands</span><b>Scripts and queue workers</b><span>The same command runs any PHP script, and a worker runs jobs side by side.</span><code>cairo run artisan migrate</code></a>
         <a class="path" href="docs.html#guides"><span class="tag">More</span><b>All seventeen guides</b><span>PostgreSQL, parallel calls, offload, WebSockets, workers, production.</span><code>Guides tab →</code></a>
       </div>
     </div>
@@ -107,7 +107,7 @@
         </div>
         <div class="win term">
           <div class="win-bar"><span>terminal</span></div>
-<pre><code><span class="p">$</span> cairo serve server.php
+<pre><code><span class="p">$</span> cairo run server.php
 <span class="dim">level=INFO msg="php threads started" request_threads=1 offload_threads=4</span>
 <span class="p">$</span> time (seq 50 | xargs -P 50 -I{} curl -s localhost:8080/slow)
 <span class="ok">real    0m1.124s</span>   <span class="dim"># 50 requests, 1 second each, 1 PHP thread</span></code></pre>
@@ -124,7 +124,7 @@
         </div>
         <div class="tabpanel" role="tabpanel" id="p-b-fpm" aria-labelledby="t-b-fpm"><p class="mode-line"><b>What blocking is.</b> A call that does not return until the database, the lock or the child process is done. Until then its worker sleeps.</p>{{ILL_BLOCKING_FPM}}</div>
         <div class="tabpanel" role="tabpanel" id="p-b-shared" aria-labelledby="t-b-shared" hidden><p class="mode-line"><b>Why it matters here.</b> Fibers share their thread, so one call that blocks would stall every request on it.</p>{{ILL_BLOCKING_SHARED}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-b-how" aria-labelledby="t-b-how" hidden><p class="mode-line"><b>One line for any other.</b> The measured extensions are listed already. <code>$app->nonBlocking([...])</code> adds another, with no change to the extension, and <code>$app->blocking([...])</code> takes one off.</p>{{ILL_NONBLOCKING_HOW}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-b-how" aria-labelledby="t-b-how" hidden><p class="mode-line"><b>One line for any other.</b> The measured extensions are listed already. <code>Config::nonBlocking([...])</code> adds another, with no change to the extension, and <code>Config::blocking([...])</code> takes one off.</p>{{ILL_NONBLOCKING_HOW}}</div>
         <div class="tabpanel" role="tabpanel" id="p-b-turns" aria-labelledby="t-b-turns" hidden><p class="mode-line"><b>Safe without a review.</b> The fibers of a thread take turns inside a listed extension, so its library sees one call at a time, as it always did. Or on each connection (<code>perConnection: true</code>), where requests with connections of their own wait at the same time.</p>{{ILL_NONBLOCKING_TURNS}}</div>
         <div class="tabpanel" role="tabpanel" id="p-b-lock" aria-labelledby="t-b-lock" hidden><p class="mode-line"><b>Waits with nothing to watch.</b> A file lock has no socket, so the fiber asks again until it is free, and the thread runs the others meanwhile.</p>{{ILL_NONBLOCKING_LOCK}}</div>
       </div>
@@ -163,14 +163,14 @@
           <button type="button" role="tab" id="t-m-fibers" aria-selected="true" aria-controls="p-m-fibers">Fibers</button>
           <button type="button" role="tab" id="t-m-isolated" aria-selected="false" aria-controls="p-m-isolated">Isolated</button>
           <button type="button" role="tab" id="t-m-classic" aria-selected="false" aria-controls="p-m-classic">Classic</button>
-          <button type="button" role="tab" id="t-m-plain" aria-selected="false" aria-controls="p-m-plain">No declaration</button>
-          <button type="button" role="tab" id="t-m-cli" aria-selected="false" aria-controls="p-m-cli">cairo php</button>
+          <button type="button" role="tab" id="t-m-plain" aria-selected="false" aria-controls="p-m-plain">A folder</button>
+          <button type="button" role="tab" id="t-m-cli" aria-selected="false" aria-controls="p-m-cli">Scripts</button>
         </div>
         <div class="tabpanel" role="tabpanel" id="p-m-fibers" aria-labelledby="t-m-fibers"><p class="mode-line"><b>The default.</b> Many requests per thread, a fiber each: a request that waits leaves the thread to the others. Laravel (<code>cairophp/laravel</code>) and Symfony (<code>cairophp/symfony-runtime</code>) run here by default.</p>{{ILL_MODE_FIBERS}}</div>
         <div class="tabpanel" role="tabpanel" id="p-m-isolated" aria-labelledby="t-m-isolated" hidden><p class="mode-line"><b>For apps with globals and code that is not safe side by side.</b> Laravel and Symfony can choose it too. One request per thread, booted once, with superglobals and a clean state after each request.</p>{{ILL_MODE_ISOLATED}}</div>
         <div class="tabpanel" role="tabpanel" id="p-m-classic" aria-labelledby="t-m-classic" hidden><p class="mode-line"><b>For WordPress and other script apps.</b> A fresh PHP request for every request, as under PHP-FPM.</p>{{ILL_MODE_CLASSIC}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-plain" aria-labelledby="t-m-plain" hidden><p class="mode-line"><b>No server.php at all.</b> <code>cairo serve public/</code> serves a folder the way nginx and PHP-FPM do.</p>{{ILL_MODE_PLAIN}}</div>
-        <div class="tabpanel" role="tabpanel" id="p-m-cli" aria-labelledby="t-m-cli" hidden><p class="mode-line"><b>Commands and workers.</b> The binary is PHP's command line too, and a script runs under the same scheduler.</p>{{ILL_MODE_CLI}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-plain" aria-labelledby="t-m-plain" hidden><p class="mode-line"><b>No server.php at all.</b> <code>cairo run public/</code> serves a folder the way nginx and PHP-FPM do.</p>{{ILL_MODE_PLAIN}}</div>
+        <div class="tabpanel" role="tabpanel" id="p-m-cli" aria-labelledby="t-m-cli" hidden><p class="mode-line"><b>Commands and workers.</b> <code>cairo run report.php</code> runs a script under the same scheduler, and the binary has PHP's own command line too.</p>{{ILL_MODE_CLI}}</div>
       </div>
     </div>
   </section>
@@ -206,7 +206,7 @@
         <p>One command line on Linux, macOS and Windows. Every download is checked against its release before it runs. <a href="docs.html#cairo-cli">The cairo CLI</a></p>
         <dl class="cmds">
           <div><dt><code>cairo init</code></dt><dd>Writes <code>cairo.yml</code>, a production <code>php.ini</code> and <code>cairo.lock</code>, and installs the runtime the lock pins.</dd></div>
-          <div><dt><code>cairo serve --watch</code></dt><dd>Runs the app and reloads it when the code changes.</dd></div>
+          <div><dt><code>cairo run --watch</code></dt><dd>Runs the app, and starts it again when the code changes.</dd></div>
           <div><dt><code>cairo ext add</code></dt><dd>Pins a PHP extension by its checksum: one of PHP's own, a PECL or PIE package, or a folder of yours.</dd></div>
           <div><dt><code>cairo build</code></dt><dd>Builds your own static binary with your extensions and your Go and Rust code.</dd></div>
           <div><dt><code>cairo docker</code></dt><dd>Writes the Dockerfile of the app's image, down to an empty base image.</dd></div>
@@ -217,7 +217,7 @@
         <div class="win term">
           <div class="win-bar"><span>terminal</span></div>
 <pre><code><span class="p">$</span> cairo status
-Cairo 0.20.0 on PHP 8.6.1, pid 1082, up 8s
+Cairo 0.21.0 on PHP 8.6.1, pid 1082, up 8s
 <span class="dim">App</span>      /srv/shop (fibers mode), /srv/shop/server.php
 <span class="dim">Server</span>   http on 127.0.0.1:8000
 <span class="dim">Threads</span>  4 (0 running PHP), 4 offload; 0 requests in flight
