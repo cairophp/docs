@@ -39,13 +39,22 @@ their own, and what waits suspends only its fiber
 
 A script has what `php` gives it: `$argv`, `STDIN`, its exit status,
 `session_start()`, `set_time_limit()` ([PHP command line](cli.md)). `PHP_SAPI`
-is `cli`. Errors are written to standard error, so what the script prints
-stays clean. The options of `cairo run` stand before the file, and all that
-follows the file is the script's own:
+is `cli`; where a program's server answers a request it is `cairo`, so code
+that asks whether it runs in a terminal gets the right answer in both.
+Errors are written to standard error, so what the script prints stays clean.
+The options of `cairo run` stand before the file, and all that follows the
+file is the script's own:
 
 ```sh
 cairo run -d memory_limit=512M import.php --from 2026-01-01
 ```
+
+What a script waits for suspends only the task that waits: a database, a
+download, a command, and also standard input or a terminal
+(`fgets(STDIN)`, `file_get_contents('php://stdin')`), a named pipe whose
+other side is not there yet, and a child process (`pcntl_wait()`,
+`pcntl_waitpid()`). The [list](nonblocking.md#what-needs-no-line-in-your-app)
+has them all.
 
 A task that computes and never waits does not hold the others up: it gives way
 to them every 5 ms ([time slices](time-slices.md)).
@@ -309,7 +318,8 @@ by then. A later call, or one in a request, is a `LogicException`.
 code. A setting has one place: one that is in both is an error that names the
 two. An option of `cairo run` (`--threads`, `--offload-threads`,
 `--time-slice`, `--race`) wins over either ([Command
-line](command-line.md#cairo-run)).
+line](command-line.md#cairo-run)). [`--mode`](#choosing-the-mode) wins over
+cairo.yml alone.
 
 A server in cairo.yml gives its settings to the server that the program makes
 on the same address. With no address, `new Http\Server()` is the first
@@ -329,6 +339,38 @@ handle('orders.paid', fn (array $order, Context $ctx) => $orders->markPaid($orde
 `examples/run/settings.php` in the Cairo repository is a server with settings
 of both kinds.
 
+## Choosing the mode
+
+A program's servers run many requests at once on each PHP thread: fiber mode.
+`--mode` chooses another way for one run:
+
+```sh
+cairo run server.php                  # fiber mode: many requests on a thread at once
+cairo run --mode isolated server.php  # one request on a thread at a time, the app stays in memory
+cairo run --mode classic server.php   # each request in a fresh PHP, as under PHP-FPM
+```
+
+| `--mode` | The app between two requests | Made for |
+|---|---|---|
+| `fiber` (the default) | stays in memory | new code, and apps that keep nothing of a request in globals or statics |
+| `isolated` | stays in memory | apps that keep the current request in a global, a static or a singleton |
+| `classic` | is loaded again for each request | sets of scripts, and code that was written for PHP-FPM |
+
+[Concurrency in each mode](modes.md) compares them.
+
+- **A file that makes no servers** is a script, and runs once. With `--mode
+  classic` it is served instead, on `--listen` (`:8080`): `cairo run --mode
+  classic public/index.php` runs it for each request, with its folder as the
+  document root, as [a folder is served](classic.md#serving-a-folder).
+- **A folder** is always served in classic mode, with the option or without.
+  Another mode is an error: its scripts would declare their functions a second
+  time.
+- **`app.mode` in cairo.yml** is the same setting, and the option wins over it.
+- **Code that sets a mode** with `Config::concurrency()` keeps the last word:
+  an option that names another one is an error that shows both places. Code
+  that needs its mode is so never run in a wrong one. Leave the call out of
+  code that should run in any.
+
 ## What else `cairo run` takes
 
 ```sh
@@ -339,7 +381,8 @@ echo '<?php echo 1;' | cairo run -
 
 - **A file is a program and a folder is a site** ([Serving a
   folder](classic.md#serving-a-folder)). `cairo run public/index.php` runs
-  that page once and prints it. To serve the site, name the folder.
+  that page once and prints it. To serve the site, name the folder. The
+  options stand before either; one that comes after a folder is an error.
 - **Symfony's front controller** with
   [cairophp/symfony-runtime](frameworks.md#symfony-through-its-front-controller)
   starts a server itself: `cairo run public/index.php`.

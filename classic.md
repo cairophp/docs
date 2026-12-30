@@ -99,6 +99,10 @@ cairo run wordpress/                  # the table above, with the folder as the 
 cairo run --listen :80 public/        # a front controller: Laravel, Slim, your own
 ```
 
+With [`cairo run`](programs.md#choosing-the-mode) (from 0.21)
+that is `cairo run wordpress/` and `cairo run --mode classic --listen :80
+public/index.php`.
+
 <!-- illustration: mode-plain -->
 
 Name the folder, not the file in it: `cairo run public/index.php` runs that

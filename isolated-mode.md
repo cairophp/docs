@@ -17,6 +17,10 @@ $http->get('/legacy', function (): void {     // classic PHP works
 });
 ```
 
+A program that `cairo run` starts can also get the mode from the command
+line (from 0.21): `cairo run --mode isolated server.php`, as
+[Choosing the mode](programs.md#choosing-the-mode) has it.
+
 In isolated mode Cairo fills `$_GET`, `$_POST` (url-encoded and multipart
 forms), `$_FILES`, `$_COOKIE`, `$_SERVER` and `$_REQUEST`; `$_SERVER` has
 `HTTPS` for a TLS request alone, `SERVER_PORT`, and `PHP_AUTH_USER` and

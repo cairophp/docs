@@ -9,14 +9,17 @@ mode to the next is how requests share a PHP thread.
 | Mode | How it starts | Requests on a thread at once | Inside one request | Made for |
 |---|---|---|---|---|
 | [Fibers](modes.md#fiber-mode) (the default) | `cairo run server.php` | many, a fiber each | `go()` and `async()` tasks run in fibers | apps that keep no request state in globals or statics |
-| [Isolated](modes.md#isolated-mode) | `Config::concurrency('isolated')` | one | the same | Laravel through Octane, apps with globals |
-| [Classic](modes.md#classic-mode) | `Config::concurrency('classic')` and `scripts()` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps. [Fiber mode runs them too](modes.md#whole-scripts-in-fiber-mode) |
+| [Isolated](modes.md#isolated-mode) | `Config::concurrency('isolated')`, `cairo run --mode isolated` | one | the same | Laravel through Octane, apps with globals |
+| [Classic](modes.md#classic-mode) | `Config::concurrency('classic')` and `scripts()`, `cairo run --mode classic` | one, in a new PHP request | the same; the script itself runs on the thread's stack | WordPress and other script apps. [Fiber mode runs them too](modes.md#whole-scripts-in-fiber-mode) |
 | [A folder](modes.md#a-folder) | `cairo run public/` | one, PHP's own SAPI request | the same as classic | a folder of scripts or a front controller, as under PHP-FPM |
 | [A script](modes.md#a-script) | `cairo run import.php` | none: no server starts | the script is the first fiber | commands, workers, scripts |
 
 `concurrency()` is a setting of the process, also `app.mode` in
 [cairo.yml](configuration.md). The mode is how requests are answered: the
 program itself always runs in a fiber.
+
+`--mode` chooses it for one run: [Choosing the
+mode](programs.md#choosing-the-mode).
 
 In every mode, a wait that Cairo hooks (`sleep()`, PDO MySQL and
 PostgreSQL, curl, streams, the `Cairo\` clients) suspends only the fiber

@@ -41,6 +41,7 @@ The others are for the servers:
 
 | Option | Default | What it does |
 |---|---|---|
+| `--mode M` | `fiber` | How the servers answer requests: `fiber`, `isolated` or `classic` ([Choosing the mode](programs.md#choosing-the-mode)). Wins over `app.mode` of cairo.yml; a mode that the code sets with `Config::concurrency()` must be the same |
 | `--threads N` | one per CPU the process may use: the machine's, or [a container's CPU limit](docker.md) | PHP threads that answer requests. Overrides `Config::threads()`. With `1` the requests of a program run on its own thread and share its variables ([One thread](programs.md#one-thread)) |
 | `--offload-threads N` | as `--threads` | PHP threads for `Cairo\offload()` jobs. Overrides `Config::offloadThreads()`. With a number they load the app as the servers start; by default each loads it at its first job |
 | `--config FILE` | `$CAIRO_CONFIG`, then `cairo.yml` in the current directory | The [cairo.yml](configuration.md) to go by. The runtime looks no further up; the CLI finds the app's file and names it |

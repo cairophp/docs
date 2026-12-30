@@ -30,7 +30,10 @@ These functions of PHP's own are on Cairo's list from the start:
 | `stream_select()` | the wait for any of its streams |
 | `shell_exec()`, `exec()`, `system()`, `passthru()` | the command's output and its exit |
 | `proc_open()` pipes and sockets, and the streams of `stream_socket_pair()` (the sockets from 0.21): `fread()`, `fgets()`, `fwrite()`, `stream_get_contents()`, `file_put_contents()` | a pipe or a socket that is empty, or full |
+| standard input, a terminal and a named pipe (from 0.21): `fgets()`, `fread()`, `file_get_contents()`, `file()`, `readfile()`, `copy()`, `hash_file()`, the methods of `SplFileObject` | input that is not there yet, or a pipe that is full |
+| `fopen()` and the others that open a file, on a named pipe (from 0.21) | the other side of the pipe, which nobody has opened yet |
 | `proc_close()` | the child's exit |
+| `pcntl_wait()`, `pcntl_waitpid()`, `pcntl_waitid()` (from 0.21) | a child that ends, stops or goes on |
 | `stream_socket_accept()` | the next connection |
 | `flock()` | a lock that someone else holds |
 | `session_start()` (from 0.21) | the session's file, while another request of the same visitor has it |
@@ -46,6 +49,10 @@ again from the fiber, after 1 ms at first and every 16 ms at most, so a
 waiter gets a lock up to 16 ms after it was released. Nothing waits for the
 lock in the fiber's place: a request that gave up at its deadline leaves no
 thread and no open file behind.
+
+A wait for one child ends as the child does. A wait for any child, or for one
+that stops, asks again as a lock does, up to 16 ms late. One that its deadline
+ends has taken no child: the next wait gets it.
 
 The lookups wait inside the C library, in code of its own.
 A thread of Go's makes the C library's call meanwhile, so the resolver is
@@ -501,8 +508,8 @@ Config::hooks(Hook::ALL & ~Hook::EXTENSIONS);
   library takes turns.
 - A stream that a listed extension hands to PHP (an ssh2 channel) is read
   and written with PHP's stream functions. `fread()`, `fgets()`,
-  `fwrite()`, `stream_get_contents()` and `file_put_contents()` wait on
-  the fiber where the extension is `concurrent: true`, and with the thread
+  `fwrite()`, `stream_get_contents()`, `file_put_contents()` and the others
+  that read and write a stream wait on the fiber where the extension is `concurrent: true`, and with the thread
   where it takes turns or has a gate for each connection.
 - With `opcache.protect_memory` on (a debugging setting), a class of yours
   that extends a class of a listed extension keeps the blocking calls for
