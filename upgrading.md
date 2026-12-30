@@ -26,6 +26,16 @@ the versions for 0.20 too.
 
 ## In releases after 0.20.0
 
+- **`memory_limit` is each request's own in fiber mode.** A request that
+  passes it gets a 500 alone, where it ended its thread with every request on
+  it. A `memory_limit` that was raised to have room for many requests at a
+  time can go back to what one page needs, and `ini_set('memory_limit')` in a
+  request is over with that request ([Memory](supervision.md#memory)).
+- **Requests wait when the server's memory is almost full**, in fiber mode:
+  once the PHP threads have three quarters of the container's memory. Look
+  for `requests wait for memory` in the log; `max_total_memory: 0` in
+  `cairo.yml` turns it off
+  ([When memory is almost full](overload.md#when-memory-is-almost-full)).
 - **A cached route names the headers that its answer varies on.** An answer
   whose `Vary` has a request header that `cache(vary: [...])` does not list
   is no longer kept: a log line names the route and the header to add. Look

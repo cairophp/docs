@@ -132,11 +132,11 @@ the stop for the grace time (`--grace`, 30 seconds).
 
 An open socket whose handler waits in `receive()` holds a fiber: about
 24 KB of PHP memory, and about 60 KB of the process in all (measured with
-5,000 idle sockets). PHP's `memory_limit` counts per PHP thread, as for
-[streams](streaming.md#how-many-streams-a-thread-holds): the default of
-128M is room for about 5,300 sockets on one thread, and what is said there
-about `memory_limit`, `$app->maxInFlight()`, file descriptors and
-`vm.max_map_count` holds for sockets too. Clients that only listen need no
+5,000 idle sockets). What is said of
+[streams](streaming.md#how-many-streams-a-thread-holds) about memory,
+`$app->maxInFlight()`, file descriptors and `vm.max_map_count` holds for
+sockets too. Up to Cairo 0.20 `memory_limit` counts for all sockets of a
+thread together: the default of 128M is room for about 5,300 of them. Clients that only listen need no
 fiber at all: see [Topics](#topics).
 
 Measured with an echo handler on one PHP thread, the server on two CPUs

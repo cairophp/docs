@@ -292,6 +292,7 @@ by then. A later call, or one in a request, is a `LogicException`.
 | `concurrency()` | `'fibers'` (the default), `'isolated'` or `'classic'`: [how a thread runs requests](modes.md) |
 | `maxInFlight()`, `maxRunning()`, `maxQueueWait()`, `newestFirstAfter()` | More requests than the server can run: [Overload](overload.md) |
 | `maxRequests()`, `maxMemory()` | When a thread is [replaced by a new one](supervision.md) |
+| `maxTotalMemory()` | From how much memory on [requests wait](overload.md#when-memory-is-almost-full) |
 | `timeSlice()` | How long one task may compute before the others go on: [Time slices](time-slices.md) |
 | `sharedLimits()` | The memory of [what threads share by a name](concurrency.md#shared-by-every-thread) |
 | `slowRequests()`, `heavyRoutes()`, `tracing()` | What is [logged and traced](observability.md) |
