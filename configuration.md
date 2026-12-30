@@ -64,6 +64,10 @@ a working app with one.
   `--config FILE` or `CAIRO_CONFIG` names. With no file argument it serves
   `app.entry`. The runtime does not look in the directories above; the
   [CLI](cairo-cli.md) does, and names the file it found.
+- `cairo run FILE` reads the file of the current directory when it belongs to
+  you, to root or to whoever owns `FILE`: they chose the code anyway. Another
+  user's `cairo.yml` in a folder that others may write stops the command;
+  `--config` or `CAIRO_CONFIG` names one to use it all the same.
 - `cairo php` in that directory starts PHP with the file's php.ini and its
   `ini:` settings, before its own `-d` options, when the file belongs to
   you or to root, and is a file (not a FIFO or a device) reached through a

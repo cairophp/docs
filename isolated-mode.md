@@ -55,6 +55,8 @@ with each request, Cairo ends itself:
 | The superglobals, what `filter_input()` reads, `header()`, the status | cleared |
 | The session (`session_start()`, `$_SESSION`) | written and closed before the answer goes, as under PHP-FPM; the next request reads its own cookie |
 | `mt_srand()`, `srand()` with a seed | the generator is unseeded again |
+| The place of `strtok()`, `http_get_last_response_headers()`, `output_add_rewrite_var()` | forgotten (from 0.21) |
+| What PHP remembers of the last file that `is_file()` and its kin looked at | forgotten (from 0.21) |
 | `putenv()` | gone ([the environment](request-local.md#the-environment)) |
 | An output buffer left open | flushed into the answer |
 | `exit()` | ends the request alone (in releases after 0.20.0; before, the thread started anew) |
