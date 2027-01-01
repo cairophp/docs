@@ -1,0 +1,3 @@
+/* The language switch in the top bar. It is in the page only when the site has more than one language. */
+.links .lang { display: inline-flex; align-items: center; height: 34px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 8px; font: 500 0.84rem var(--sans); color: var(--muted); }
+.links .lang:hover { color: var(--ink); border-color: var(--line2); text-decoration: none; }
