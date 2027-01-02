@@ -265,7 +265,8 @@ and the program goes on.
 The file runs once, so new code needs a new start. `--watch`, `SIGUSR1` and
 `cairo admin reload` [restart the program in place](reload.md): the requests
 in flight are answered first, and the process keeps its number. New
-connections wait until the program serves again. Where that takes long,
+connections wait until the program serves again (up to 0.21.2 they were
+refused). Where that takes long,
 restart one instance at a time behind a proxy.
 
 Under `--watch`, a program that ended by itself waits for your next change

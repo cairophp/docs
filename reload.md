@@ -30,7 +30,8 @@ start:
 **Nobody is refused between the two.** The process keeps the sockets of its
 HTTP and gRPC servers, so a client that connects meanwhile waits until the new
 code serves: for as long as the requests in flight and your app's start take.
-A server on a new address starts there, and the old address is closed.
+A server on a new address starts there, and the old address is closed. (Up to
+0.21.2 nothing listened between the two, and new connections were refused.)
 
 ```
 level=INFO msg="restarting in place" because=/app/src/Home.php why="a program runs once, and goes on with the code it began with"

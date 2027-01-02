@@ -136,8 +136,8 @@ level=WARN msg="restarting in place" because="no PHP thread can start until the 
 ```
 
 Until the new process serves, new connections [wait](reload.md#a-program-starts-anew):
-for as long as your app takes to start, after the requests in flight. To make
-it rare:
+for as long as your app takes to start, after the requests in flight (up to
+0.21.2 they were refused). To make it rare:
 
 - Give opcache room for your code: `opcache.memory_consumption` (128 MB by
   default) and `opcache.max_accelerated_files`. The log names the one that
@@ -175,7 +175,7 @@ request's own timeout, or for `--grace` at most.
 
 A client that has connected when the stop begins has a second to send its
 request, which is then answered. A connection that is silent after that is
-closed.
+closed. (Up to 0.21.2 such a request could end with no answer.)
 
 Then each PHP thread finishes what it still holds before it ends: a request
 whose client has left runs to its end, `finally` blocks included, and so does
