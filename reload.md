@@ -27,8 +27,11 @@ start:
    server](supervision.md#stopping-the-server)).
 2. It starts again under the same process id, with the same options.
 
-Between the two nothing listens, so new connections are refused for as long
-as the requests in flight and your app's start take.
+**Nobody is refused between the two.** The process keeps the sockets of its
+HTTP and gRPC servers, so a client that connects meanwhile waits until the new
+code serves: for as long as the requests in flight and your app's start take.
+A server on a new address starts there, and the old address is closed. (Up to
+0.21.2 nothing listened between the two, and new connections were refused.)
 
 ```
 level=INFO msg="restarting in place" because=/app/src/Home.php why="a program runs once, and goes on with the code it began with"
@@ -40,9 +43,11 @@ status 255, and whoever runs it (Docker, systemd) starts it again. Check a
 deploy before you send the signal, with `cairo run -l server.php` for the
 syntax and with your tests for the rest.
 
-**A deploy with no refused connection** needs a second server: behind a load
-balancer or in Kubernetes, start the new one, wait until it is
-[ready](observability.md), then stop the old one.
+**A deploy where nobody waits** needs a second server: behind a load balancer
+or in Kubernetes, start the new one, wait until it is
+[ready](observability.md), then stop the old one. That is also the way when
+requests in flight can take long: the clients that connect wait for the last
+of them, up to `--grace`.
 
 ## A folder gets new threads
 
@@ -195,7 +200,10 @@ second can keep its first version; leave that setting at its default of 2.
 - New code is for new requests. It does not change what a request in flight
   runs.
 - A start in place closes the connections that are open, streams and
-  WebSockets included.
+  WebSockets included. New ones wait.
+- A socket that your own code opened (`Cairo\Net\listen()`,
+  `stream_socket_server()`) is opened again, so there clients are refused
+  between the two.
 - A script that starts no server ends by itself: with `--watch` it runs again
   at each change.
 - The watcher compares the time and the size of each file: a change that

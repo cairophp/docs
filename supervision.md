@@ -135,8 +135,9 @@ id:
 level=WARN msg="restarting in place" because="no PHP thread can start until the process has started anew: opcache's memory is full (opcache.memory_consumption)"
 ```
 
-Until the new process listens, connections are refused: for as long as your
-app takes to start, after the requests in flight. To make it rare:
+Until the new process serves, new connections [wait](reload.md#a-program-starts-anew):
+for as long as your app takes to start, after the requests in flight (up to
+0.21.2 they were refused). To make it rare:
 
 - Give opcache room for your code: `opcache.memory_consumption` (128 MB by
   default) and `opcache.max_accelerated_files`. The log names the one that
@@ -167,7 +168,14 @@ and each has the whole of `--grace` (up to 0.20.0 they stopped one after
 another). So a request in flight cannot call another server of its own app
 over the network once the stop has begun: that server takes no new
 connection any more. Call the code directly there, or finish such calls
-within `--drain`, while every server still serves.
+within `--drain`, while every server still serves. When the process [starts
+anew in place](reload.md#a-program-starts-anew), such a call is not refused but
+waits, and the new process waits for the request that made it: until that
+request's own timeout, or for `--grace` at most.
+
+A client that has connected when the stop begins has a second to send its
+request, which is then answered. A connection that is silent after that is
+closed. (Up to 0.21.2 such a request could end with no answer.)
 
 Then each PHP thread finishes what it still holds before it ends: a request
 whose client has left runs to its end, `finally` blocks included, and so does

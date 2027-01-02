@@ -264,9 +264,10 @@ and the program goes on.
 
 The file runs once, so new code needs a new start. `--watch`, `SIGUSR1` and
 `cairo admin reload` [restart the program in place](reload.md): the requests
-in flight are answered first, and the process keeps its number. Until the
-program listens again, a new connection is refused, so in production restart
-one instance at a time behind a proxy.
+in flight are answered first, and the process keeps its number. New
+connections wait until the program serves again (up to 0.21.2 they were
+refused). Where that takes long,
+restart one instance at a time behind a proxy.
 
 Under `--watch`, a program that ended by itself waits for your next change
 and then runs again: save a file with a syntax error, read the error, fix it
